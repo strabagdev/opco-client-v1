@@ -1,3 +1,4 @@
+import { diagnosticLocalIdentifier } from "../../lib/local-scope-key";
 import { SyncTelemetry } from "@/lib/sync-telemetry";
 import {
   RecordCacheStatusCounts,
@@ -99,7 +100,7 @@ export function getRecordsFailedOperationDiagnosticsSections(
     const diagnosticRows: [string, string | number | boolean | null][] = [
       ["Operacion", operation.operation],
       ["Entidad", operation.entityTypeId],
-      ["Registro local", operation.localRecordId],
+      ["Registro local", diagnosticLocalIdentifier(operation.localRecordId)],
       ["Registro servidor", operation.serverRecordId ?? "none"],
       ["Intentos", String(operation.retryCount)],
       ["HTTP status", operation.lastHttpStatus ?? "not stored"],

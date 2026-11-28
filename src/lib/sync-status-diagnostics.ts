@@ -1,3 +1,4 @@
+import { localScopeKey } from "./local-scope-key";
 import type { OfflinePreparationDiagnostics } from "./app-view-prewarm";
 import { offlinePreparationFailureRows } from "./offline-preparation-diagnostic";
 import type { AppShellStatusIndicator } from "./app-shell-feedback";
@@ -372,4 +373,8 @@ export function formatActiveDuration(startedAt: string, nowMs = Date.now()) {
   const startedMs = Date.parse(startedAt);
   if (!Number.isFinite(startedMs)) return "Sin información";
   return `${Math.max(0, Math.floor((nowMs - startedMs) / 1000))}s`;
+}
+
+export function syncDiagnosticScopeKey(ownerKey: string, contractId: string) {
+  return localScopeKey("sync-diagnostic-history", [ownerKey, contractId]);
 }

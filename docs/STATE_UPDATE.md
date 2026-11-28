@@ -45,6 +45,10 @@ clientRequestId, checkpoints or schema. See [OFFLINE_BACKGROUND_UPDATES.md](OFFL
 
 ## Model
 
+C-13 uses exact scoped local metadata and private retry identity, with no outbox
+migration or automatic resend. Fingerprint-only legacy metadata is retained without
+unverified ownership assignment. See [LOCAL_SCOPE_ISOLATION.md](LOCAL_SCOPE_ISOLATION.md).
+
 Opco / Operational Core is the online source of truth. SQLite is a local cache plus durable storage for unresolved local intent. `pending_operations` is the shared outbox. `STATE_UPDATE` is the generic workflow primitive for operational state changes.
 
 Attendance is an adapter/preset over `STATE_UPDATE`. It has workflow-specific UX, labels, status mapping, and legacy GET adaptation, but it does not own a separate sync engine, outbox, retry loop, conflict engine, or persistence engine.

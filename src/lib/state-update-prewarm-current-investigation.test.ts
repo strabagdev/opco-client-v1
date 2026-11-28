@@ -1,3 +1,4 @@
+import { localScopeKeyPrefix } from "./local-scope-key";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { spawn } from "node:child_process";
@@ -250,12 +251,12 @@ it.each(["failed","unqueried","incomplete","legacy","malformed","other-date","mi
   const read=()=>store.searchStateUpdateSubjects({...readScope,search:"TOLVA 129"});expect((await read())[0].current?.recordId).toContain('"obsolete-129"');
   await reopen();expect((await read())[0].current?.recordId).toContain('"obsolete-129"');return;
  }
- if(kind==="malformed")await harness.db.runAsync("UPDATE app_metadata SET value='invalid json' WHERE key LIKE 'state_update_current_coverage:%'");
+ if(kind==="malformed")await harness.db.runAsync("UPDATE app_metadata SET value='invalid json' WHERE substr(key,1,length(?))=?", localScopeKeyPrefix("state_update_current_coverage", []), localScopeKeyPrefix("state_update_current_coverage", []));
  else await store.setStateUpdateCurrentCoverage({...proofScope,coverage:proof});
- const stored=await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE key LIKE 'state_update_current_coverage:%'");
+ const stored=await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE substr(key,1,length(?))=?", localScopeKeyPrefix("state_update_current_coverage", []), localScopeKeyPrefix("state_update_current_coverage", []));
  expect((await store.getStateUpdateCurrentCoverage(proofScope))?.status).not.toBe("complete");
  expect((await find(129)).current?.recordId).toContain('"obsolete-129"');
- expect(await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE key LIKE 'state_update_current_coverage:%'")).toEqual(stored);
+ expect(await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE substr(key,1,length(?))=?", localScopeKeyPrefix("state_update_current_coverage", []), localScopeKeyPrefix("state_update_current_coverage", []))).toEqual(stored);
  await reopen();expect((await find(129)).current?.recordId).toContain('"obsolete-129"');
 });
 it("honors a verified null per subject even when global coverage is partial",async()=>{

@@ -1,3 +1,4 @@
+import { localScopeKeyPrefix, parseLocalScopeKey } from "./local-scope-key";
 import { compositeIdentityKey } from "./state-update-identity";
 import type * as SQLite from "expo-sqlite";
 import { normalizePreparedAppViewDefinition } from "./app-view-definitions-cache";
@@ -213,15 +214,13 @@ export async function invalidateStateUpdateAuthorities(db: SQLite.SQLiteDatabase
   for (const row of rows) {
     try { const key = JSON.parse(row.key.slice(CURRENT.length)); if ((!scope.identity || key[4] === scope.configuration) && key.at(-1) === subject) await db.runAsync("DELETE FROM app_metadata WHERE key=?", row.key); } catch { /* Unrecognized marker is not authority. */ }
   }
-  const coverageRows = await db.getAllAsync<{ key: string; value: string }>("SELECT key,value FROM app_metadata WHERE substr(key,1,30)='state_update_current_coverage:'");
+  const coveragePrefix = localScopeKeyPrefix("state_update_current_coverage", [scope.ownerKey, scope.contractId, scope.appViewId]);
+  const coverageRows = await db.getAllAsync<{ key: string; value: string }>(
+    "SELECT key,value FROM app_metadata WHERE substr(key,1,length(?))=?", coveragePrefix, coveragePrefix);
   for (const row of coverageRows) {
-    const key = JSON.parse(row.key.slice("state_update_current_coverage:".length));
-    if (scope.identity && key[9] !== compositeIdentityKey(scope.identity)) continue;
-    if (key[1] !== scope.contractId || key[2] !== scope.appViewId || key[4] !== scope.targetEntityTypeId) continue;
-    // Scope keys contain an owner fingerprint; use the existing scope-specific snapshot key prefix above
-    // and compare the fingerprint before changing coverage (same algorithm as local-db diagnostics).
-    let owner = 0x811c9dc5; for (let n = 0; n < scope.ownerKey.length; n++) { owner ^= scope.ownerKey.charCodeAt(n); owner = Math.imul(owner, 0x01000193); }
-    if (key[0] !== `fp_${(owner >>> 0).toString(16).padStart(8, "0")}`) continue;
+    const key = parseLocalScopeKey(row.key, "state_update_current_coverage");
+    if (!key || key[0] !== scope.ownerKey || key[1] !== scope.contractId || key[2] !== scope.appViewId ||
+        key[4] !== scope.targetEntityTypeId || (scope.identity && key[9] !== compositeIdentityKey(scope.identity))) continue;
     const value = JSON.parse(row.value);
     if (value.subjects?.[subject]) { value.subjects[subject] = { status: "failed" }; value.status = "partial"; await write(db, row.key, value); }
   }

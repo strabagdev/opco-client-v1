@@ -1,3 +1,4 @@
+import { localScopeKey, localScopeKeyPrefix, parseLocalScopeKey } from "./local-scope-key";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { spawn } from "node:child_process";
@@ -150,13 +151,13 @@ describe("local database singleton", () => {
     expect(db.withTransactionAsync).toHaveBeenCalledTimes(2); // Migration, then the admitted save.
   });
 
-  it("persists and reloads RECORDS opening history in an isolated fingerprinted scope", async () => {
+  it("persists and reloads RECORDS opening history in an exact private scope", async () => {
     const store = getLocalDatabase();
     let storedValue: string | undefined;
     db.getFirstAsync.mockImplementation(async (sql: string) =>
       sql.includes("FROM app_metadata") && storedValue ? { value: storedValue } : null);
     db.runAsync.mockImplementation(async (sql: string, key?: string, value?: string) => {
-      if (sql.includes("INSERT OR REPLACE INTO app_metadata") && key?.startsWith("records_opening_history:")) {
+      if (sql.includes("INSERT OR REPLACE INTO app_metadata") && parseLocalScopeKey(key ?? "", "records_opening_history") !== null) {
         storedValue = value;
       }
       return { changes: 1 };
@@ -167,9 +168,8 @@ describe("local database singleton", () => {
       { appViewTitle: "Personas", id: "opening_1", result: "completed" },
     ]);
 
-    const metadataWrite = db.runAsync.mock.calls.find((call) => String(call[1]).startsWith("records_opening_history:"));
-    expect(metadataWrite?.[1]).not.toContain("org_secret");
-    expect(metadataWrite?.[1]).not.toContain("contract_secret");
+    const metadataWrite = db.runAsync.mock.calls.find((call) => parseLocalScopeKey(String(call[1]), "records_opening_history") !== null);
+    expect(metadataWrite?.[1]).toBe(localScopeKey("records_opening_history", ["org_secret:user_secret", "contract_secret"]));
   });
 
   it("clears only the signed-out owner's RECORDS opening history", async () => {
@@ -178,11 +178,12 @@ describe("local database singleton", () => {
     await store.clearRecordsOpeningHistory("org_secret:user_secret");
 
     expect(db.runAsync).toHaveBeenCalledWith(
-      `DELETE FROM app_metadata WHERE key LIKE ?`,
-      expect.stringMatching(/^records_opening_history:[^:]+:%$/),
+      `DELETE FROM app_metadata WHERE substr(key, 1, length(?)) = ?`,
+      localScopeKeyPrefix("records_opening_history", ["org_secret:user_secret"]),
+      localScopeKeyPrefix("records_opening_history", ["org_secret:user_secret"]),
     );
-    const pattern = db.runAsync.mock.calls.find((call) => String(call[0]).includes("key LIKE"))?.[1];
-    expect(pattern).not.toContain("org_secret");
+    const prefix = db.runAsync.mock.calls.find((call) => String(call[0]).includes("substr(key"))?.[1];
+    expect(prefix).toBe(localScopeKeyPrefix("records_opening_history", ["org_secret:user_secret"]));
   });
 
   it("isolates RECORDS opening histories by owner and contract", async () => {
@@ -218,7 +219,7 @@ describe("local database singleton", () => {
     await write;
 
     const historyWrites = db.runAsync.mock.calls.filter((call) =>
-      String(call[0]).includes("INSERT OR REPLACE") && String(call[1]).startsWith("records_opening_history:"));
+      String(call[0]).includes("INSERT OR REPLACE") && parseLocalScopeKey(String(call[1]), "records_opening_history") !== null);
     expect(historyWrites).toHaveLength(0);
   });
 
@@ -449,7 +450,7 @@ describe("local database singleton", () => {
     });
   });
 
-  it("persists the last STATE_UPDATE diagnostics telemetry without raw owner ids in the metadata key", async () => {
+  it("persists the last STATE_UPDATE diagnostics telemetry with an exact private metadata key", async () => {
     const store = getLocalDatabase();
 
     await store.setStateUpdateSyncDiagnosticsTelemetry("org_1:user_1", {
@@ -495,13 +496,13 @@ describe("local database singleton", () => {
 
     expect(db.runAsync).toHaveBeenCalledWith(
       `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)`,
-      expect.stringMatching(/^state_update_sync_diagnostics:fp_[a-f0-9]{8}$/),
+      localScopeKey("state_update_sync_diagnostics", ["org_1:user_1"]),
       expect.stringContaining('"result":"reconciled_success"'),
     );
     expect(db.runAsync.mock.calls.some((call) => call[1] === "state_update_sync_diagnostics:org_1:user_1")).toBe(false);
   });
 
-  it("persists offline preparation diagnostics without raw owner ids in the metadata key", async () => {
+  it("persists offline preparation diagnostics with an exact private metadata key", async () => {
     const store = getLocalDatabase();
 
     await store.setOfflinePreparationDiagnostics("org_1:user_1", {
@@ -522,7 +523,7 @@ describe("local database singleton", () => {
 
     expect(db.runAsync).toHaveBeenCalledWith(
       `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)`,
-      expect.stringMatching(/^offline_preparation_diagnostics:fp_[a-f0-9]{8}$/),
+      localScopeKey("offline_preparation_diagnostics", ["org_1:user_1"]),
       expect.stringContaining('"status":"completed"'),
     );
     expect(db.runAsync.mock.calls.some((call) => call[1] === "offline_preparation_diagnostics:org_1:user_1")).toBe(false);
@@ -543,11 +544,10 @@ describe("local database singleton", () => {
     const metadataCall = db.runAsync.mock.calls.find(
       (call) => call[0] === `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)` &&
         typeof call[1] === "string" &&
-        call[1].startsWith("attendance_day_snapshot_hydration:"),
+        parseLocalScopeKey(call[1], "attendance_day_snapshot_hydration") !== null,
     );
 
-    expect(metadataCall?.[1]).toContain("contract_1:view_attendance:entity_attendance:2026-08-31");
-    expect(metadataCall?.[1]).not.toContain("org_1:user_1");
+    expect(metadataCall?.[1]).toBe(localScopeKey("attendance_day_snapshot_hydration", ["org_1:user_1", "contract_1", "view_attendance", "entity_attendance", "2026-08-31"]));
     expect(JSON.parse(String(metadataCall?.[2]))).toEqual({
       lastSuccessfulRefreshAt: "2026-08-31T12:00:00.000Z",
     });
@@ -593,10 +593,9 @@ describe("local database singleton", () => {
     const metadataCall = db.runAsync.mock.calls.find(
       (call) => call[0].startsWith(`INSERT INTO app_metadata (key, value) VALUES (?, ?)` ) &&
         typeof call[1] === "string" &&
-        call[1].startsWith("state_update_snapshot_coverage:"),
+        parseLocalScopeKey(call[1], "state_update_snapshot_coverage") !== null,
     );
-    expect(metadataCall?.[1]).toContain("contract_1:view_versioning:versions:2026-10-02");
-    expect(metadataCall?.[1]).not.toContain("org_1:user_1");
+    expect(metadataCall?.[1]).toBe(localScopeKey("state_update_snapshot_coverage", ["org_1:user_1", "contract_1", "view_versioning", "versions", "2026-10-02", null]));
     expect(JSON.parse(String(metadataCall?.[2]))).toEqual({
       downloadedThroughPage: 1,
       lastSuccessfulRefreshAt: "2026-10-02T12:00:00.000Z",
@@ -618,7 +617,7 @@ describe("local database singleton", () => {
     });
 
     const metadataCall = db.runAsync.mock.calls.find(
-      (call) => typeof call[1] === "string" && call[1].startsWith("state_update_snapshot_coverage:"),
+      (call) => typeof call[1] === "string" && parseLocalScopeKey(call[1], "state_update_snapshot_coverage") !== null,
     );
     expect(JSON.parse(String(metadataCall?.[2]))).toMatchObject({
       downloadedThroughPage: 0,
@@ -641,7 +640,7 @@ describe("local database singleton", () => {
 
     const keys = db.runAsync.mock.calls
       .map((call) => call[1])
-      .filter((key): key is string => typeof key === "string" && key.startsWith("state_update_snapshot_coverage:"));
+      .filter((key): key is string => typeof key === "string" && parseLocalScopeKey(key, "state_update_snapshot_coverage") !== null);
     expect(keys).toHaveLength(2);
     expect(keys[0]).not.toBe(keys[1]);
   });
@@ -889,7 +888,7 @@ describe("local database singleton", () => {
     });
   });
 
-  it("hydrates bounded STATE_UPDATE request history without raw owner ids", async () => {
+  it("hydrates bounded STATE_UPDATE request history without raw owner ids in diagnostic values", async () => {
     db.getFirstAsync.mockImplementation(async (sql: string) => {
       if (sql.includes("FROM app_metadata")) {
         return {
@@ -942,7 +941,7 @@ describe("local database singleton", () => {
     ]);
     expect(db.getFirstAsync).toHaveBeenCalledWith(
       expect.stringContaining("FROM app_metadata"),
-      expect.stringMatching(/^state_update_sync_diagnostics:fp_[a-f0-9]{8}$/),
+      localScopeKey("state_update_sync_diagnostics", ["org_1:user_1"]),
     );
   });
 
@@ -979,7 +978,7 @@ describe("local database singleton", () => {
     expect(telemetry?.requestHistory?.at(-1)?.diagnosticRequestId).toBe("opco_diag_51");
   });
 
-  it("persists the last visible STATE_UPDATE UI error with the same sanitized owner scope", async () => {
+  it("persists the last visible STATE_UPDATE UI error with the same exact private owner scope", async () => {
     db.getFirstAsync.mockResolvedValueOnce(null);
     const store = getLocalDatabase();
 
@@ -999,17 +998,17 @@ describe("local database singleton", () => {
 
     const write = db.runAsync.mock.calls.find((call) =>
       call[0] === `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)` &&
-      String(call[1]).startsWith("state_update_sync_diagnostics:"),
+      parseLocalScopeKey(String(call[1]), "state_update_sync_diagnostics") !== null,
     );
 
-    expect(write?.[1]).toEqual(expect.stringMatching(/^state_update_sync_diagnostics:fp_[a-f0-9]{8}$/));
+    expect(write?.[1]).toEqual(localScopeKey("state_update_sync_diagnostics", ["org_1:user_1"]));
     expect(write?.[1]).not.toBe("state_update_sync_diagnostics:org_1:user_1");
     expect(write?.[2]).toEqual(expect.stringContaining('"lastVisibleErrorEvent"'));
     expect(write?.[2]).toEqual(expect.stringContaining('"operation":"refresh"'));
     expect(write?.[2]).not.toEqual(expect.stringContaining("org_1:user_1"));
   });
 
-  it("persists the last session termination diagnostics without raw owner ids", async () => {
+  it("persists the last session termination diagnostics without raw owner ids in diagnostic values", async () => {
     db.getFirstAsync.mockResolvedValueOnce(null);
     const store = getLocalDatabase();
 
@@ -1023,10 +1022,10 @@ describe("local database singleton", () => {
 
     const write = db.runAsync.mock.calls.find((call) =>
       call[0] === `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)` &&
-      String(call[1]).startsWith("state_update_sync_diagnostics:"),
+      parseLocalScopeKey(String(call[1]), "state_update_sync_diagnostics") !== null,
     );
 
-    expect(write?.[1]).toEqual(expect.stringMatching(/^state_update_sync_diagnostics:fp_[a-f0-9]{8}$/));
+    expect(write?.[1]).toEqual(localScopeKey("state_update_sync_diagnostics", ["org_1:user_1"]));
     expect(write?.[2]).toEqual(expect.stringContaining('"lastSessionTermination"'));
     expect(write?.[2]).toEqual(expect.stringContaining('"source":"AUTH_REFRESH"'));
     expect(write?.[2]).toEqual(expect.stringContaining('"errorCode":"REFRESH_TOKEN_EXPIRED"'));
@@ -1040,11 +1039,11 @@ describe("local database singleton", () => {
 
     const write = db.runAsync.mock.calls.find((call) =>
       call[0] === `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)` &&
-      String(call[1]).startsWith("attendance_context_selection:"),
+      parseLocalScopeKey(String(call[1]), "attendance_context_selection") !== null,
     );
 
-    expect(write?.[1]).toEqual(expect.stringMatching(/^attendance_context_selection:fp_[a-f0-9]{8}:contract_1:view_attendance:shift_field$/));
-    expect(write?.[1]).not.toContain("org_1:user_1");
+    expect(write?.[1]).toEqual(localScopeKey("attendance_context_selection", ["org_1:user_1", "contract_1", "view_attendance", "shift_field"]));
+    expect(parseLocalScopeKey(String(write?.[1]), "attendance_context_selection")?.[0]).toBe("org_1:user_1");
     expect(write?.[2]).toBe("shift_day");
 
     db.getFirstAsync.mockResolvedValueOnce({ value: "shift_day" });
@@ -1054,7 +1053,7 @@ describe("local database singleton", () => {
     await store.setAttendanceContextSelection("org_1:user_1", "contract_1", "view_attendance", "shift_field", null);
     expect(db.runAsync).toHaveBeenCalledWith(
       `DELETE FROM app_metadata WHERE key = ?`,
-      expect.stringMatching(/^attendance_context_selection:fp_[a-f0-9]{8}:contract_1:view_attendance:shift_field$/),
+      localScopeKey("attendance_context_selection", ["org_1:user_1", "contract_1", "view_attendance", "shift_field"]),
     );
   });
 
@@ -1097,7 +1096,7 @@ describe("local database singleton", () => {
 
     const diagnosticsWrites = db.runAsync.mock.calls.filter((call) =>
       call[0] === `INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)` &&
-      String(call[1]).startsWith("state_update_sync_diagnostics:"),
+      parseLocalScopeKey(String(call[1]), "state_update_sync_diagnostics") !== null,
     );
     const telemetry = JSON.parse(String(diagnosticsWrites[diagnosticsWrites.length - 1]?.[2]));
 
@@ -1467,7 +1466,7 @@ describe("local database singleton", () => {
       syncStatus: "syncing",
     });
     expect(diagnostics.operations[1]).toMatchObject({
-      manualRetryToken: expect.stringMatching(/^fp_/),
+      manualRetryToken: localScopeKey("state-update-retry", ["state_update_local_1"]),
       manualRetryable: true,
       lastErrorDetails: {
         entityTypeId: "attendance_entity",
@@ -1840,7 +1839,7 @@ describe("local database singleton", () => {
     });
     db.runAsync.mockImplementation(async (sql: string) => {
       if (sql.includes("entity_definitions")) events.push("definition-write");
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
     const snapshot = store.upsertStateUpdateSnapshot({
@@ -2471,7 +2470,7 @@ describe("local database singleton", () => {
       if (sql.includes("INSERT INTO pending_operations")) {
         throw new Error("pending insert failed");
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -2573,7 +2572,7 @@ describe("local database singleton", () => {
       if (sql.includes("INSERT INTO pending_operations")) {
         throw new Error("pending insert failed");
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -2892,7 +2891,7 @@ describe("local database singleton", () => {
       if (sql.includes("INSERT INTO pending_operations")) {
         throw new Error("pending insert failed");
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -2939,7 +2938,7 @@ describe("local database singleton", () => {
       if (sql === "DELETE FROM pending_operations WHERE id = ?") {
         throw new Error("delete failed");
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -3051,7 +3050,7 @@ describe("local database singleton", () => {
       if (sql.includes("sync_status = 'conflict'")) {
         throw new Error("conflict failed");
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -3108,7 +3107,7 @@ describe("local database singleton", () => {
       if (sql.includes("UPDATE entity_records")) {
         throw new Error("failure write failed");
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -3188,7 +3187,7 @@ describe("local database singleton", () => {
           values_json: String(params[6]),
         }));
       }
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     });
     const store = getLocalDatabase();
 
@@ -3310,7 +3309,7 @@ describe("local database singleton", () => {
 
     expect(recordInserts).toHaveLength(388);
     expect(localIds).toHaveLength(new Set(localIds).size);
-    expect(localIds[0]).toMatch(/^remote_/);
+    expect(parseLocalScopeKey(String(localIds[0]), "remote-record")).not.toBeNull();
     expect(localIds).not.toContain("persona_1");
   });
 
@@ -3350,10 +3349,10 @@ describe("local database singleton", () => {
     expect(recordInserts).toHaveLength(4);
     expect(new Set(localIds).size).toBe(4);
     expect(recordInserts.map((call) => call.slice(1, 6))).toEqual([
-      [expect.stringMatching(/^remote_/), "shared_server_record", "org_1:user_1", "contract_1", "personas"],
-      [expect.stringMatching(/^remote_/), "shared_server_record", "org_1:user_2", "contract_1", "personas"],
-      [expect.stringMatching(/^remote_/), "shared_server_record", "org_1:user_1", "contract_2", "personas"],
-      [expect.stringMatching(/^remote_/), "shared_server_record", "org_1:user_1", "contract_1", "equipos"],
+      [localScopeKey("remote-record", ["org_1:user_1", "contract_1", "personas", "shared_server_record"]), "shared_server_record", "org_1:user_1", "contract_1", "personas"],
+      [localScopeKey("remote-record", ["org_1:user_2", "contract_1", "personas", "shared_server_record"]), "shared_server_record", "org_1:user_2", "contract_1", "personas"],
+      [localScopeKey("remote-record", ["org_1:user_1", "contract_2", "personas", "shared_server_record"]), "shared_server_record", "org_1:user_1", "contract_2", "personas"],
+      [localScopeKey("remote-record", ["org_1:user_1", "contract_1", "equipos", "shared_server_record"]), "shared_server_record", "org_1:user_1", "contract_1", "equipos"],
     ]);
   });
 
@@ -3580,7 +3579,7 @@ function createMockDatabase(): MockDatabase {
       return [];
     }),
     getFirstAsync: vi.fn(async () => null),
-    runAsync: vi.fn(async () => undefined),
+    runAsync: vi.fn(async () => ({ changes: 1, lastInsertRowId: 0 })),
     withTransactionAsync: vi.fn(async (task: () => Promise<void>) => task()),
   };
 }

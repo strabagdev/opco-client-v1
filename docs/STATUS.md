@@ -1,3 +1,14 @@
+## C-13 — exact local ownership keys — local, unpublished — 2026-11-27
+
+Base 78a55430. Full-scope keys replace 32-bit identities in remote cache and scoped
+metadata. Existing row/outbox identities are preserved; conflicting scope UPSERTs
+fail atomically. Ambiguous fingerprint-only metadata stays stored and unassigned.
+Private action handles and diagnostic text are separated. Compatibility, operational
+effects and rollback limits: [LOCAL_SCOPE_ISOLATION.md](LOCAL_SCOPE_ISOLATION.md).
+No change to Core, sync engines, namespace/schema10, commands or production settings.
+Preparation repetition, 6/7, seven timeouts, PANEL classification and Safari/native
+remain separate. No commit, push or deploy.
+
 ## Preparación: recuperación y observabilidad — local, 2026-11-27
 
 Una recuperación de escritura ya no fuerza preparar todas las experiencias después

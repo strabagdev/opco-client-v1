@@ -1,3 +1,4 @@
+import { localScopeKeyPrefix } from "./local-scope-key";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { spawn } from "node:child_process";
@@ -145,11 +146,11 @@ describe("Home/workflow coverage and local diagnostic metadata", () => {
   });
   it("downgrades a legacy complete marker without writing or deleting it", async () => {
     await mark(true);
-    await harness.db.runAsync("UPDATE app_metadata SET value = json_remove(value, '$.contentVerified') WHERE key LIKE 'state_update_snapshot_coverage:%'");
+    await harness.db.runAsync("UPDATE app_metadata SET value = json_remove(value, '$.contentVerified') WHERE substr(key,1,length(?))=?", localScopeKeyPrefix("state_update_snapshot_coverage", []), localScopeKeyPrefix("state_update_snapshot_coverage", []));
     expect((await store.getStateUpdateSnapshotCoverage(scope))?.status).toBe("partial");
     expect(await copy()).toContain("contentVerified: null");
     expect(await copy()).toContain("status: partial");
-    const row = await harness.db.getFirstAsync("SELECT value FROM app_metadata WHERE key LIKE 'state_update_snapshot_coverage:%'");
+    const row = await harness.db.getFirstAsync("SELECT value FROM app_metadata WHERE substr(key,1,length(?))=?", localScopeKeyPrefix("state_update_snapshot_coverage", []), localScopeKeyPrefix("state_update_snapshot_coverage", []));
     expect(JSON.parse(row.value).status).toBe("complete");
   });
   it("copies present marker metadata, fingerprints and separate unverified current completeness", async () => {

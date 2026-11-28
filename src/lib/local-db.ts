@@ -1,3 +1,4 @@
+import { localScopeKey, localScopeKeyPrefix, fingerprintDiagnosticValue } from "./local-scope-key";
 import {assertOperationalCommand,OperationalCalendarError,parseOperationalCalendar} from "./operational-calendar";
 import {assertCaptureAck,captureRead,asCaptureCommand,type CaptureTimeRead} from "./capture-time";
 import {createClientRequestId} from "./client-request-id";
@@ -120,6 +121,8 @@ import {
   type RecordsOpeningMeasurement,
   upsertRecordsOpeningHistory,
 } from "./records-opening-history";
+
+export { fingerprintDiagnosticValue } from "./local-scope-key";
 
 // New local generation: deliberately do not import or delete the legacy database.
 export const LOCAL_DATABASE_NAME = "opco-client-v10-epoch2.db";
@@ -1699,7 +1702,7 @@ async function upsertRemoteRecords({
 
       if (existing && existing.sync_status !== "synced") return;
 
-      await transaction.runAsync(
+      const write = await transaction.runAsync(
         `
         INSERT INTO entity_records (
           local_id,
@@ -1750,6 +1753,9 @@ async function upsertRemoteRecords({
             WHEN entity_records.sync_status = 'synced' THEN NULL
             ELSE entity_records.conflict_remote_updated_at
       END
+        WHERE entity_records.owner_key = excluded.owner_key
+          AND entity_records.contract_id = excluded.contract_id
+          AND entity_records.entity_type_id = excluded.entity_type_id
       `,
         existing?.local_id ??
           createRemoteRecordLocalId({
@@ -1767,7 +1773,14 @@ async function upsertRemoteRecords({
         record.updatedAt,
         cachedAt,
       );
+      assertScopedRecordWrite(write);
     }, "transaction:records-upsert-remote");
+  }
+}
+
+function assertScopedRecordWrite(write: SQLite.SQLiteRunResult) {
+  if (write.changes === 0) {
+    throw new Error("LOCAL_RECORD_SCOPE_CONFLICT: No se modificó el registro porque su identidad local pertenece a otro ámbito.");
   }
 }
 
@@ -1782,18 +1795,7 @@ function createRemoteRecordLocalId({
   ownerKey: string;
   serverId: string;
 }) {
-  return `remote_${fingerprintLocalIdPart(ownerKey)}_${fingerprintLocalIdPart(contractId)}_${fingerprintLocalIdPart(entityTypeId)}_${serverId}`;
-}
-
-function fingerprintLocalIdPart(value: string) {
-  let hash = 0x811c9dc5;
-
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return localScopeKey("remote-record", [ownerKey, contractId, entityTypeId, serverId]);
 }
 
 async function reconcileRemoteRecordsSnapshot({
@@ -3066,7 +3068,7 @@ async function saveStateUpdateLocallyWithRecordId(
 
     // Persist request identity in the existing JSON snapshot, without a schema change.
     values.clientRequestId = clientRequestId;
-    await transaction.runAsync(
+    const write = await transaction.runAsync(
       `
         INSERT INTO entity_records (
           local_id,
@@ -3099,6 +3101,9 @@ async function saveStateUpdateLocallyWithRecordId(
           conflict_remote_values_json = NULL,
           conflict_remote_display_name = NULL,
           conflict_remote_updated_at = NULL
+        WHERE entity_records.owner_key = excluded.owner_key
+          AND entity_records.contract_id = excluded.contract_id
+          AND entity_records.entity_type_id = excluded.entity_type_id
       `,
       localRecordId,
       physicalServerId,
@@ -3111,6 +3116,7 @@ async function saveStateUpdateLocallyWithRecordId(
       now,
       syncStatus,
     );
+    assertScopedRecordWrite(write);
 
     await upsertStateUpdatePendingOperation(transaction, {
       clientRequestId,
@@ -5228,6 +5234,12 @@ function normalizeHttpStatus(value: unknown) {
     : null;
 }
 
+/** Action handles stay available to buttons, but are not diagnostic text or JSON exports. */
+function privateDiagnosticAction<T extends { manualRetryToken: string | null }>(diagnostic: T): T {
+  Object.defineProperty(diagnostic, "manualRetryToken", { enumerable: false });
+  return diagnostic;
+}
+
 function mapStateUpdateOutboxDiagnosticsRow(row: StateUpdateOutboxDiagnosticsRow): StateUpdateOutboxDiagnostics["operations"][number] {
   const payload = parseJsonObject(row.payload_json);
   const definition = row.definition_json ? parseJsonObject(row.definition_json) as PreparedAppViewDefinition | null : null;
@@ -5244,7 +5256,7 @@ function mapStateUpdateOutboxDiagnosticsRow(row: StateUpdateOutboxDiagnosticsRow
     : matchingStateValues.length === selectedStateValues.length;
   const syncStatus = row.record_sync_status ?? "missing-record";
 
-  return {
+  return privateDiagnosticAction({
     appViewFingerprint: fingerprintDiagnosticValue(getDiagnosticAppViewId(payload)),
     appViewResolved: Boolean(definition),
     clientRequestId: abbreviateDiagnosticValue(row.client_request_id),
@@ -5277,7 +5289,7 @@ function mapStateUpdateOutboxDiagnosticsRow(row: StateUpdateOutboxDiagnosticsRow
     subjectFingerprint: fingerprintDiagnosticValue(getDiagnosticSubjectRecordId(payload)),
     syncStatus,
     updatedAt: row.updated_at ?? row.record_cached_at ?? "unknown",
-  };
+  });
 }
 
 function mapStateUpdateLocalRecordDiagnosticsRow(row: StateUpdateLocalRecordDiagnosticsRow): StateUpdateLocalRecordDiagnostics {
@@ -5470,7 +5482,7 @@ function isStateUpdateAutoSyncStatus(syncStatus: string) {
 }
 
 function stateUpdateManualRetryToken(value: string) {
-  return fingerprintDiagnosticValue(`retry:${value}`);
+  return localScopeKey("state-update-retry", [value]);
 }
 
 function abbreviateDiagnosticValue(value: string | null) {
@@ -5485,20 +5497,6 @@ function abbreviateDiagnosticValue(value: string | null) {
   return `${value.slice(0, 6)}...${value.slice(-4)}`;
 }
 
-export function fingerprintDiagnosticValue(value: string | null) {
-  if (!value) {
-    return "missing";
-  }
-
-  let hash = 2166136261;
-
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  return `fp_${(hash >>> 0).toString(16).padStart(8, "0")}`;
-}
 
 async function ensureSyncTelemetryRow(
   db: SQLite.SQLiteDatabase,
@@ -5704,13 +5702,13 @@ async function getAttendanceDaySnapshotHydration(input: AttendanceDaySnapshotSco
 }
 
 function stateUpdateCurrentCoverageKey(input: StateUpdateCurrentCoverageScope) {
-  return `state_update_current_coverage:${JSON.stringify([
-    fingerprintDiagnosticValue(input.ownerKey), input.contractId, input.appViewId,
+  return localScopeKey("state_update_current_coverage", [
+    input.ownerKey, input.contractId, input.appViewId,
     input.sourceEntityTypeId, input.targetEntityTypeId, input.date ?? null,
     input.dateFieldId ?? null, input.uniqueness ?? null, input.historyMode ?? null,
-    ...(input.identity ? [compositeIdentityKey(input.identity)] : []),
-    ...(input.scheduleBindingId ? [input.scheduleBindingId] : []),
-  ])}`;
+    input.identity ? compositeIdentityKey(input.identity)! : null,
+    input.scheduleBindingId ?? null,
+  ]);
 }
 
 async function getStateUpdateCurrentCoverage(input: StateUpdateCurrentCoverageScope): Promise<StateUpdateCurrentCoverage | null> {
@@ -5900,7 +5898,7 @@ async function upsertRecordsOpeningMeasurement(
   contractId: string,
   measurement: RecordsOpeningMeasurement,
 ) {
-  const ownerScope = fingerprintDiagnosticValue(ownerKey);
+  const ownerScope = localScopeKey("records-opening-owner", [ownerKey]);
   const key = recordsOpeningHistoryKey(ownerKey, contractId);
   const generation = recordsOpeningHistoryGenerations.get(ownerScope) ?? 0;
   const previous = recordsOpeningHistoryWriteQueues.get(key) ?? Promise.resolve();
@@ -5930,13 +5928,14 @@ async function upsertRecordsOpeningMeasurement(
 }
 
 async function clearRecordsOpeningHistory(ownerKey: string) {
-  const ownerScope = fingerprintDiagnosticValue(ownerKey);
+  const ownerScope = localScopeKey("records-opening-owner", [ownerKey]);
   recordsOpeningHistoryGenerations.set(ownerScope, (recordsOpeningHistoryGenerations.get(ownerScope) ?? 0) + 1);
   const db = await getDatabase();
 
   await db.runAsync(
-    `DELETE FROM app_metadata WHERE key LIKE ?`,
-    `${RECORDS_OPENING_HISTORY_KEY}:${ownerScope}:%`,
+    `DELETE FROM app_metadata WHERE substr(key, 1, length(?)) = ?`,
+    localScopeKeyPrefix(RECORDS_OPENING_HISTORY_KEY, [ownerKey]),
+    localScopeKeyPrefix(RECORDS_OPENING_HISTORY_KEY, [ownerKey]),
   );
 }
 
@@ -6077,65 +6076,28 @@ async function setAttendanceContextSelection(
 }
 
 function stateUpdateSyncDiagnosticsKey(ownerKey: string) {
-  return `${STATE_UPDATE_SYNC_DIAGNOSTICS_KEY}:${fingerprintDiagnosticValue(ownerKey)}`;
+  return localScopeKey(STATE_UPDATE_SYNC_DIAGNOSTICS_KEY, [ownerKey]);
 }
 
 function recordsOpeningHistoryKey(ownerKey: string, contractId: string) {
-  return [
-    RECORDS_OPENING_HISTORY_KEY,
-    fingerprintDiagnosticValue(ownerKey),
-    fingerprintDiagnosticValue(contractId),
-  ].join(":");
+  return localScopeKey(RECORDS_OPENING_HISTORY_KEY, [ownerKey, contractId]);
 }
 
 function attendanceContextSelectionKey(ownerKey: string, contractId: string, appViewId: string, fieldId: string) {
-  return [
-    ATTENDANCE_CONTEXT_SELECTION_KEY,
-    fingerprintDiagnosticValue(ownerKey),
-    contractId,
-    appViewId,
-    fieldId,
-  ].join(":");
+  return localScopeKey(ATTENDANCE_CONTEXT_SELECTION_KEY, [ownerKey, contractId, appViewId, fieldId]);
 }
 
-function attendanceDaySnapshotHydrationKey({
-  appViewId,
-  contractId,
-  date,
-  ownerKey,
-  targetEntityTypeId,
-}: AttendanceDaySnapshotScope) {
-  return [
-    ATTENDANCE_DAY_SNAPSHOT_HYDRATION_KEY,
-    fingerprintDiagnosticValue(ownerKey),
-    contractId,
-    appViewId,
-    targetEntityTypeId,
-    date,
-  ].join(":");
+function attendanceDaySnapshotHydrationKey({ appViewId, contractId, date, ownerKey, targetEntityTypeId }: AttendanceDaySnapshotScope) {
+  return localScopeKey(ATTENDANCE_DAY_SNAPSHOT_HYDRATION_KEY, [ownerKey, contractId, appViewId, targetEntityTypeId, date]);
 }
 
-function stateUpdateSnapshotCoverageKey({
-  appViewId,
-  contractId,
-  date,
-  ownerKey,
-  identity,
-  targetEntityTypeId,
-}: StateUpdateScope) {
-  return [
-    STATE_UPDATE_SNAPSHOT_COVERAGE_KEY,
-    fingerprintDiagnosticValue(ownerKey),
-    contractId,
-    appViewId,
-    targetEntityTypeId,
-    normalizeStateUpdateLogicalDate(date) ?? "all",
-    ...(identity ? [compositeIdentityKey(identity)!] : []),
-  ].join(":");
+function stateUpdateSnapshotCoverageKey({ appViewId, contractId, date, ownerKey, identity, targetEntityTypeId }: StateUpdateScope) {
+  return localScopeKey(STATE_UPDATE_SNAPSHOT_COVERAGE_KEY, [ownerKey, contractId, appViewId, targetEntityTypeId,
+    normalizeStateUpdateLogicalDate(date) ?? null, identity ? compositeIdentityKey(identity)! : null]);
 }
 
 function offlinePreparationDiagnosticsKey(ownerKey: string) {
-  return `${OFFLINE_PREPARATION_DIAGNOSTICS_KEY}:${fingerprintDiagnosticValue(ownerKey)}`;
+  return localScopeKey(OFFLINE_PREPARATION_DIAGNOSTICS_KEY, [ownerKey]);
 }
 
 function parseAttendanceDaySnapshotHydration(value: string): AttendanceDaySnapshotHydration | null {

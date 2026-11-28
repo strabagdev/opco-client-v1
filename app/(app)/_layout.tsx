@@ -43,7 +43,7 @@ import { useOfflineReadiness } from "@/lib/use-offline-readiness";
 import {
   activeSince,
   buildSyncStatusDiagnostics,
-  fingerprintSyncDiagnosticScope,
+  syncDiagnosticScopeKey,
   formatActiveDuration,
   formatSyncStatusDiagnosticsCopy,
   updateSyncStatusHistory,
@@ -284,7 +284,7 @@ export default function AppLayout() {
           "Disponibilidad del servicio": lastPreflight?.syncRunId ?? null,
           "Envío de cambios": lastSync?.syncRunId ?? null,
         },
-        scopeKey: ownerKey && selectedContractId ? fingerprintSyncDiagnosticScope(ownerKey, selectedContractId) : null,
+        scopeKey: ownerKey && selectedContractId ? syncDiagnosticScopeKey(ownerKey, selectedContractId) : null,
       }));
     }, 0);
 

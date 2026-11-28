@@ -1,3 +1,4 @@
+import { localScopeKeyPrefix } from "./local-scope-key";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 import { createReconnectSyncController } from "../state/reconnect-sync";
 import { shouldRevalidateAssignedPreparation } from "../state/pending-work-lifecycle-logic";
@@ -172,7 +173,7 @@ it("a changed assignment definition refreshes only that experience and retains t
 });
 it("missing day coverage refreshes only Attendance without certifying absence as complete",async()=>{
   const f=fixture();await runHome(f);const before={...f.requests};
-  await db.runAsync("DELETE FROM app_metadata WHERE key LIKE 'attendance_day_snapshot_hydration:%'");
+  await db.runAsync("DELETE FROM app_metadata WHERE substr(key,1,length(?))=?", localScopeKeyPrefix("attendance_day_snapshot_hydration", []), localScopeKeyPrefix("attendance_day_snapshot_hydration", []));
   await runHome(f);metric("missing-day",{current:f.requests.current-before.current,attendance:f.requests.attendance-before.attendance});expect(f.requests.current-before.current).toBe(0);expect(f.requests.attendance-before.attendance).toBeGreaterThan(0);
 });
 it("a failure reading persisted proof cannot authorize reuse, and failed Home list writes stay explicit",async()=>{

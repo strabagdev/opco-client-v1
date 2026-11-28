@@ -1262,6 +1262,10 @@ class StatefulSqliteHarness {
     if (sql.includes("INSERT INTO entity_records") && sql.includes("ON CONFLICT(local_id)")) {
       const [localId, serverId, ownerKey, contractId, entityTypeId, displayName, valuesJson, remoteUpdatedAt, cachedAt] = params;
       const row = this.entityRecords.get(String(localId));
+      if (row && sql.includes("entity_records.owner_key = excluded.owner_key") &&
+          (row.owner_key !== ownerKey || row.contract_id !== contractId || row.entity_type_id !== entityTypeId)) {
+        return { changes: 0, lastInsertRowId: 0 };
+      }
       this.entityRecords.set(String(localId), {
         cached_at: String(cachedAt),
         conflict_remote_display_name: row?.sync_status === "synced" ? null : (row?.conflict_remote_display_name ?? null),
@@ -1279,7 +1283,7 @@ class StatefulSqliteHarness {
         sync_status: row?.sync_status === "synced" || !row ? "synced" : row.sync_status,
         values_json: String(valuesJson),
       });
-      return undefined;
+      return { changes: 1, lastInsertRowId: 0 };
     }
 
     if (sql.includes("INSERT INTO entity_records")) {
