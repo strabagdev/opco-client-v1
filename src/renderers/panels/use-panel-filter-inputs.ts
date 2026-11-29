@@ -27,6 +27,7 @@ export function initialPanelFilterInputs(filters: PanelFilterConfig[], now = new
       // never substitute the device zone or borrow another date's snapshot.
     }
   }
+  for(const filter of filters)if(filter.temporal?.initialMode==="PERIOD"&&values[filter.id])values[filter.id]=JSON.stringify({from:values[filter.id],to:values[filter.id]});
   return values;
 }
 

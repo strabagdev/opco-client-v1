@@ -1,3 +1,5 @@
+import { PanelReportActions } from "./PanelReportActions";
+import { PanelPeriodInput } from "./PanelPeriodInput";
 import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE, ANALYSIS_UPDATE_NOTICE } from "../../lib/consultation-purpose";
 import { AnalysisOfflineContent } from "../../components/analysis-offline-content";
 import {ReadValueDetail} from "../../components/read-field-list";
@@ -94,6 +96,8 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
   const configuredColumns = appView.config.layout?.columns ?? 12;
   const configuredRowHeight = appView.config.layout?.rowHeight ?? 92;
   const initialDatasetIds = useMemo(() => datasetIdsForPanelModules(configuredModules), [configuredModules]);
+  const [reportActivity,setReportActivity]=useState<{scope:string;active:boolean;message:string|null}>({scope:"",active:false,message:null});
+  const [reportVisible,setReportVisible]=useState<string|null>(null);
   const [datasetStates, setDatasetStates] = useState<Record<string, DatasetState>>({});
   const datasetStatesRef = useRef<Record<string, DatasetState>>({});
   const connectionRef = useRef({ scopeKey: datasetScopeKey, knownOffline });
@@ -456,11 +460,13 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
   const liveLoadedCount = liveDatasetStates.filter((state) => state.panel).length;
   const resultsVisible = !analysis || !knownOffline && liveDatasetStates.length > 0 &&
     liveDatasetStates.every(state => !state.isLoading && !state.error && state.readGeneration === readScopeKey);
+  const reportScope=JSON.stringify([datasetScopeKey,authGeneration,knownOffline,normalizedFiltersKey,searchByDataset,latestPanel?.configRevision,resultsVisible]);
+  const reportCurrent=reportActivity.scope===reportScope?reportActivity:null;
   useExperienceActivityReporter(appView, {
-    notice: [analysis ? knownOffline ? ANALYSIS_OFFLINE_NOTICE : liveFailedCount ? ANALYSIS_UPDATE_NOTICE : null : null, calendarIssue, !analysis && liveDatasetStates.some(state => state.fromCache && state.offline)
+    notice: [reportCurrent?.message,analysis ? knownOffline ? ANALYSIS_OFFLINE_NOTICE : liveFailedCount ? ANALYSIS_UPDATE_NOTICE : null : null, calendarIssue, !analysis && liveDatasetStates.some(state => state.fromCache && state.offline)
       ? "Consulta guardada sin verificación del servidor; sólo cubre los filtros y páginas disponibles."
       : !analysis && liveDatasetStates.some(state => state.fromCache) ? "Consulta guardada verificada online." : null].filter(Boolean).join(" ") || null,
-    activeCount: liveDatasetStates.filter((state) => state.isLoading).length,
+    activeCount: liveDatasetStates.filter((state) => state.isLoading).length+(reportCurrent?.active?1:0),
     readCount: liveDatasetStates.filter((state) => state.isLoading).length,
     readMode: liveLoadedCount > 0 ? "refresh" : "initial",
     errorCode: liveDatasetStates.find((state) => state.error)?.errorCode ?? (liveFailedCount > 0 ? "PANEL_PARTIAL_LOAD_FAILED" : null),
@@ -509,11 +515,14 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
         />
       ) : null}
 
+      {appView.config.reporting?.enabled ? <PanelReportActions appView={appView} api={api} token={token} contractId={selectedContractId} scope={reportScope}
+        offline={knownOffline} blocked={!resultsVisible} filters={normalizedFilters} searchByDataset={searchByDataset} revision={latestPanel?.configRevision??appView.configRevision} limits={latestPanel?.reporting?.limits}
+        onActivity={setReportActivity} onVisible={setReportVisible}/> : null}
       {appView.config.datasets?.some(dataset => dataset.groupBy || dataset.relationCounts?.length) ? (
         <Text style={styles.subtitle}>Datos del servidor. No incluye operaciones pendientes de sincronización.</Text>
       ) : null}
 
-      {resultsVisible ? <View style={[styles.grid, moduleLayoutPlan.containerStyle]}>
+      {resultsVisible && reportVisible!==reportScope ? <View style={[styles.grid, moduleLayoutPlan.containerStyle]}>
         {moduleLayoutPlan.modules.map((module) => (
           <View
             key={module.id}
@@ -577,7 +586,7 @@ function PanelFilters({
         if (!field) return <Text key={filter.id} style={styles.stateText}>{filter.label || filter.id}: campo no disponible.</Text>;
         const target = getRelationTargetEntityTypeId(field);
         return <View key={filter.id} style={styles.filterControl}>
-          {field.type === "BOOLEAN" ? (
+          {filter.temporal && field.type==="DATE" ? <PanelPeriodInput filter={filter} field={field} value={value} onChange={next=>onChange(filter.id,next)}/> : field.type === "BOOLEAN" ? (
             <PanelBooleanFilter label={filter.label || field.name} value={value} required={filter.required}
               onChange={next => onChange(filter.id, String(next))} />
           ) : <RecordFieldInput

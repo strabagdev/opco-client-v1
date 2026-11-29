@@ -442,6 +442,8 @@ export function normalizePanelFilters(filters: PanelFilterConfig[], values: Reco
       continue;
     }
 
+    if(filter.temporal){try{const value=JSON.parse(rawValue);normalized[filter.id]=value;}catch{normalized[filter.id]=rawValue;}continue;}
+
     if (filter.valueType === "NUMBER") {
       const parsed = Number(rawValue);
       if (Number.isFinite(parsed)) {

@@ -27,7 +27,7 @@ function stable(value: unknown): unknown {
 export function panelContextSignature(view: PanelAppView) {
   return JSON.stringify(stable({
     datasets: view.config.datasets,
-    filters: view.config.filters?.map(({ id, required, valueType, defaultValue }) => ({ id, required: Boolean(required), valueType, defaultValue })),
+    filters: view.config.filters?.map(({ id, required, valueType, defaultValue, temporal }) => ({ id, required: Boolean(required), valueType, defaultValue,...(temporal?{temporal}:{}) })),
   }));
 }
 

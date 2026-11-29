@@ -211,6 +211,7 @@ export type DashboardAppViewConfig = Record<string, unknown>;
 export type PanelFilterValueType = "TEXT" | "NUMBER" | "DATE" | "BOOLEAN" | "OPTION" | "RECORD";
 
 export type PanelFilterConfig = {
+  temporal?: {modes:("DAY"|"PERIOD")[];initialMode:"DAY"|"PERIOD"};
   id: string;
   label?: string;
   required?: boolean;
@@ -336,7 +337,9 @@ export type PanelModuleConfig = PanelModuleBase & (
     }
 );
 
+export type PanelReporting = {enabled:boolean;formats:("XLSX"|"PDF")[];timeFilterId:string;presentationTimeZone?:string;moduleIds:string[]};
 export type PanelAppViewConfig = {
+  reporting?:PanelReporting;
   purpose?: import("./consultation-purpose").ConsultationPurpose;
   transitionNotice?: import("./transition-notice").TransitionNotice;
   calculatedFields?: [];
@@ -551,6 +554,7 @@ export type PanelDataset = {
 };
 
 export type PanelResponse = {
+  reporting?:PanelReporting & {limits:{maxRows:number;maxSourceRows:number;maxPdfPages:number;maxBytes:number;maxColumns:number}};
   panelCompatibility?: PanelCompatibility;
   appView: {
     id: string;
@@ -1834,6 +1838,9 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
         token,
       );
     },
+    getPanelReport(token:string,contractId:string,appViewId:string,input:{filters:Record<string,unknown>;searchByDataset?:Record<string,string>;expectedRevision:string}) {
+      return authenticatedRequest<import("./panel-report").PanelReportPacket>(`/api/v1/contracts/${encodeURIComponent(contractId)}/panels/${encodeURIComponent(appViewId)}/export`,token,{method:"POST",body:JSON.stringify(input),timeoutMs:60000});
+    },
     getPanel(token: string, contractId: string, appViewId: string, query: PanelQuery = {}, diagnostics?: { diagnosticRequestId: string }) {
       const searchParams = new URLSearchParams();
 
@@ -2746,6 +2753,10 @@ export function stateUpdateReadDiagnosticOperation(query: StateUpdateWorkflowQue
 function templateApiPath(path: string) {
   return path
     .split("?")[0]
+    .replace(
+      /^\/api\/v1\/contracts\/[^/]+\/panels\/[^/]+\/export$/,
+      "/api/v1/contracts/:contractId/panels/:appViewId/export",
+    )
     .replace(
       /^\/api\/v1\/contracts\/[^/]+\/views\/[^/]+\/workflow\/state-update\/repetition$/,
       "/api/v1/contracts/:contractId/views/:appViewId/workflow/state-update/repetition",

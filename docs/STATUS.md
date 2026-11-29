@@ -1,3 +1,9 @@
+## PANEL — exportación online genérica — local, sin publicar — 2026-11-29
+
+Día/Período por DATE configurado, orden multi-criterio compartido y preview/Excel/PDF
+del mismo snapshot autorizado. Sin cambios productivos. Contrato, límites medidos
+y rollback en [PANEL_EXPORT.md](PANEL_EXPORT.md). La consulta retira paquete/ticket al cambiar y no los revive al volver a filtros previos; regeneración explícita de ambos formatos. C-14 y recepción diferida separados.
+
 ## Visual Análisis category online-only — local, not published — 2026-11-29
 
 On published 62c3f5b9, share the existing type-to-visual-category resolver across
