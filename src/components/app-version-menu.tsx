@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { checkPublishedRelease, executingRelease, preparePublishedShell, sameRelease, VERSION_RELOAD_KEY, versionDiagnostic, versionStatus, versionWorkerSnapshot, verifyReloadDocument, type VersionCheck } from '../lib/app-version';
 import { getExecutingWebBundleName } from '../lib/pwa';
 import { reloadApplicationAfterLocalWrites } from '../lib/local-db';
@@ -75,23 +75,64 @@ export function useAppVersion({ open, scope, writesActive }: { open: boolean; sc
 }
 export function AppVersionMenu({ value }: { value: ReturnType<typeof useAppVersion> }) {
   if(Platform.OS!=='web')return null;
-  const label=versionStatus(value.executed,value.check,value.online), different=value.check?.result==='verified'&&!value.check.invalidated&&!sameRelease(value.executed,value.check.published);
+  const label=versionStatus(value.executed,value.check,value.online);
   return <View style={s.section}>
     <Text style={s.title}>{value.executed?`Versión ${value.executed.version}`:'Versión anterior'}</Text>
     <Text selectable style={s.text}>{label}</Text>
     {value.message?<Text accessibilityLiveRegion="polite" style={s.text}>{value.message}</Text>:null}
-    {value.confirm?<View style={s.section}>
-      <Text style={s.text}>Actualizar recarga esta pestaña y descarta sus cambios sin guardar. Los registros guardados y pendientes se conservan. Las otras pestañas no se recargan.</Text>
-      <FormActions><FormAction label="Cancelar actualización" variant="secondary" disabled={value.busy} onPress={value.cancel}/><FormAction label="Recargar y actualizar" disabled={value.busy} busy={value.busy} onPress={()=>{void value.update();}}/></FormActions>
-    </View>:<FormActions>
-      <FormAction label="Comprobar actualizaciones" variant="secondary" disabled={value.busy} onPress={()=>{void value.refresh();}}/>
-      {different&&value.online?<FormAction label="Actualizar aplicación" disabled={value.busy} onPress={value.ask}/>:null}
-    </FormActions>}
+    <VersionUpdateActions value={value} />
     <FormAction label="Copiar información de versión" variant="secondary" disabled={value.busy} onPress={()=>{void value.copy();}}/>
   </View>;
 }
-export function AppVersionDiagnostic({ value }: { value: ReturnType<typeof useAppVersion> }) {
-  if(Platform.OS!=='web')return null;
-  return <View style={s.section}><Text style={s.title}>Versión de esta pestaña</Text><Text selectable style={s.text}>{versionDiagnostic(value.executed,value.bundle,value.check,value.workers)}</Text><FormAction label="Copiar información de versión" onPress={()=>{void value.copy();}}/></View>;
+
+/** The menu and diagnostic invoke the same C-15 actions and reload confirmation. */
+function VersionUpdateActions({ value, compact = false }: { value: ReturnType<typeof useAppVersion>; compact?: boolean }) {
+  const different=value.check?.result==='verified'&&!value.check.invalidated&&value.check.published&&!sameRelease(value.executed,value.check.published);
+  return value.confirm?<View style={s.section}>
+      <Text style={s.text}>Actualizar recarga esta pestaña y descarta sus cambios sin guardar. Los registros guardados y pendientes se conservan. Las otras pestañas no se recargan.</Text>
+      <FormActions><FormAction label="Cancelar actualización" variant="secondary" disabled={value.busy} onPress={value.cancel}/><FormAction label="Recargar y actualizar" disabled={value.busy} busy={value.busy} onPress={()=>{void value.update();}}/></FormActions>
+    </View>:<FormActions>
+      <FormAction label={compact ? "Comprobar" : "Comprobar actualizaciones"} variant="secondary" disabled={value.busy} onPress={()=>{void value.refresh();}}/>
+      {different&&value.online?<FormAction label="Actualizar aplicación" disabled={value.busy} onPress={value.ask}/>:null}
+    </FormActions>;
 }
-const s=StyleSheet.create({section:{gap:10},title:{...typography.section,color:colors.text},text:{...typography.meta,color:colors.textSecondary}});
+
+/** Client diagnostics use the device's presentation zone, independently of experience calendars. */
+export function formatVersionCheckTime(at?: string | null, timeZone?: string) {
+  if (!at) return 'Sin comprobar';
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return 'Sin información';
+  try {
+    const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    return `${new Intl.DateTimeFormat('es-CL', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date)} · ${zone}`;
+  } catch { return `${date.toISOString()} · UTC`; }
+}
+
+export function AppVersionDiagnostic({ value }: { value: ReturnType<typeof useAppVersion> }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  if(Platform.OS!=='web')return null;
+  return <View testID="diagnostic-version-header" style={s.diagnostic}>
+    <View style={s.summary}>
+      <Text style={s.title}>{value.executed?`Versión ${value.executed.version}`:'Versión anterior'}</Text>
+      <Text selectable style={s.text}>{versionStatus(value.executed,value.check,value.online)}</Text>
+      <Text selectable style={s.text}>Última comprobación: {formatVersionCheckTime(value.check?.at)}</Text>
+    </View>
+    {value.message?<Text accessibilityLiveRegion="polite" style={s.text}>{value.message}</Text>:null}
+    <View style={s.diagnosticActions}>
+      <View style={s.actionGroup}><VersionUpdateActions value={value} compact /></View>
+      <View style={s.technicalActions}>
+        <View style={s.technicalAction}><FormAction label={detailsOpen ? 'Ocultar detalles técnicos' : 'Ver detalles técnicos'} variant="secondary" onPress={()=>setDetailsOpen(open=>!open)} /></View>
+        <View style={s.technicalAction}><FormAction label="Copiar información técnica" variant="secondary" disabled={value.busy} onPress={()=>{void value.copy();}} /></View>
+      </View>
+    </View>
+    {detailsOpen?<ScrollView style={s.technical}><Text selectable style={s.text}>{versionDiagnostic(value.executed,value.bundle,value.check,value.workers)}</Text></ScrollView>:null}
+  </View>;
+}
+const s=StyleSheet.create({section:{gap:10},title:{...typography.section,color:colors.text},text:{...typography.meta,color:colors.textSecondary},
+  diagnostic:{gap:8,paddingHorizontal:16,paddingBottom:12,borderBottomWidth:1,borderColor:colors.border,flexShrink:0,minWidth:0},
+  summary:{gap:2},diagnosticActions:{flexDirection:'row',flexWrap:'wrap',gap:8,alignItems:'center'},
+  actionGroup:{minWidth:0,maxWidth:'100%',flexShrink:1},
+  technicalActions:{flexDirection:'row',flexWrap:'wrap',gap:8,flexBasis:250,flexGrow:1,flexShrink:1,minWidth:0,maxWidth:'100%'},
+  technicalAction:{flexBasis:120,flexGrow:1,minWidth:0,maxWidth:'100%'},
+  technical:{maxHeight:140},
+});

@@ -1,3 +1,14 @@
+## Diagnóstico — compact version header — local, not published — 2026-11-29
+
+On published a54fc92c, the existing C-15 state stays in the root layout while its
+summary moves from PWA to the common diagnostic header. Human executing version,
+verified update status and last check in the explicitly labelled device zone precede
+collapsed technical JSON/copy. Header and menu share the unchanged explicit update
+actions and protections. Tab changes do not check again or register observers.
+No version protocol, worker, sync/storage, Core or export-report change. Contract:
+[WEB_VERSION_UPDATES.md](WEB_VERSION_UPDATES.md). Local evidence and inventory are
+delivered separately; no commit, push, deploy or productive profile access.
+
 ## C-15 — web document identity and explicit update — local, not published — 2026-11-28
 
 On published10c3f92c, C-12→C-13 exact archived bundles show that activation of a

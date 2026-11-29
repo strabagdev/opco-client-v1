@@ -462,6 +462,7 @@ export default function AppLayout() {
                 <Text style={styles.modalCloseText}>Cerrar</Text>
               </Pressable>
             </View>
+            <AppVersionDiagnostic value={appVersion} />
             <View style={styles.diagnosticsNavigation}>
               <ScrollView
                 contentContainerStyle={styles.diagnosticsTabList}
@@ -519,7 +520,7 @@ export default function AppLayout() {
                 />
               ) : null}
               {selectedDiagnosticsTab === "pwa" ? (
-                <View style={{ gap: 16 }}><AppVersionDiagnostic value={appVersion} /><PwaDiagnostics diagnostics={offlineReadiness} offlinePreparationDiagnostics={offlinePreparationDiagnostics} showTitle={false} /></View>
+                <PwaDiagnostics diagnostics={offlineReadiness} offlinePreparationDiagnostics={offlinePreparationDiagnostics} showTitle={false} />
               ) : null}
               {selectedDiagnosticsTab === "performance" ? (
                 <RecordsPerformanceDiagnostics key={`${ownerKey ?? "none"}:${selectedContractId ?? "none"}`} history={recordsOpeningHistory.history} />

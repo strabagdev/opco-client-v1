@@ -34,6 +34,21 @@ Worker readiness alone does not certify the executing document or publication.
 Version diagnostics contain public code identities, timestamps and worker state,
 not accounts, contracts, credentials or operation data.
 
+Diagnostics presents the executing human version, the existing verified update
+status and the last check in its common header, independently of the selected
+Problems/Sync/Performance/PWA/STATE_UPDATE/RECORDS tab. The last check uses the
+Client device's presentation zone, explicitly labelled with its IANA name; the
+external context does not expose Core's contract presentation zone. No experience
+calendar or capture zone is borrowed, and the technical JSON keeps its original
+UTC timestamp. Missing checks remain missing; a formatting fallback is labelled UTC.
+The complete existing version JSON is initially collapsed behind “Ver detalles
+técnicos”; “Copiar información técnica” invokes the same C-15 copy action. PWA has
+no second version block. Changing tabs neither recreates the root version hook nor
+checks publication or registers another observer. The header and account menu share
+the existing check/update confirmation controls, including draft loss warning and
+explicit cancellation. Offline or invalidated connection checks never show updated.
+This is presentation only: protocol, worker, synchronization and storage are unchanged.
+
 Update is explicit. Its existing menu confirmation always warns that reload
 loses unsaved in-memory changes; Cancel neither navigates nor touches the form.
 The install verifies the cached executable SHA-256 before skipWaiting/activation,
