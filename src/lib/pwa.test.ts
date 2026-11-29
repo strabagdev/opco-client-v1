@@ -45,11 +45,11 @@ describe("offline PWA app shell", () => {
   });
 
   it("registers the service worker at root scope", async () => {
-    const register = vi.fn(() => Promise.resolve({ active: {}, scope: "https://client.opco.cl/" }));
+    const register = vi.fn(() => Promise.resolve({ active: {}, update: vi.fn(async () => undefined), scope: "https://client.opco.cl/" }));
     mockBrowser({
       controller: {},
       register,
-      ready: Promise.resolve({ active: {}, scope: "https://client.opco.cl/" }),
+      ready: Promise.resolve({ active: {}, update: vi.fn(async () => undefined), scope: "https://client.opco.cl/" }),
     });
 
     await registerOfflineAppShell();
@@ -60,8 +60,8 @@ describe("offline PWA app shell", () => {
   it("does not treat register resolution without a controller as ready", async () => {
     mockBrowser({
       controller: null,
-      register: vi.fn(() => Promise.resolve({ active: createStatusWorker(), scope: "https://client.opco.cl/" })),
-      ready: Promise.resolve({ active: createStatusWorker(), scope: "https://client.opco.cl/" }),
+      register: vi.fn(() => Promise.resolve({ active: createStatusWorker(), update: vi.fn(async () => undefined), scope: "https://client.opco.cl/" })),
+      ready: Promise.resolve({ active: createStatusWorker(), update: vi.fn(async () => undefined), scope: "https://client.opco.cl/" }),
     });
 
     const snapshot = await readOfflineShellSnapshot();
@@ -69,6 +69,7 @@ describe("offline PWA app shell", () => {
     expect(snapshot.shellReady).toBe(true);
     expect(snapshot.controllerPresent).toBe(false);
     expect(getOfflineShellStatus(snapshot)).toBe("preparing");
+    expect(window.location.reload).not.toHaveBeenCalled();
   });
 
   it("reports shell-missing when the worker has missing precache resources", () => {

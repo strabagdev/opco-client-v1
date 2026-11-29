@@ -1,7 +1,6 @@
 export const SERVICE_WORKER_PATH = "/sw.js?opco-shell=hardening-1a";
 export const WEB_MANIFEST_PATH = "/manifest.json";
 
-const controlledReloadStorageKey = "opco.offlineShellControlledReload";
 const messageTimeoutMs = 3000;
 
 export type OfflineShellStatus =
@@ -13,6 +12,8 @@ export type OfflineShellStatus =
 export type OfflineReadiness = OfflineShellStatus | "data-missing";
 
 export type ShellStatusMessage = {
+  release?: unknown;
+  clientCount?: number;
   missingResources: string[];
   shellCacheVersion: string | null;
   shellReady: boolean;
@@ -43,7 +44,7 @@ export function registerOfflineAppShell() {
       .then(async (registration) => {
         await registration.update().catch(() => undefined);
         await waitForActiveWorker(registration);
-        await ensureControllerAfterFirstInstall();
+        // claim/controllerchange updates readiness; never reload a working document.
         return registration;
       })
       .catch(() => null);
@@ -160,34 +161,7 @@ async function waitForActiveWorker(registration: ServiceWorkerRegistration) {
   ]);
 }
 
-async function ensureControllerAfterFirstInstall() {
-  if (navigator.serviceWorker.controller) {
-    sessionStorage.removeItem(controlledReloadStorageKey);
-    return;
-  }
-
-  await Promise.race([
-    new Promise<void>((resolve) => {
-      navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
-    }),
-    new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 1500);
-    }),
-  ]);
-
-  if (navigator.serviceWorker.controller) {
-    return;
-  }
-
-  if (sessionStorage.getItem(controlledReloadStorageKey) === "1") {
-    return;
-  }
-
-  sessionStorage.setItem(controlledReloadStorageKey, "1");
-  window.location.reload();
-}
-
-function requestShellStatus(worker: ServiceWorker): Promise<ShellStatusMessage | null> {
+export function requestShellStatus(worker: ServiceWorker): Promise<ShellStatusMessage | null> {
   if (typeof MessageChannel === "undefined") {
     return Promise.resolve(null);
   }

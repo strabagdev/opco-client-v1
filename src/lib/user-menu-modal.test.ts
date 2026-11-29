@@ -17,7 +17,8 @@ describe("user menu modal", () => {
     const source = getUserMenuModalSource();
 
     expect(source).toContain('accessibilityLabel="Cerrar menu de usuario"');
-    expect(source).toContain("onPress={() => setIsUserMenuOpen(false)}");
+    expect(source).toContain("onPress={() => { if(!appVersion.updating)setIsUserMenuOpen(false); }}");
+    expect(source).toContain("disabled={appVersion.updating}");
     expect(source).toContain("<X ");
   });
 

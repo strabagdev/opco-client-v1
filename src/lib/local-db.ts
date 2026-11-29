@@ -888,6 +888,12 @@ export function closeLocalDatabase(): Promise<void> {
   return closeDatabaseConnection();
 }
 
+/** Explicit version reload only: the existing close fence drains admitted work and
+ * stays installed until navigation. No reset, write replay or second connection. */
+export function reloadApplicationAfterLocalWrites(reload: () => void): Promise<void> {
+  return closeDatabaseConnection(async () => { reload(); });
+}
+
 function closeDatabaseConnection(afterClose?: () => Promise<void>): Promise<void> {
   const state = getLocalDatabaseGlobalState();
   if (state.lastUnavailableError?.causeCode === "CLOSE_FAILED") {

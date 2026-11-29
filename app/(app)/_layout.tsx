@@ -1,3 +1,4 @@
+import { AppVersionMenu, AppVersionDiagnostic, useAppVersion } from "@/components/app-version-menu";
 import { actionSurface } from "../../src/theme/operational-presentation";
 import { metrics, type ThemeColors } from "../../src/theme/tokens";
 import { colors } from "../../src/theme/paint";
@@ -68,6 +69,7 @@ const noTranslateProps = Platform.OS === "web"
 
 export default function AppLayout() {
   const {
+    api,
     connectivityStatus,
     context,
     definitionCache,
@@ -173,6 +175,9 @@ export default function AppLayout() {
     : isPendingWorkSyncing || isOperationalCoreReadinessChecking;
   // Presentation only: RECORDS already reports its durable sending state in this scope.
   const isAnyPendingWorkSyncing = (isPendingWorkSyncing && isStateUpdateActivityActive) || recordsSyncSummary.syncingCount > 0;
+  const appVersion = useAppVersion({ open: isUserMenuOpen || isDiagnosticsOpen,
+    scope: JSON.stringify([ownerKey, selectedContractId, api.getAuthSessionGeneration()]),
+    writesActive: isPendingWorkSyncing || isAnyPendingWorkSyncing });
   const appShellFeedbackInput = {
     connectivityStatus,
     experienceActivity,
@@ -514,7 +519,7 @@ export default function AppLayout() {
                 />
               ) : null}
               {selectedDiagnosticsTab === "pwa" ? (
-                <PwaDiagnostics diagnostics={offlineReadiness} offlinePreparationDiagnostics={offlinePreparationDiagnostics} showTitle={false} />
+                <View style={{ gap: 16 }}><AppVersionDiagnostic value={appVersion} /><PwaDiagnostics diagnostics={offlineReadiness} offlinePreparationDiagnostics={offlinePreparationDiagnostics} showTitle={false} /></View>
               ) : null}
               {selectedDiagnosticsTab === "performance" ? (
                 <RecordsPerformanceDiagnostics key={`${ownerKey ?? "none"}:${selectedContractId ?? "none"}`} history={recordsOpeningHistory.history} />
@@ -627,7 +632,7 @@ export default function AppLayout() {
 
       <Modal
         animationType="fade"
-        onRequestClose={() => setIsUserMenuOpen(false)}
+        onRequestClose={() => { if(!appVersion.updating)setIsUserMenuOpen(false); }}
         transparent
         visible={isUserMenuOpen}
       >
@@ -646,15 +651,17 @@ export default function AppLayout() {
               <Pressable
                 accessibilityLabel="Cerrar menu de usuario"
                 accessibilityRole="button"
-                onPress={() => setIsUserMenuOpen(false)}
+                disabled={appVersion.updating}
+                onPress={() => { if(!appVersion.updating)setIsUserMenuOpen(false); }}
                 style={interaction => [styles.userMenuCloseButton, actionSurface(false, interaction, Boolean(false))]}
               >
                 <X color={colors.textSecondary} size={18} strokeWidth={2.2} />
               </Pressable>
             </View>
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 20, paddingVertical: 4 }} keyboardShouldPersistTaps="handled">
-              <AppNavigationMenu showNavigation={!isWideLayout} onNavigate={() => setIsUserMenuOpen(false)} />
-              <Pressable accessibilityRole="button" accessibilityLabel={GLOBAL_DIAGNOSTICS_BUTTON.accessibilityLabel}
+              <AppVersionMenu value={appVersion} />
+              {!appVersion.updating ? <AppNavigationMenu showNavigation={!isWideLayout} onNavigate={() => setIsUserMenuOpen(false)} /> : null}
+              <Pressable accessibilityRole="button" accessibilityLabel={GLOBAL_DIAGNOSTICS_BUTTON.accessibilityLabel} disabled={appVersion.updating}
                 onPress={() => { setIsUserMenuOpen(false); setIsDiagnosticsOpen(true); }}
                 style={[styles.secondaryModalButton, { minHeight: 44, flexDirection: "row", gap: 8 }]}>
                 <AppIcon icon={GLOBAL_DIAGNOSTICS_BUTTON.icon} size={18} color={colors.primary} />
@@ -663,7 +670,7 @@ export default function AppLayout() {
             </ScrollView>
             <View style={styles.userMenuFooter}>
               <Pressable
-                accessibilityLabel="Cerrar sesion"
+                accessibilityLabel="Cerrar sesion" disabled={appVersion.updating}
                 accessibilityRole="button"
                 onPress={() => {
                   setIsUserMenuOpen(false);

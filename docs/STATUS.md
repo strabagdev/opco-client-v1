@@ -1,3 +1,26 @@
+## C-15 — web document identity and explicit update — local, not published — 2026-11-28
+
+On published10c3f92c, C-12→C-13 exact archived bundles show that activation of a
+new SW does not replace an open old document. A normal explicit reload adopts the
+new entry and preserves the pending command; offline reopening retains it. The
+new local menu separates executing/publication/worker identity, verifies fresh
+publication and downloaded code, warns before reload, and drains the existing
+SQLite coordinator. No auto-reload, reset, new sync/update engine or polling.
+See [WEB_VERSION_UPDATES.md](WEB_VERSION_UPDATES.md). Test-only2cca0764 remains
+separate. User-device attribution, C-14, historical failures and Safari/native
+are not closed by this isolated evidence.
+
+## Published test contracts — separate local repair, 2026-11-28
+
+Base10c3f92c (C-13 published). Tests supply the PANEL effect's purpose/session/read
+scope and preserve its race checks. REPORT assertions follow the approved analysis
+online policy while retaining exact compatibility checks. Exact-record observation
+uses a response for its requested DATE, independently of the current clock; a bad
+DATE still rejects without saving. No product module, configuration or data changed.
+Contract and limits: [TEST_CONTRACT_REPAIR.md](TEST_CONTRACT_REPAIR.md).
+Original failed runs remain failed; final evidence is recorded separately. C-14/C-15
+and the other outstanding audit items remain outside this lot. No commit/push/deploy.
+
 ## C-13 — exact local ownership keys — local, unpublished — 2026-11-27
 
 Base 78a55430. Full-scope keys replace 32-bit identities in remote cache and scoped

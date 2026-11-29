@@ -1,3 +1,4 @@
+import { writePublicationMetadata } from "./release-identity.mjs";
 import { prepareThemeAssets } from "./generate-theme-assets.mjs";
 import { createHash } from "node:crypto";
 import { copyFile, readFile, readdir, stat, writeFile } from "node:fs/promises";
@@ -30,15 +31,16 @@ const precacheExtensions = new Set([
 ]);
 
 if (isMainModule()) {
-  await main();
+  await generateAppShell();
 }
 
-async function main() {
+export async function generateAppShell(identity) {
   await copyFile(manifestSource, manifestTarget);
   await Promise.all(iconSources.map((icon) => copyFile(icon.source, icon.target)));
   await ensureManifestLink();
   await writeFile(indexPath, await prepareThemeAssets(repoRoot, distRoot, await readFile(indexPath, "utf8")));
 
+  const release = await writePublicationMetadata(repoRoot, identity);
   const files = await listPrecacheFiles(distRoot);
   const hash = createHash("sha256");
 
@@ -50,7 +52,7 @@ async function main() {
   const buildHash = hash.digest("hex").slice(0, 16);
   const precacheUrls = Array.from(new Set(["/", "/index.html", ...files])).sort();
 
-  await writeFile(swPath, serviceWorkerSource({ buildHash, precacheUrls }));
+  await writeFile(swPath, serviceWorkerSource({ buildHash, precacheUrls, release }));
 
   console.log(`Generated offline app shell service worker ${buildHash} with ${precacheUrls.length} resources.`);
 }
@@ -80,7 +82,7 @@ async function listPrecacheFiles(root, prefix = "") {
   const files = [];
 
   for (const entry of entries) {
-    if (entry.name === "sw.js") {
+    if (["sw.js", "version.json"].includes(entry.name)) {
       continue;
     }
 
@@ -110,9 +112,11 @@ async function listPrecacheFiles(root, prefix = "") {
 export function serviceWorkerSource({
   buildHash,
   precacheUrls,
+  release = null,
 }) {
   return `const SHELL_CACHE = "opco-shell-${buildHash}";
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
+const RELEASE = ${JSON.stringify(release)};
 const API_HOSTS = new Set(["web.opco.cl"]);
 let shellReady = false;
 let missingResources = [];
@@ -121,6 +125,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
       .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(verifyReleaseExecutable)
       .then(refreshShellStatus)
       .then(() => {
         if (!shellReady) {
@@ -153,6 +158,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (url.pathname === "/version.json") {
+    event.respondWith(fetch(new Request(event.request, { cache: "no-store" })));
+    return;
+  }
+
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request).catch(async () => {
@@ -174,13 +184,19 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "OPCO_ACTIVATE_RELEASE") {
+    if (event.data.bundleSHA256 === RELEASE?.bundleSHA256) event.waitUntil(self.skipWaiting());
+    return;
+  }
   if (event.data?.type !== "OPCO_SHELL_STATUS") {
     return;
   }
 
   event.waitUntil(
-    refreshShellStatus().then(() => {
+    refreshShellStatus().then(async () => {
       event.ports[0]?.postMessage({
+        release: RELEASE,
+        clientCount: (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).length,
         shellCacheVersion: SHELL_CACHE,
         shellReady,
         missingResources,
@@ -188,6 +204,16 @@ self.addEventListener("message", (event) => {
     })
   );
 });
+
+async function verifyReleaseExecutable() {
+  if (!RELEASE) return; // local unversioned development shell
+  const cache = await caches.open(SHELL_CACHE);
+  const response = await cache.match(RELEASE.bundle);
+  if (!response) throw new Error("Publication executable missing.");
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await response.arrayBuffer())),
+    (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (digest !== RELEASE.bundleSHA256) throw new Error("Publication executable mismatch.");
+}
 
 async function refreshShellStatus() {
   const cache = await caches.open(SHELL_CACHE);

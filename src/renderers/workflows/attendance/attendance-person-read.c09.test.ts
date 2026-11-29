@@ -103,13 +103,28 @@ describe("observation intervention belongs to the exact person-read ticket", () 
   expect(c.observation).toBe("new text");expect(c.personReadPending).toBe(false);expect(c.saveEntry).not.toHaveBeenCalled();
  });
  it("entering exact-record editing retires a pending person read and loads only the chosen record",async()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date("2026-11-28T12:00:00Z"));
   const{c}=fixture("ONE_PER_DAY"),held=deferred<any>();c.observation="";c.saveInFlightRef={current:null};
   c.definitionCache.getCachedRecord=vi.fn(async()=>({localId:"local-selected",serverId:"selected",syncStatus:"synced"}));
-  c.api.getAttendanceWorkflow.mockReturnValueOnce(held.promise).mockResolvedValue({...c.response(),items:[{person:{id:"person"},attendance:{recordId:"selected",updatedAt:"exact-version",observation:"chosen record"}}]});
+  c.api.getAttendanceWorkflow.mockReturnValueOnce(held.promise).mockResolvedValue({...c.response(),date:c.date,items:[{person:{id:"person"},attendance:{recordId:"selected",updatedAt:"exact-version",observation:"chosen record"}}]});
   const reading=actual("selectRepeatedPerson",c)({person:{id:"person"}});await tick();
   await actual("editRepeatedRecord",c)({person:{id:"person"},attendance:{recordId:"selected",updatedAt:"exact-version"}});
   held.resolve({...c.response(),items:[{person:{id:"person"},attendance:{recordId:"other",observation:"wrong old read"}}]});await reading;
   expect(c.observation).toBe("chosen record");expect(c.selectedItem.attendance.recordId).toBe("selected");expect(c.selectedItem.attendance.updatedAt).toBe("exact-version");expect(c.saveEntry).not.toHaveBeenCalled();
+  expect(c.api.getAttendanceWorkflow.mock.calls[1][3].date).toBe(c.date);
+  expect(c.api.getAttendanceWorkflow.mock.calls[1][3].date).not.toBe(resolveOperationalDay(new Date(),c.calendar).date);
+  expect(c.setError).not.toHaveBeenCalledWith("La definición cambió. Vuelve a abrir la experiencia.");
+ });
+ it("an exact-record response for another DATE is rejected without changing the draft or writing",async()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date("2026-11-28T12:00:00Z"));
+  const{c}=fixture("ONE_PER_DAY");c.observation="unsaved draft";c.saveInFlightRef={current:null};
+  c.definitionCache.getCachedRecord=vi.fn(async()=>({localId:"local-selected",serverId:"selected",syncStatus:"synced"}));
+  c.api.getAttendanceWorkflow.mockResolvedValue({...c.response(),items:[{person:{id:"person"},attendance:{recordId:"selected",observation:"wrong DATE observation"}}]});
+  await actual("editRepeatedRecord",c)({person:{id:"person"},attendance:{recordId:"selected",updatedAt:"exact-version"}});
+  expect(c.api.getAttendanceWorkflow.mock.calls[0][3].date).toBe(c.date);
+  expect(c.setError).toHaveBeenCalledWith("La definición cambió. Vuelve a abrir la experiencia.");
+  expect(c.observation).toBe("unsaved draft");expect(c.setSelectedItem).not.toHaveBeenCalled();
+  expect(c.cacheAttendanceRemoteSnapshot).not.toHaveBeenCalled();expect(c.saveEntry).not.toHaveBeenCalled();
  });
  it.each(["session", "contract", "unmount"])("does not publish late successful observation after %s retires the read",async change=>{
   const{c,retire}=fixture("ONE_PER_DAY"),held=deferred<any>();c.observation="";

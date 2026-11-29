@@ -4,6 +4,8 @@ import {describe,it,expect,vi} from "vitest";
 import {deriveOfflineAvailability,getAppViewOfflineReadiness,catalogLocalCoverage,recordsLocalCoverage} from "./app-view-definitions-cache";
 import {loadPanelDatasetWithOfflineCache} from "./offline-panels";
 import {loadReportWithOfflineCache} from "./offline-reports";
+import {consultationQuery} from "./consultation-revision-contract";
+import {isAnalysisExperience} from "./consultation-purpose";
 import {assertConsultationCompatibility} from "./consultation-revision-contract";
 import {loadRecordWithOfflineCache,requireEditableRecord,saveRecordLocally,type CachedEntityRecord} from "./offline-records";
 import {loadStateUpdateRelationPage,localRelationSelection} from "./state-update-relations";
@@ -22,8 +24,20 @@ describe("C09 exact report compatibility without requiring a new receipt",()=>{
    const config={entityTypeId:"source",presentationMode:mode,visibleFieldIds:["name"]};const appView={id:"r",name:"Report",slug:"report",icon:null,sortOrder:0,type:"REPORT",config}as unknown as ReportAppView;
    const report={appView:{id:"r"},config,from:"2026-11-01",to:"2026-11-30",records:[],fields:[]}as unknown as ReportResponse;
    const store={getReportSnapshot:vi.fn(async()=>({report,syncedAt:"old"})),upsertReportSnapshot:vi.fn()};const api={getReport:vi.fn()};const query=mode==="TABLE"||mode==="MATRIX"?{from:report.from,to:report.to}:{};
-   const input={api,store,token:"synthetic",ownerKey:"org:A",contractId:"c",appViewId:"r",appView,query,knownOffline:true};expect((await loadReportWithOfflineCache(input)).report).toBe(report);
-   await expect(loadReportWithOfflineCache({...input,appView:{...appView,config:{...config,visibleFieldIds:["other"]}}as unknown as ReportAppView})).rejects.toMatchObject({code:"CONSULTATION_CONFIGURATION_INCOMPATIBLE"});expect(api.getReport).not.toHaveBeenCalled();expect(store.upsertReportSnapshot).not.toHaveBeenCalled();
+   const input={api,store,token:"synthetic",ownerKey:"org:A",contractId:"c",appViewId:"r",appView,query,knownOffline:true};
+   const incompatible={...appView,config:{...config,visibleFieldIds:["other"]}}as unknown as ReportAppView;
+   if(isAnalysisExperience(appView)){
+    await expect(loadReportWithOfflineCache(input)).rejects.toMatchObject({code:"ANALYSIS_ONLINE_REQUIRED"});
+    await expect(loadReportWithOfflineCache({...input,appView:incompatible})).rejects.toMatchObject({code:"ANALYSIS_ONLINE_REQUIRED"});
+    expect(store.getReportSnapshot).not.toHaveBeenCalled();
+    const request={appView,resource:{kind:"report"as const,appViewId:"r",query:consultationQuery("report",query)}};
+    expect(()=>assertConsultationCompatibility(request,report)).not.toThrow();
+    expect(()=>assertConsultationCompatibility({...request,appView:incompatible},report)).toThrowError(expect.objectContaining({code:"CONSULTATION_CONFIGURATION_INCOMPATIBLE"}));
+   }else{
+    expect((await loadReportWithOfflineCache(input)).report).toBe(report);
+    await expect(loadReportWithOfflineCache({...input,appView:incompatible})).rejects.toMatchObject({code:"CONSULTATION_CONFIGURATION_INCOMPATIBLE"});
+   }
+   expect(api.getReport).not.toHaveBeenCalled();expect(store.upsertReportSnapshot).not.toHaveBeenCalled();
   });
  }
  it("does not confuse a compatible PANEL window with collection completeness",()=>{const appView={id:"p",type:"PANEL",configRevision:"v1",config:{schemaVersion:1,datasets:[]}}as unknown as AppView;const response={appView:{id:"p"},configRevision:"v1",datasets:[{id:"rows",pagination:{page:2,pageSize:25,total:105},rows:[]}]}as never;expect(()=>assertConsultationCompatibility({appView,resource:{kind:"panel",query:{datasetId:"rows",page:"2",pageSize:"25"}}},response)).not.toThrow();expect(()=>assertConsultationCompatibility({appView,resource:{kind:"panel",query:{page:"1",pageSize:"25"}}},response)).toThrow();});

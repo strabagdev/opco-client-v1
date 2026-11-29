@@ -36,6 +36,7 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (requestedPath === "/version.json") { sendStatus(response, 404); return; }
   streamFile(response, indexHtml);
 });
 
@@ -82,6 +83,7 @@ function streamFile(response, filePath) {
 }
 
 function getCacheControl(filePath) {
+  if (filePath.endsWith(`${sep}version.json`)) return "no-store, no-cache, must-revalidate";
   if (filePath.endsWith(`${sep}sw.js`) || filePath.endsWith(`${sep}index.html`)) {
     return filePath.endsWith(`${sep}sw.js`) ? "no-store, no-cache, must-revalidate" : "no-cache";
   }

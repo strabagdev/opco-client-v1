@@ -1,5 +1,6 @@
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 import { PanelCompatibilityError } from "./panel-compatibility";
+import { isAnalysisExperience } from "./consultation-purpose";
 // Real PANEL reader/effect and SQLite file with reopen; transport is synthetic.
 // @ts-expect-error Node types are intentionally absent from Expo config.
 import { spawn } from "node:child_process";
@@ -104,9 +105,15 @@ function visit(n:ts.Node){if(ts.isCallExpression(n)&&n.expression.getText(ast)==
 const effectCode=ts.transpileModule(effect.getText(ast).replace("void loadDatasets();","captureTask(loadDatasets());"),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.trim().replace(/^"use strict";\s*/, "").replace(/;$/,"");
 const pageCode=ts.transpileModule(pageFn.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
 const configuredPageSize=new Function(pageCode+";return configuredPageSize;")();
-function rendererFixture(api:any){const model={datasetStates:{} as Record<string,any>,reconciled:null as any},refs={datasetStatesRef:{current:model.datasetStates},requestSeq:{current:0},connectionRef:{current:{scopeKey:JSON.stringify([scope.ownerKey,scope.contractId,view.id,view.configRevision]),knownOffline:false}}};const env:any={...refs,api,appView:view,ownerKey:scope.ownerKey,selectedContractId:scope.contractId,token:"synthetic",definitionCache:store,configuredFilters:view.config.filters,hasComposedKpi:false,datasetIdsKey:scope.datasetId,normalizedFiltersKey:JSON.stringify(query.filters),pages:{[scope.datasetId]:1},searchByDataset:{},retryVersion:0,connectivityStatus:"online",DATASET_KEY_SEPARATOR:"\u0000",PANEL_DISCOVERY_SNAPSHOT_DATASET_ID,panelDatasetQueryKey,configuredPageSize,missingRequiredPanelFilters,loadPanelDatasetWithOfflineCache,PanelLocalReadError,PanelSnapshotMissingError,PanelDefinitionError,PanelCompatibilityError,OpcoApiError,adoptedScopeRef:{current:null},setReconciled:(value:any)=>{model.reconciled=value;},assignedScopeKey:JSON.stringify([scope.ownerKey,scope.contractId,view.id,view.configRevision]),
+function rendererFixture(api:any){const model={datasetStates:{} as Record<string,any>,reconciled:null as any},refs={datasetStatesRef:{current:model.datasetStates},requestSeq:{current:0},readScopeRef:{current:""},connectionRef:{current:{scopeKey:JSON.stringify([scope.ownerKey,scope.contractId,view.id,view.configRevision]),knownOffline:false}}};let connectionKey="",connectionVersion=0;const env:any={...refs,api,authGeneration:1,analysis:false,appView:view,ownerKey:scope.ownerKey,selectedContractId:scope.contractId,token:"synthetic",definitionCache:store,configuredFilters:view.config.filters,hasComposedKpi:false,datasetIdsKey:scope.datasetId,normalizedFiltersKey:JSON.stringify(query.filters),pages:{[scope.datasetId]:1},searchByDataset:{},retryVersion:0,connectivityStatus:"online",DATASET_KEY_SEPARATOR:"\u0000",PANEL_DISCOVERY_SNAPSHOT_DATASET_ID,panelDatasetQueryKey,configuredPageSize,missingRequiredPanelFilters,loadPanelDatasetWithOfflineCache,PanelLocalReadError,PanelSnapshotMissingError,PanelDefinitionError,PanelCompatibilityError,OpcoApiError,adoptedScopeRef:{current:null},setReconciled:(value:any)=>{model.reconciled=value;},assignedScopeKey:JSON.stringify([scope.ownerKey,scope.contractId,view.id,view.configRevision]),
 setDatasetStates:(next:any)=>{model.datasetStates=typeof next==="function"?next(model.datasetStates):next;refs.datasetStatesRef.current=model.datasetStates;}};
-function run(changes:any={}){Object.assign(env,changes);env.knownOffline=env.connectivityStatus==="offline";env.datasetScopeKey=JSON.stringify([env.ownerKey,env.selectedContractId,env.appView.id,env.appView.configRevision??JSON.stringify(env.appView.config)]);let done!:Promise<void>;const active={...env,captureTask:(p:Promise<void>)=>{done=p;}};const cleanup=new Function(...Object.keys(active),"return ("+effectCode+")();")(...Object.values(active));return{done,cleanup};}
+api.isAuthSessionCurrent ??= (generation:number) => generation === env.authGeneration;
+function run(changes:any={}){Object.assign(env,changes);env.knownOffline=env.connectivityStatus==="offline";env.analysis=isAnalysisExperience(env.appView);env.datasetScopeKey=JSON.stringify([env.ownerKey,env.selectedContractId,env.appView.id,env.appView.configRevision??JSON.stringify(env.appView.config)]);
+const nextConnectionKey=JSON.stringify([env.datasetScopeKey,env.authGeneration,env.knownOffline]);
+if(connectionKey!==nextConnectionKey){connectionKey=nextConnectionKey;connectionVersion++;}
+env.readScopeKey=JSON.stringify([env.datasetScopeKey,env.authGeneration,env.knownOffline,connectionVersion,env.datasetIdsKey,env.normalizedFiltersKey,env.pages,env.searchByDataset,env.retryVersion]);
+refs.readScopeRef.current=env.readScopeKey;
+let done!:Promise<void>;const active={...env,captureTask:(p:Promise<void>)=>{done=p;}};const cleanup=new Function(...Object.keys(active),"return ("+effectCode+")();")(...Object.values(active));return{done,cleanup};}
 function dependencies(){return new Function(...Object.keys(env),"return "+deps!.getText(ast))(...Object.values(env));}
 return{model,refs,env,run,dependencies};}
 
@@ -320,4 +327,39 @@ it("426 preserves the real SQLite consultation, conflict and outbox through clos
   const cached = await loadPanelDatasetWithOfflineCache(options({ getPanel: vi.fn() }, { knownOffline: true }));
   expect(cached.panel).toEqual(original);
   expect({ rows: await db.getAllAsync("SELECT * FROM entity_records"), outbox: await db.getAllAsync("SELECT * FROM pending_operations"), snapshots: await db.getAllAsync("SELECT * FROM panel_snapshots") }).toEqual(before);
+});
+
+it("the renderer fixture binds analysis purpose instead of exposing a stored analytical result offline", async () => {
+  await seed(panel("stored"));
+  const api = { getPanel: vi.fn() };
+  const read = vi.spyOn(store, "getPanelSnapshot");
+  const f = rendererFixture(api);
+  const attempt = f.run({ appView: { ...view, config: { ...view.config, purpose: "ANALYSIS" } }, connectivityStatus: "offline" });
+  await attempt.done;
+  expect(f.env.analysis).toBe(true);
+  expect(f.model.datasetStates.reportes.panel).toBeNull();
+  expect(f.model.datasetStates.reportes.error).toBe("Análisis disponible sólo con conexión a internet");
+  expect(api.getPanel).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  attempt.cleanup();
+  read.mockRestore();
+});
+
+it("the renderer fixture retires a held result after the session generation changes", async () => {
+  const held = deferred<PanelResponse>(), entered = deferred();
+  const api = { getPanel: vi.fn(async () => { entered.resolve(); return held.promise; }) };
+  const f = rendererFixture(api), old = f.run();
+  await entered.promise;
+  api.getPanel.mockResolvedValueOnce(panel("new-generation"));
+  const current = f.run({ authGeneration: 2 });
+  await current.done;
+  held.resolve(panel("old-generation"));
+  await old.done;
+  expect(f.model.datasetStates.reportes.panel.datasets[0].rows[0].values.code).toBe("new-generation");
+  expect(f.model.datasetStates.reportes.error).toBeNull();
+  expect(api.getPanel).toHaveBeenCalledTimes(2);
+  old.cleanup();current.cleanup();
+  await reopen();
+  expect((await store.getPanelSnapshot({ ...scope, ...query, configRevision: "r1" }))?.panel.datasets[0].rows[0].values.code).toBe("new-generation");
+  expect(await db.getAllAsync("SELECT * FROM pending_operations")).toEqual([]);
 });

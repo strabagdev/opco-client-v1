@@ -10,6 +10,7 @@ import {
   __getLocalDatabaseDebugStateForTests,
   __resetLocalDatabaseForTests,
   closeLocalDatabase,
+  reloadApplicationAfterLocalWrites,
   getLocalDatabaseRecoverySummary,
   getLocalDatabaseStorageState,
   getLocalDatabase,
@@ -257,6 +258,20 @@ describe("local database singleton", () => {
     expect(db.closeAsync).not.toHaveBeenCalled();
     expect(sqliteMock.openDatabaseAsync).toHaveBeenCalledOnce();
     expect(__getLocalDatabaseDebugStateForTests()).toMatchObject({ hasDatabase: true, hasClosePromise: false });
+  });
+
+  it("reloads only after admitted writes commit and close completes under the existing fence", async () => {
+    const store=getLocalDatabase();await store.getSelectedContractId();
+    const gate=deferred<void>(),close=deferred<void>(),order:string[]=[];
+    db.withTransactionAsync.mockImplementationOnce(async(task:()=>Promise<void>)=>{await task();await gate.promise;order.push("committed");});
+    db.closeAsync.mockImplementationOnce(async()=>{await close.promise;order.push("closed");});
+    const write=store.markPendingOperationSyncing("synthetic-only");
+    await vi.waitFor(()=>expect(store.getSQLiteCoordinatorDiagnostics().active).not.toBeNull());
+    const reload=vi.fn(()=>{expect(__getLocalDatabaseDebugStateForTests().hasClosePromise).toBe(true);order.push("reload");});
+    const updating=reloadApplicationAfterLocalWrites(reload);
+    expect(reload).not.toHaveBeenCalled();gate.resolve();
+    await vi.waitFor(()=>expect(db.closeAsync).toHaveBeenCalledOnce());expect(reload).not.toHaveBeenCalled();close.resolve();
+    await Promise.all([write,updating]);expect(order).toEqual(["committed","closed","reload"]);expect(sqliteMock.deleteDatabaseAsync).not.toHaveBeenCalled();
   });
 
   it("drains active and waiting work before closing once and fences reads/retries until close resolves", async () => {
