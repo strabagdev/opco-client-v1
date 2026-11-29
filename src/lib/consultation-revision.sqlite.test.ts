@@ -96,7 +96,7 @@ describe("exact consultation consumption under real SQLite inspection",()=>{
   if(kind==="panel")await store.upsertPanelSnapshot({ownerKey:f.scope.ownerKey,contractId:"contract",appViewId:"view",configRevision:view.configRevision,datasetId:"rows",page:1,pageSize:10,panel:response as never,definition:view as never});
   else await store.upsertReportSnapshot({ownerKey:f.scope.ownerKey,contractId:"contract",appViewId:"view",from:query.from,to:query.to,report:response as never});
   const context={scope:f.scope,manifest:f.manifest,sessionId:"session",request,isCurrent:()=>true};await store.beginConsultationRevision(context);const receipt=await store.commitConsultationRevision(context,consultationPlan(request,f.scope,download,assignmentRead));
-  const api={genericReuseEnabled:true,getOfflineRevisionManifest:vi.fn(async()=>f.manifest),getRevisionRead:vi.fn(async()=>({resource:{kind:"views" as const},data:assignment,normalized:assignment,readRevision:assignmentRead})),getPanel:vi.fn(),getReport:vi.fn()};
+  const api={getReady:vi.fn(async()=>({status:"ready"})),genericReuseEnabled:true,getOfflineRevisionManifest:vi.fn(async()=>f.manifest),getRevisionRead:vi.fn(async()=>({resource:{kind:"views" as const},data:assignment,normalized:assignment,readRevision:assignmentRead})),getPanel:vi.fn(),getReport:vi.fn()};
   return{f,view,query,response,request,receipt,api,input:{api,store,appView:view as never,appViewId:"view",kind,query,ownerKey:f.scope.ownerKey,contractId:"contract",token:"synthetic",isCurrent:()=>true}};
  }
  it.each([0,1,21])("consumes a complete PANEL page of %s rows without claiming the whole dataset",async total=>{

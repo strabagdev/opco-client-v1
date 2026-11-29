@@ -1,4 +1,4 @@
-import { isAnalysisExperience, AnalysisUnavailableError } from "./consultation-purpose";
+import { isAnalysisExperience, AnalysisUnavailableError, verifyAnalysisCore } from "./consultation-purpose";
 import {assertConsultationCompatibility,consultationQuery} from "./consultation-revision-contract";
 import { assertLocalPanelDefinition, assertPanelResponseCompatibility, PanelCompatibilityError } from "./panel-compatibility";
 import type { RevisionReceiptStore } from "./revision-receipt-storage";
@@ -61,7 +61,7 @@ export async function loadPanelDatasetWithOfflineCache({
   store,
   token,
 }: {
-  api: Pick<OpcoApi, "getPanel"> & Partial<Pick<OpcoApi, "getAppViews">>;
+  api: Pick<OpcoApi, "getPanel"> & Partial<Pick<OpcoApi, "getAppViews" | "getReady">>;
   appView?: PanelAppView;
   appViewId: string;
   configRevision?: string | null;
@@ -128,6 +128,7 @@ export async function loadPanelDatasetWithOfflineCache({
 
   try {
     recordPanelRead(diagnostic, "request", "started");
+    if (analysis) await verifyAnalysisCore(api, assertActive);
     revision=await createConsultationRevisionRead({api,store,appView,appViewId,kind:"panel",query,snapshotDatasetId,ownerKey,contractId,token,isCurrent:()=>!isActive||isActive()});
     if(revision.reused){
       assertActive();const panel=revision.reused.response as PanelResponse;

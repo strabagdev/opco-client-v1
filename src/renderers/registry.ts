@@ -21,7 +21,7 @@ export const rendererRegistry: Record<AppViewType, ComponentType<AppViewRenderer
 };
 
 export function resolveAppViewRenderer(type: AppViewType) {
-  return rendererRegistry[type];
+  return rendererRegistry[type] ?? UnsupportedRenderer;
 }
 
 export function resolveWorkflowRenderer(appView: WorkflowAppView) {

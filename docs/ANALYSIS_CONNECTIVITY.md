@@ -1,59 +1,76 @@
-# Análisis sólo online — ajuste local identificado por separado
+# Current decision: Client's visual Análisis category is online-only
 
-Decisión explícita: REPORT TABLE/MATRIX son análisis. CURRENT_STATUS y
-LATEST_BY_RELATION conservan su comportamiento. PANEL se clasifica desde el editor
-Core mediante `config.purpose: OPERATIONAL | ANALYSIS`; ausencia conserva comportamiento
-hasta revisión. No se deduce función por nombre, contrato, rol, KPI ni contenido.
-No se modifica automáticamente ninguna configuración existente.
+Local change on published 62c3f5b9, 2026-11-29. This replaces the earlier
+REPORT TABLE/MATRIX / explicit PANEL purpose decision. It does not add
+`config.categoryId`, a Core selector, an AppView type or another classification.
 
-## Preparación y disponibilidad
+## One existing category rule
 
-El evaluador compartido devuelve `online-only` para análisis, incluso si conserva una
-copia/definición anteriormente preparada. El coordinador existente mantiene la lista
-completa de asignaciones, pero excluye análisis del conjunto de trabajo, progreso y
-pruebas reutilizables de disponibilidad offline. No se borra metadata, snapshots,
-registros ni outbox. Los catálogos compartidos requeridos por RECORDS/Attendance/
-STATE_UPDATE permanecen en su preparación normal.
+`experience-category.ts` contains the previous Home rule: RECORDS belongs to
+Registros, WORKFLOW to Flujos, and the other types to Análisis. Home reexports the
+same resolver for existing navigation consumers. Names, slugs, contract IDs,
+report mode and individual PANEL purpose do not decide category membership.
+`isAnalysisExperience` uses that resolver and retains the earlier online
+restrictions as an OR condition. A PANEL without purpose, or with OPERATIONAL
+purpose, is now online-only because it is in the visual Análisis category.
+Unknown types keep the existing visual grouping and controlled unsupported UI.
+Configurable categories independent of type remain a separate future scope.
 
-La base ya omitía datasets PANEL/REPORT en prewarm; sí contaba esas experiencias y
-persistía marcadores `unsupported`. El ahorro de trabajo/solicitudes debe medirse: no
-se atribuye una reducción de descargas de datasets que ya eran cero.
+## Preparation, coverage and preserved storage
 
-## Lectura y reconexión
+The existing preparer filters the entire category before work, progress and
+receipt reuse; its complete assignment list stays cached for navigation. The
+existing coverage evaluator returns online-only even for an older ready receipt.
+The policy does not delete definitions, snapshots, catalog data, records or
+outbox operations. Shared catalog dependencies still originate from the remaining
+operational RECORDS/Attendance/STATE_UPDATE definitions and use their existing
+preparer and coordinator.
 
-Sin conexión no se abre ni sustituye un resultado por su snapshot. Se comunica una
-sola vez mediante el sector de actividad existente: «Análisis disponible sólo con
-conexión a internet». Se conservan filtros y selección. La acción Actualizar de PANEL sigue disponible online
-cuando no hay resultados, usando el mismo retryVersion existente; no se retira con la
-cuadrícula ni se crea otro reintento. Cada actualización solicita Core o su validación online. Una caída de Core con navegador
-online comunica que no se pudo actualizar, sin fallback silencioso al resultado previo.
+PANEL/REPORT datasets already were not downloaded by global preparation. This
+change removes residual work/count/availability for the additional experiences;
+it does not claim savings from dataset downloads that were already zero.
 
-La caché online sigue sirviendo únicamente después de una respuesta válida de Core
-que confirme autorización, scope, revisión/configuración/consulta y epoch mediante
-la negociación existente. No basta navigator.onLine, una copia local ni TTL.
-Si no hay negociación compatible, el dataset requiere su respuesta normal válida.
-Conectividad/revisión/generación de lectura retiran el resultado visible hasta verificar
-otra vez. Se rechazan respuestas tardías y errores de otra sesión/consulta. No se añade
-polling: una caída del servicio no observada no puede detectarse mágicamente entre lecturas.
+## Entry, loss of connection and valid online results
 
-Los PANEL operativos y no clasificados mantienen sus lecturas offline exactas y avisos
-de cobertura; no se alteran captura, edición, obligatoriedad de contextos ni sincronización.
+Home retains identifiable cards. Offline analytical cards have no Link/href or
+activation handler and are disabled for pointer, touch and keyboard. They show
+“Requiere conexión a internet”, never query-scoped offline availability.
+Operational cards retain their links and offline behavior.
 
-## Compatibilidad y transición
+Direct URLs, history and internal navigation resolve the same authorized AppView
+and renderer policy. Offline readers reject before consulting snapshots, while
+PANEL/REPORT return a controlled blocked body before displaying controls/results.
+Their React state remains mounted, so selected filters survive reconnection. The
+single existing communication sector shows “Disponible sólo con conexión a internet”.
+Unsupported analysis types use the same controlled offline presentation.
 
-Orden futuro: Core que conserva la propiedad → Client que interpreta la clasificación →
-revisión/elección explícita de PANEL. Este encargo no publica ni configura producción.
-Antes de completar la clasificación no se afirma que todos los análisis han sido excluidos.
-El inventario archivado no equivale a inventario productivo actual ni completo.
+On every analytical query the existing `api.getReady` validates Core readiness;
+then the existing data or revision-negotiation request must provide valid online
+proof. A browser online event, readiness alone, local copy or TTL cannot certify
+results. A failed readiness/data request does not fall back to a saved result.
+Existing online receipt reuse remains available only after valid Core proof of
+scope, permission, configuration and exact query. This adds one readiness request
+per analytical query, not a periodic poll, timer, queue or global coordinator.
 
-No hay migración local, cambio de formato 10/namespace ni eliminación de datos.
-Rollback Client reintroduce apertura/fallback offline de análisis; conserva snapshots y
-pendientes. Core compatible debe mantenerse si hay PANEL clasificados: un Core anterior
-estricto puede rechazar la nueva propiedad. Volver al Core anterior exige retirar esa
-metadata mediante configuración revisada/restaurada, nunca borrar registros.
-Consumidores antiguos ya abiertos pueden seguir aplicando la política previa hasta su
-actualización normal: no se promete imposición servidor ni se fuerzan recargas.
+Existing connection/query/session guards remove results during revalidation and
+reject late completions. A failed Core check leaves the analysis unavailable; the
+existing explicit refresh action or connection transition retries it. No execution
+while the browser is suspended is promised. No change to pending-work recovery,
+authentication, capture, operational day or write idempotency belongs to this lot.
 
-Este ajuste es separado del candidato de estabilidad/franja Attendance, de la causa aún
-no correlacionada del run productivo fallido y de la investigación de repetición periódica.
-Safari/native, dispositivos físicos y ejecución durante suspensión requieren evidencia propia.
+## Inventory, transition and rollback
+
+The read-only metadata cut of 2026-11-29 contains eleven active experiences in the
+visual category: nine PANEL and two REPORT (MATRIX and CURRENT_STATUS). PANEL
+Retiro Colaciones belongs by its type, not by its name; its purpose is absent.
+The inactive tenth PANEL is not an active navigation option. This inventory is
+validation evidence, not an ID allowlist in runtime; future experiences use the
+same category rule. Per-user assignments remain the authority for visibility.
+
+No production configuration, API schema, Core deployment, database format or
+namespace changes are required. Old cached analytic copies remain stored but are
+not an offline permission. Old open clients retain their previous policy until
+normal voluntary update; this does not force reloads or change server permissions.
+Rollback Client to 62c3f5b9 restores the previous offline behavior for PANEL without
+ANALYSIS purpose and REPORT CURRENT_STATUS/LATEST_BY_RELATION. It preserves the
+local format, snapshots, identity and pending commands. No storage reset is needed.

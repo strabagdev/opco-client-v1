@@ -56,13 +56,13 @@ describe("direct experience route publishes its existing authorized load", () =>
   });
 });
 
-it("restores only an assigned PANEL coherent definition from persisted cache", async () => {
+it("keeps an assigned analysis definition without substituting a persisted PANEL definition", async () => {
  const old = { id: "panel", type: "PANEL", name: "Panel", configRevision: "r1", config: { schemaVersion: 1 } }, next = { ...old, configRevision: "r2" };
  state.cache.getAppViews.mockResolvedValue({ views: [old], syncedAt: "2026-11-02T00:00:00.000Z" }); state.cache.getCoherentPanelDefinition.mockResolvedValue(next); state.api.getAppViews.mockRejectedValue(new Error("offline"));
- useAppView("panel"); state.effects[0](); await settle(); expect(state.publish).toHaveBeenLastCalledWith(JSON.stringify(["owner-a", "contract-a"]), [next]); expect(state.api.getAppViews).toHaveBeenCalledOnce();
+ useAppView("panel"); state.effects[0](); await settle(); expect(state.publish).toHaveBeenLastCalledWith(JSON.stringify(["owner-a", "contract-a"]), [old]); expect(state.api.getAppViews).toHaveBeenCalledOnce(); expect(state.cache.getCoherentPanelDefinition).not.toHaveBeenCalled();
 });
-it("a held cached coherent definition cannot overwrite a fresh remote definition", async () => {
- const old = { id: "panel", type: "PANEL", name: "Panel", configRevision: "r1", config: { schemaVersion: 1 } }, cached = { ...old, configRevision: "r2" }, fresh = { ...old, configRevision: "r3" };
- let release!: (value: unknown) => void, remote!: (value: unknown) => void; state.cache.getAppViews.mockResolvedValue({ views: [old], syncedAt: "2026-11-02T00:00:00.000Z" }); state.cache.getCoherentPanelDefinition.mockImplementation(() => new Promise(done => { release = done; })); state.api.getAppViews.mockImplementation(() => new Promise(done => { remote = done; }));
- useAppView("panel"); state.effects[0](); await settle(); remote({ views: [fresh] }); await settle(); release(cached); await settle(); expect(state.publish).toHaveBeenLastCalledWith(JSON.stringify(["owner-a", "contract-a"]), [fresh]); expect(state.api.getAppViews).toHaveBeenCalledOnce();
+it("a held cached assignment cannot overwrite a fresh remote analysis definition", async () => {
+ const old = { id: "panel", type: "PANEL", name: "Panel", configRevision: "r1", config: { schemaVersion: 1 } }, fresh = { ...old, configRevision: "r3" };
+ let release!: (value: unknown) => void, remote!: (value: unknown) => void; state.cache.getAppViews.mockImplementation(() => new Promise(done => { release = done; })); state.api.getAppViews.mockImplementation(() => new Promise(done => { remote = done; }));
+ useAppView("panel"); state.effects[0](); await settle(); remote({ views: [fresh] }); await settle(); release({ views: [old], syncedAt: "2026-11-02T00:00:00.000Z" }); await settle(); expect(state.publish).toHaveBeenLastCalledWith(JSON.stringify(["owner-a", "contract-a"]), [fresh]); expect(state.api.getAppViews).toHaveBeenCalledOnce(); expect(state.cache.getCoherentPanelDefinition).not.toHaveBeenCalled();
 });

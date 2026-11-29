@@ -4,7 +4,8 @@ import { CompactSelect } from "@/components/compact-select";
 import { usePublishDesktopCatalog } from "@/components/desktop-navigation";
 import { desktopNavigation } from "@/lib/desktop-navigation";
 import { desktopStyleColors } from "@/lib/desktop-presentation";
-import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { ExperienceCardLink } from "@/components/experience-card-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
@@ -34,6 +35,7 @@ import { useSession } from "@/state/session";
 export default function HomeScreen() {
   const {
     api,
+    connectivityStatus,
     context,
     me,
     definitionCache,
@@ -88,8 +90,8 @@ export default function HomeScreen() {
     [context?.contracts, selectedContractId],
   );
   const experienceCards = useMemo(
-    () => getHomeExperienceCards(views, offlineAvailabilityByViewId),
-    [offlineAvailabilityByViewId, views],
+    () => getHomeExperienceCards(views, offlineAvailabilityByViewId, connectivityStatus === "offline" || status === "offline"),
+    [connectivityStatus, offlineAvailabilityByViewId, status, views],
   );
   const experienceSections = useMemo(
     () => getHomeExperienceSections(experienceCards),
@@ -372,10 +374,10 @@ export default function HomeScreen() {
         <View key={section.id} style={[styles.experienceGroup, isGridLayout && { width: "100%" }, isGridLayout && !selectedCategory && section.cards.length === 1 && gridContentWidth ? { width: (gridContentWidth - 24) / 2 } : null]}>
           {!isWideLayout || !selectedCategory ? <Text style={[styles.sectionTitle, isWideLayout ? styles.sectionTitleWide : null]}>{section.title}</Text> : null}
           <View style={[styles.viewList, isGridLayout ? styles.viewListWide : null]}>
-            {section.cards.map(({ appView, availabilityLabel, href, metadata }) => {
+            {section.cards.map(({ appView, availabilityLabel, disabled, href, metadata }) => {
               return (
-                <Link href={href} key={appView.id} asChild>
-                  <Pressable style={StyleSheet.flatten([styles.viewButton, isGridLayout ? { width: section.cards.length === 1 && !selectedCategory ? "100%" : gridLayout.cardWidth } : null])}>
+                <ExperienceCardLink href={href} disabled={disabled} key={appView.id}
+                  style={StyleSheet.flatten([styles.viewButton, isGridLayout ? { width: section.cards.length === 1 && !selectedCategory ? "100%" : gridLayout.cardWidth } : null])}>
                     <View style={styles.viewIcon}>
                       <AppIcon icon={appView.icon} size={22} color={isWideLayout ? colors.primary : undefined} />
                     </View>
@@ -386,8 +388,7 @@ export default function HomeScreen() {
                       </View>
                       {availabilityLabel ? <Text style={styles.availabilityText}>{availabilityLabel}</Text> : null}
                     </View>
-                  </Pressable>
-                </Link>
+                </ExperienceCardLink>
               );
             })}
           </View>

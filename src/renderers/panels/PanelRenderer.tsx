@@ -1,4 +1,5 @@
 import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE, ANALYSIS_UPDATE_NOTICE } from "../../lib/consultation-purpose";
+import { AnalysisOfflineContent } from "../../components/analysis-offline-content";
 import {ReadValueDetail} from "../../components/read-field-list";
 import { PanelCompatibilityError } from "../../lib/panel-compatibility";
 import { metrics, type ThemeColors } from "../../theme/tokens";
@@ -481,6 +482,8 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
     };
   }, [datasetScopeKey, datasetStates]);
   useExperienceOpeningTelemetry(appView, openingStatus);
+
+  if (analysis && knownOffline) return <AnalysisOfflineContent name={appView.name} />;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>

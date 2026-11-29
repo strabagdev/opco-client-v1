@@ -1,4 +1,5 @@
 import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE, ANALYSIS_UPDATE_NOTICE } from "../../lib/consultation-purpose";
+import { AnalysisOfflineContent } from "../../components/analysis-offline-content";
 import { type ThemeColors } from "../../theme/tokens";
 import { colors } from "../../theme/paint";
 import { DateFieldInput, MonthFieldInput } from "@/renderers/records/temporal-input";
@@ -152,6 +153,8 @@ export function ReportRenderer({ appView }: AppViewRendererProps<ReportAppView>)
     shownCount: visibleReport?.records.length ?? 0,
     source: visibleReport ? (fromCache ? "local" as const : "remote" as const) : "unknown" as const,
   }), [error, fromCache, isLoading, visibleReport]));
+
+  if (analysis && knownOffline) return <AnalysisOfflineContent name={appView.name} />;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>

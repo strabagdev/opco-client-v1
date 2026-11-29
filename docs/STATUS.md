@@ -1,3 +1,14 @@
+## Visual Análisis category online-only — local, not published — 2026-11-29
+
+On published 62c3f5b9, share the existing type-to-visual-category resolver across
+navigation and the current online policy. All analytics cards remain visible but
+cannot navigate offline; readers/routes block cached results and retain filters.
+Preparation/count/coverage exclusion reuses the existing policy; operational
+sources and shared catalogs remain unchanged. Existing Core readiness plus valid
+query proof is required online, without polling, a new coordinator, categoryId or
+Core configuration. Contract: [ANALYSIS_CONNECTIVITY.md](ANALYSIS_CONNECTIVITY.md).
+No data deletion, queue changes, commit/push/deploy or exportable report.
+
 ## Diagnóstico — compact version header — local, not published — 2026-11-29
 
 On published a54fc92c, the existing C-15 state stays in the root layout while its

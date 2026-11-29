@@ -58,13 +58,13 @@ describe("Home experience offline presentation", () => {
         name: "Tomar asistencia",
       },
       {
-        availabilityLabel: null,
+        availabilityLabel: "Requiere conexión a internet",
         href: "/view/view_board",
         metadata: "Tablero",
         name: "Tablero Operacional",
       },
       {
-        availabilityLabel: null,
+        availabilityLabel: "Requiere conexión a internet",
         href: "/view/view_dashboard",
         metadata: "Dashboard",
         name: "Indicadores",

@@ -1,4 +1,4 @@
-import { isAnalysisExperience, AnalysisUnavailableError } from "./consultation-purpose";
+import { isAnalysisExperience, AnalysisUnavailableError, verifyAnalysisCore } from "./consultation-purpose";
 import {assertConsultationCompatibility,consultationQuery} from "./consultation-revision-contract";
 import type { RevisionReceiptStore } from "./revision-receipt-storage";
 import { createConsultationRevisionRead } from "./consultation-revision-read";
@@ -28,7 +28,7 @@ export async function loadReportWithOfflineCache({
   store,
   token,
 }: {
-  api: Pick<OpcoApi, "getReport">;
+  api: Pick<OpcoApi, "getReport"> & Partial<Pick<OpcoApi, "getReady">>;
   appView?:ReportAppView;knownOffline?:boolean;isActive?:()=>boolean;
   appViewId: string;
   contractId: string;
@@ -46,6 +46,7 @@ export async function loadReportWithOfflineCache({
   assertActive();
   if(knownOffline){if(analysis)throw new AnalysisUnavailableError(true);const cached=await readCached();if(!cached)throw new ReportSnapshotMissingError();return{fromCache:true,offline:true,report:cached.report,syncedAt:cached.syncedAt};}
   try {
+    if (analysis) await verifyAnalysisCore(api, assertActive);
     revision=await createConsultationRevisionRead({api,store,appView,appViewId,kind:"report",query,ownerKey,contractId,token,isCurrent:()=>!isActive||isActive()});
     if(revision.reused){assertActive();return{fromCache:true,offline:false,report:revision.reused.response as ReportResponse,syncedAt:revision.reused.verifiedAt};}
     const report=await revision.api.getReport!(token,contractId,appViewId,query);assertActive();if(appView)assertConsultationCompatibility({appView,resource:{kind:"report",appViewId,query:consultationQuery("report",query)}},report);

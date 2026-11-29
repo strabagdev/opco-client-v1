@@ -13,10 +13,10 @@ describe("PANEL definition reconciliation", () => {
   });
   it("rejects changed context meaning and never silently reapplies old filters", async () => { const api = { getAppViews: vi.fn().mockResolvedValue({ views: [{ ...next, config: { ...next.config, datasets: [] } }] }) }; await expect(reconcilePanelDefinition(request(api))).rejects.toMatchObject({ code: "PANEL_CONTEXT_CHANGED" }); });
   it("respects cancellation while the definition response is in flight", async () => { let release!: (v: unknown) => void; const api = { getAppViews: vi.fn(() => new Promise<any>(r => { release = r; })) }; let active = true; const pending = reconcilePanelDefinition({ ...request(api), assertActive() { if (!active) throw new Error("retired"); } }); active = false; release({ views: [next] }); await expect(pending).rejects.toThrow("retired"); });
-  it("never reconstructs assignments from a coherent receipt or affects other renderers", async () => {
+  it("never reconstructs analysis assignments from a cached coherent receipt", async () => {
     const cache = { getCoherentPanelDefinition: vi.fn().mockResolvedValue(next) }, scope = { ownerKey: "owner", contractId: "contract" };
     expect(await coherentCachedPanelViews(cache, scope, [], old.id)).toEqual([]); expect(cache.getCoherentPanelDefinition).not.toHaveBeenCalled();
-    expect(await coherentCachedPanelViews(cache, scope, [old], old.id)).toEqual([next]); expect(cache.getCoherentPanelDefinition).toHaveBeenCalledWith({ ...scope, appViewId: old.id });
+    expect(await coherentCachedPanelViews(cache, scope, [old], old.id)).toEqual([old]); expect(cache.getCoherentPanelDefinition).not.toHaveBeenCalled();
     expect(parseCoherentPanelDefinition("{}", old.id)).toBeNull(); expect(parseCoherentPanelDefinition(JSON.stringify({ version: 1, appView: next }), "another-view")).toBeNull();
   });
 });

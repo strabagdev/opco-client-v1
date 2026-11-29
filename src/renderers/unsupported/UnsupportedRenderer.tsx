@@ -5,8 +5,16 @@ import { AppIcon } from "@/components/app-icon";
 import { getAppViewTypeLabel } from "@/lib/app-views";
 import { AppViewRendererProps } from "@/renderers/types";
 import { useExperienceOpeningTelemetry } from "@/renderers/experience-opening";
+import { useExperienceActivityReporter } from "../use-experience-activity";
+import { useSession } from "../../state/session";
+import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE } from "../../lib/consultation-purpose";
+import { AnalysisOfflineContent } from "../../components/analysis-offline-content";
 
 export function UnsupportedRenderer({ appView }: AppViewRendererProps) {
+  const { connectivityStatus, status } = useSession();
+  const offline = isAnalysisExperience(appView) && (connectivityStatus === "offline" || status === "offline");
+  useExperienceActivityReporter(appView, { activeCount: 0, errorCode: null, result: null,
+    notice: offline ? ANALYSIS_OFFLINE_NOTICE : null });
   useExperienceOpeningTelemetry(appView, {
     errorCode: "UNSUPPORTED_APP_VIEW",
     firstUseful: false,
@@ -14,6 +22,7 @@ export function UnsupportedRenderer({ appView }: AppViewRendererProps) {
     result: "error",
     source: "none",
   });
+  if (offline) return <AnalysisOfflineContent name={appView.name} />;
   return (
     <View style={styles.content}>
       <View style={styles.header}>

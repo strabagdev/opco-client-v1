@@ -31,13 +31,13 @@ describe("PANEL representation compatibility",()=>{
  it("preserves a compatible cached consultation when Core rejects a new definition, without treating 426 as a network failure",async()=>{
   const cached={panel:basic(),syncedAt:"2026-11-18T00:00:00Z"};const snapshot=JSON.stringify(cached);
   const store={getPanelSnapshot:vi.fn(async()=>cached),upsertPanelSnapshot:vi.fn()};
-  const api=createOpcoApi({fetcher:async()=>Response.json({ok:false,error:{code:"PANEL_CLIENT_UPDATE_REQUIRED",message:"Actualiza Opco Client. Datos conservados."}},{status:426})});
+  const api=createOpcoApi({fetcher:async url=>String(url).includes("/api/v1/ready")?Response.json({status:"ready"}):Response.json({ok:false,error:{code:"PANEL_CLIENT_UPDATE_REQUIRED",message:"Actualiza Opco Client. Datos conservados."}},{status:426})});
   const input={api,appView:view(),appViewId:"p",contractId:"c",ownerKey:"o",token:"t",query:{datasetId:"daily",page:1,pageSize:25},store};
   await expect(loadPanelDatasetWithOfflineCache(input)).rejects.toMatchObject({code:"PANEL_CLIENT_UPDATE_REQUIRED",status:426});expect(store.upsertPanelSnapshot).not.toHaveBeenCalled();expect(store.getPanelSnapshot).not.toHaveBeenCalled();
-  const offline=await loadPanelDatasetWithOfflineCache({...input,knownOffline:true});expect(offline.panel).toEqual(cached.panel);expect(offline.offline).toBe(true);expect(JSON.stringify(cached)).toBe(snapshot);expect(store.upsertPanelSnapshot).not.toHaveBeenCalled();
+  await expect(loadPanelDatasetWithOfflineCache({...input,knownOffline:true})).rejects.toMatchObject({code:"ANALYSIS_ONLINE_REQUIRED"});expect(cached.panel).toEqual(basic());expect(store.getPanelSnapshot).not.toHaveBeenCalled();expect(JSON.stringify(cached)).toBe(snapshot);expect(store.upsertPanelSnapshot).not.toHaveBeenCalled();
  });
  it("validates a confirmed response before any cache write even when the API adapter is injected",async()=>{
-  const store={getPanelSnapshot:vi.fn(),upsertPanelSnapshot:vi.fn()};const api={getPanel:vi.fn(async()=>grouped())};
+  const store={getPanelSnapshot:vi.fn(),upsertPanelSnapshot:vi.fn()};const api={getReady:vi.fn(async()=>({status:"ready"})),getPanel:vi.fn(async()=>grouped())};
   await expect(loadPanelDatasetWithOfflineCache({api,appView:view(),appViewId:"p",contractId:"c",ownerKey:"o",token:"t",query:{datasetId:"daily",page:1,pageSize:25},store})).rejects.toBeInstanceOf(PanelCompatibilityError);expect(store.upsertPanelSnapshot).not.toHaveBeenCalled();
  });
  it("keeps structured HTTP rejection messages without requiring any new interpretation of the error code",async()=>{
