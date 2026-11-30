@@ -14,6 +14,7 @@ export type StateUpdateVisibleCoverageContext = {
 };
 
 export type ExperienceActivitySnapshot = {
+  readDiagnostic?: string | null;
   notice?: string | null;
   stateUpdateCoverage?: StateUpdateVisibleCoverageContext | null;
   activeRuns: ExperienceActivityRun[];
@@ -73,6 +74,8 @@ export function activateExperienceActivityScope({
 
 export function reportExperienceActivity({
   activeCount,
+  readDiagnostic = null,
+  retainPreviousError = true,
   notice = null,
   errorCode,
   result,
@@ -82,6 +85,8 @@ export function reportExperienceActivity({
   readCount,
   readMode,
 }: {
+  readDiagnostic?: string | null;
+  retainPreviousError?: boolean;
   notice?: string | null;
   reporterId?: string;
   readCount?: number;
@@ -101,9 +106,10 @@ export function reportExperienceActivity({
     activeRuns.push({ id: `experience-run-${runSequence}`, startedAt: new Date().toISOString() });
   }
 
-  const nextResult = nextCount > 0 ? "running" : errorCode ? "error" : result ?? snapshot.result;
-  const nextErrorCode = errorCode ?? (nextCount === 0 && (result === "success" || result === "partial") ? null : snapshot.errorCode);
+  const nextResult = nextCount > 0 ? "running" : errorCode ? "error" : result ?? (retainPreviousError ? snapshot.result : "idle");
+  const nextErrorCode = !retainPreviousError ? errorCode : errorCode ?? (nextCount === 0 && (result === "success" || result === "partial") ? null : snapshot.errorCode);
   if (
+    readDiagnostic === (snapshot.readDiagnostic??null) &&
     notice === (snapshot.notice??null) &&
     readCount === snapshot.readCount &&
     readMode === snapshot.readMode &&
@@ -115,6 +121,7 @@ export function reportExperienceActivity({
 
   setSnapshot({
     ...snapshot,
+    readDiagnostic,
     notice,
     stateUpdateCoverage,
     readCount,

@@ -22,7 +22,11 @@ describe("diagnostics modal layout", () => {
     expect(stateUpdateSource).toContain("accessibilityState={{ expanded }}");
     expect(stateUpdateSource).toContain("{action}");
   });
-  it.each(["error", "working", "pending", "offline", "idle"])("opens the correct diagnostics tab from the real %s status action", state => {
+  it.each([
+    ...["error", "working", "pending", "offline", "idle"].map(state => ({ state, attention: null, expected: state === "error" ? "problems" : "sync" })),
+    { state: "error", attention: "Datos sin actualizar", expected: "sync" },
+    { state: "error", attention: "No se pudieron cargar los datos", expected: "sync" },
+  ])("opens the correct diagnostics tab from the real $state status action ($attention)", ({ state, attention, expected }) => {
     const text = require("fs").readFileSync("app/(app)/_layout.tsx", "utf8");
     const source = ts.createSourceFile("layout.tsx", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     let indicator: ts.VariableDeclaration | undefined;
@@ -42,8 +46,8 @@ describe("diagnostics modal layout", () => {
     const expression = (action!.initializer as ts.JsxExpression).expression!.getText(source);
     const js = ts.transpileModule("const press = " + expression, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     const select = vi.fn(), open = vi.fn();
-    new Function("shellStatusIndicator", "setSelectedDiagnosticsTab", "setIsDiagnosticsOpen", js + ";press();")({ state }, select, open);
-    expect(select).toHaveBeenCalledExactlyOnceWith(state === "error" ? "problems" : "sync");
+    new Function("shellStatusIndicator", "shellActivity", "setSelectedDiagnosticsTab", "setIsDiagnosticsOpen", js + ";press();")({ state }, { attention }, select, open);
+    expect(select).toHaveBeenCalledExactlyOnceWith(expected);
     expect(open).toHaveBeenCalledExactlyOnceWith(true);
     // The shared component's DOM tests cover both independent accessible states and progress.
     // Here keep the real shell handler's five routing cases and its existing diagnostic action.

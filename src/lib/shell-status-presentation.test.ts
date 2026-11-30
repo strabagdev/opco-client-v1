@@ -69,8 +69,8 @@ describe("independent connection and pending-write presentation", () => {
     [{ isPendingWorkSyncing: true, pendingCount: 3 }, "Online", "Sincronizando"],
     [{ pendingCount: 3 }, "Online", "3 pendientes"],
     [{ pendingCount: 1 }, "Online", "1 pendiente"],
-    [{ connectivityStatus: "offline", pendingCount: 3 }, "Offline", "3 pendientes"],
-    [{ connectivityStatus: "offline" }, "Offline", "Sin pendientes"],
+    [{ connectivityStatus: "offline", pendingCount: 3 }, "Sin conexión", "3 pendientes"],
+    [{ connectivityStatus: "offline" }, "Sin conexión", "Sin pendientes"],
     [{ writeFeedback: feedback("server-confirmed") }, "Online", "Sincronizado"],
   ] as const)("separates the two axes: %j", (overrides, connection, sync) => {
     const model = resolveShellOperationalStatus(baseInput(overrides));
@@ -94,7 +94,7 @@ describe("independent connection and pending-write presentation", () => {
   it("keeps a confirmed connection stable during background checks; checks without evidence show Conectando", () => {
     expect(resolveShellOperationalStatus(baseInput({ isOperationalCoreReadinessChecking: true })).connection.label).toBe("Online");
     expect(resolveShellOperationalStatus(baseInput({ isOperationalCoreReadinessChecking: true, requestHistory: [] })).connection.label).toBe("Conectando");
-    expect(resolveShellOperationalStatus(baseInput({ isOperationalCoreReadinessChecking: true, connectivityStatus: "offline" })).connection.label).toBe("Offline");
+    expect(resolveShellOperationalStatus(baseInput({ isOperationalCoreReadinessChecking: true, connectivityStatus: "offline" })).connection.label).toBe("Sin conexión");
   });
   it("does not use persisted responses or responses started before reconnection as current evidence", () => {
     expect(resolveShellOperationalStatus(baseInput({ connectionSince: "2026-11-11T04:00:02.000Z" })).connection.kind).toBe("unknown");
@@ -107,7 +107,7 @@ describe("independent connection and pending-write presentation", () => {
   });
   it.each([null, 503])("a transport/readiness failure (%s) is independent of the outbox", httpStatus => {
     const model = resolveShellOperationalStatus(baseInput({ requestHistory: [response({ httpStatus })], pendingCount: 3 }));
-    expect(model.connection.label).toBe("Offline"); expect(model.sync.label).toBe("3 pendientes");
+    expect(model.connection.label).toBe("Sin conexión"); expect(model.sync.label).toBe("3 pendientes");
   });
   it.each([400, 401, 403, 409, 422])("HTTP %d is a Core response, not a network disconnection", httpStatus => {
     expect(resolveShellOperationalStatus(baseInput({ requestHistory: [response({ httpStatus })] })).connection.label).toBe("Online");
@@ -137,6 +137,13 @@ it('relays the existing experience notice to the single visible status sector wi
 });
 
 describe("continuous shell uses current runtime work, never a persisted running marker", () => {
+  it("keeps a current PANEL read failure visible while Online and clears it only after a current successful read",()=>{
+    const failed=baseInput({experienceActivity:{activeRuns:[],errorCode:"PANEL_READ_FAILED",notice:null,readMode:"refresh",result:"error"} as never});
+    expect(continuousShellActivity(failed).attention).toBe("Datos sin actualizar");
+    expect(resolveShellOperationalStatus(failed).connection.label).toBe("Online");
+    expect(continuousShellActivity({...failed,experienceActivity:{...failed.experienceActivity!,errorCode:null,result:"success"} as never}).attention).toBeNull();
+    expect(continuousShellActivity({...failed,hasError:true}).attention).toBe("Revisar fallos");
+  });
   it("does not animate an interrupted preparation or a historical ACK", () => {
     expect(continuousShellActivity(baseInput({offlinePreparationStatus:"running"}))).toEqual({active:false,attention:"Revisar preparación"});
     expect(continuousShellActivity(baseInput({offlinePreparationStatus:"completed",writeFeedback:feedback("server-confirmed")}))).toEqual({active:false,attention:null});
@@ -150,4 +157,19 @@ describe("continuous shell uses current runtime work, never a persisted running 
     expect(continuousShellActivity(baseInput({pendingCount:3}))).toEqual({active:false,attention:"3 pendientes"});
     expect(continuousShellActivity(baseInput({offlinePreparationStatus:"failed"})).attention).toBe("Revisar preparación");
   });
+});
+
+it("uses the requested connection tones without turning background work into a transition",()=>{
+ expect(resolveShellOperationalStatus(baseInput()).connection).toMatchObject({kind:"online",label:"Online",tone:"success"});
+ expect(resolveShellOperationalStatus(baseInput({connectivityStatus:"offline"})).connection).toMatchObject({kind:"offline",label:"Sin conexión",tone:"danger"});
+ expect(resolveShellOperationalStatus(baseInput({requestHistory:[],isOperationalCoreReadinessChecking:true})).connection).toMatchObject({kind:"checking",tone:"warning"});
+ expect(resolveShellOperationalStatus(baseInput({requestHistory:[]})).connection).toMatchObject({kind:"unknown",tone:"neutral"});
+ expect(resolveShellOperationalStatus(baseInput({isOfflinePreparationRunning:true,isPendingWorkSyncing:true})).connection).toMatchObject({kind:"online",tone:"success"});
+});
+it("never implies prior data for an initial or unknown failed read",()=>{
+ for(const readMode of [undefined,"initial"] as const){
+  const experienceActivity={activeRuns:[],errorCode:"PANEL_READ_FAILED",result:"error",readMode} as never;
+  expect(continuousShellActivity(baseInput({experienceActivity})).attention).toBe("No se pudieron cargar los datos");
+ }
+ expect(continuousShellActivity(baseInput({hasReadConnectivityIssue:true})).attention).toBe("No se pudieron cargar los datos");
 });

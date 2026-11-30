@@ -341,9 +341,10 @@ function experienceDetail(experience: ExperienceActivitySnapshot) {
   if (!experience.scopeKey) return "No hay una experiencia instrumentada visible.";
   const title = sanitizeDiagnosticText(experience.appViewTitle ?? "Experiencia");
   const runs = experience.activeRuns.map((run) => run.id).join(", ");
-  if (experience.activeRuns.length > 0) return `${title}: ${experience.activeRuns.length} lectura(s) activa(s); ejecuciones=${runs}.`;
-  if (experience.errorCode) return `${title}: fallo retenido (${sanitizeDiagnosticText(experience.errorCode)}).`;
-  return `${title}: último resultado ${experience.result}; sin lectura activa.`;
+  const detail = experience.activeRuns.length > 0 ? `${title}: ${experience.activeRuns.length} lectura(s) activa(s); ejecuciones=${runs}.`
+    : experience.errorCode ? `${title}: fallo retenido (${sanitizeDiagnosticText(experience.errorCode)}).`
+    : `${title}: último resultado ${experience.result}; sin lectura activa.`;
+  return experience.readDiagnostic ? `${detail} ${sanitizeDiagnosticText(experience.readDiagnostic)}` : detail;
 }
 
 function writeFeedbackDetail(feedback: WriteFeedbackSnapshot | null) {

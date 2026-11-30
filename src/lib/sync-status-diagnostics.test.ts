@@ -26,6 +26,11 @@ const baseInput: SyncStatusDiagnosticsInput = {
   writeFeedback: null,
 };
 
+it("keeps presentation diagnosis in the existing experience detail/copy, independent from connection and writes",()=>{
+ const input={...baseInput,experience:{...baseInput.experience,scopeKey:"current",appViewTitle:"Flujo",appViewType:"WORKFLOW" as const,result:"success" as const,readDiagnostic:"Presentación de personas: 2 sin proyección compatible."}};
+ const model=buildSyncStatusDiagnostics(input);const detail=model.checklist.find(row=>row.id==="experience");expect(detail?.detail).toContain("2 sin proyección");expect(detail?.state).toBe("Correcto");expect(formatSyncStatusDiagnosticsCopy(model,{events:[],scopeKey:"current"})).toContain("2 sin proyección");
+});
+
 it("describes local checking without claiming active GET preparation or an interrupted run",()=>{
  const result=buildSyncStatusDiagnostics({...baseInput,indicator:{state:"working",label:"Comprobando uso offline…",accessibilityLabel:"Comprobando"},offlinePreparation:{activeInCurrentRuntime:false,checkingInCurrentRuntime:true,status:"completed",startedAt:null,completedAt:null}});
  expect(result.reason).toBe("Comprobando disponibilidad offline; no se están descargando datos ni enviando cambios.");

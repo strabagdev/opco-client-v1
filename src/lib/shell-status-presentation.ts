@@ -21,7 +21,7 @@ export function continuousShellActivity(input: AppShellFeedbackInput & { attenti
   const attention = input.localStorageRecoveryNotice ? "Revisar datos"
     : input.hasError ? "Revisar fallos"
       : input.hasConflict ? `${input.syncConflictCount ?? 1} ${(input.syncConflictCount ?? 1) === 1 ? "conflicto" : "conflictos"}`
-        : input.experienceActivity?.errorCode || input.hasReadConnectivityIssue ? "Revisar lectura"
+        : input.experienceActivity?.errorCode || input.hasReadConnectivityIssue ? (input.experienceActivity?.readMode === "refresh" ? "Datos sin actualizar" : "No se pudieron cargar los datos")
           : input.offlinePreparationHomeListFailed || input.offlinePreparationDiagnosticWriteFailed || input.offlinePreparationRecoveryFailed
             || input.offlinePreparationStatus === "failed" || input.offlinePreparationStatus === "running" && !input.isOfflinePreparationRunning && !input.isOfflinePreparationChecking ? "Revisar preparación"
             : input.pendingCount > 0 ? `${input.pendingCount} ${input.pendingCount === 1 ? "pendiente" : "pendientes"}`
@@ -80,7 +80,7 @@ export function resolveShellOperationalStatus(input: AppShellFeedbackInput & {
 }
 
 function resolveCoreConnection(input: Parameters<typeof resolveShellOperationalStatus>[0]): ShellStatusPart {
-  if (input.connectivityStatus === "offline") return { kind: "offline", label: "Offline", tone: "neutral" };
+  if (input.connectivityStatus === "offline") return { kind: "offline", label: "Sin conexión", tone: "danger" };
   const since = Date.parse(input.connectionSince ?? "");
   // Persisted evidence predating the current connectivity epoch is not a live connection.
   const latest = Number.isFinite(since) && input.connectivityStatus === "online"
@@ -89,8 +89,8 @@ function resolveCoreConnection(input: Parameters<typeof resolveShellOperationalS
     : null;
   const reachable = latest && !latest.abortControllerTriggered && latest.httpStatus !== null && latest.httpStatus > 0 && latest.httpStatus < 500;
   if (reachable) return { kind: "online", label: "Online", tone: "success" };
-  if (input.isOperationalCoreReadinessChecking) return { kind: "checking", label: "Conectando", tone: "info" };
-  if (latest) return { kind: "offline", label: "Offline", tone: "neutral" };
+  if (input.isOperationalCoreReadinessChecking) return { kind: "checking", label: "Conectando", tone: "warning" };
+  if (latest) return { kind: "offline", label: "Sin conexión", tone: "danger" };
   return { kind: "unknown", label: "Conexión sin comprobar", tone: "neutral" };
 }
 

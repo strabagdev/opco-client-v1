@@ -8,6 +8,14 @@ anterior. Alcance/rollback: [ATTENDANCE_BACKGROUND_BANDS.md](ATTENDANCE_BACKGROU
 
 # State Update
 
+Attendance person presentation keeps canonical comparisons separate from the
+original fingerprinted read snapshot. Safe availability counts use the existing
+experience Diagnostics channel, without changing records, intentions or ACK handling.
+PANEL reports authoritative per-query errors from its existing dataset states; other
+reporters retain their established error behavior. No new read engine, subscription
+or persistent error state is added.
+See [ATTENDANCE_PERSON_PRESENTATION.md](ATTENDANCE_PERSON_PRESENTATION.md).
+
 This document is the canonical client-side reference for the current `STATE_UPDATE` architecture in Opco Client. It describes the code as it exists now, including implementation gaps against the newer Operational Core contract.
 
 Read this before changing the state-update runtime, offline persistence, outbox, reconnect orchestration, reconciliation, conflicts, workflow adapters, or diagnostics.

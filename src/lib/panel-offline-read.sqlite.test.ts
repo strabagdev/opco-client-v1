@@ -11,12 +11,14 @@ import ts from "typescript";
 import * as consultationRead from "./consultation-revision-read";
 import { initialPanelFilterInputs } from "../renderers/panels/use-panel-filter-inputs";
 import { PanelDefinitionError, coherentCachedPanelViews } from "./panel-definition";
+import { activateExperienceActivityScope, reportExperienceActivity, getExperienceActivitySnapshot, resetExperienceActivityForTests } from "./experience-activity";
+import { continuousShellActivity } from "./shell-status-presentation";
 import { getPanelReadEvents, panelReadRows } from "./panel-read-diagnostics";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
 import { loadPanelDatasetWithOfflineCache, PANEL_DISCOVERY_SNAPSHOT_DATASET_ID, PanelReadCancelledError, PanelLocalReadError, PanelSnapshotMissingError } from "./offline-panels";
 import { prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
 import { OpcoNetworkError, OpcoApiError, type PanelResponse, type PanelAppView } from "./opco-api";
-import { panelDatasetQueryKey, missingRequiredPanelFilters } from "../renderers/panels/panel-renderer-logic";
+import { panelDatasetQueryKey, missingRequiredPanelFilters, defaultPageSizeForDataset } from "../renderers/panels/panel-renderer-logic";
 // Test-only legacy source override demonstrates the public regression against HEAD.
 let reconciliationReader = loadPanelDatasetWithOfflineCache;
 if (process.env.PANEL_RECONCILIATION_LEGACY) {
@@ -105,7 +107,7 @@ let effect:ts.Expression|undefined,deps:ts.Expression|undefined,pageFn:ts.Functi
 function visit(n:ts.Node){if(ts.isCallExpression(n)&&n.expression.getText(ast)==="useEffect"&&n.arguments[0]?.getText(ast).includes("async function loadDatasets")){effect=n.arguments[0];deps=n.arguments[1];}if(ts.isFunctionDeclaration(n)&&n.name?.text==="configuredPageSize")pageFn=n;ts.forEachChild(n,visit);}visit(ast);if(!effect||!deps||!pageFn)throw Error("actual effect not found");
 const effectCode=ts.transpileModule(effect.getText(ast).replace("void loadDatasets();","captureTask(loadDatasets());"),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.trim().replace(/^"use strict";\s*/, "").replace(/;$/,"");
 const pageCode=ts.transpileModule(pageFn.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-const configuredPageSize=new Function(pageCode+";return configuredPageSize;")();
+const configuredPageSize=new Function("defaultPageSizeForDataset",pageCode+";return configuredPageSize;")(defaultPageSizeForDataset);
 function rendererFixture(api:any){api={getReady:vi.fn(async()=>({status:"ready"})),...api};const model={datasetStates:{} as Record<string,any>,reconciled:null as any},refs={datasetStatesRef:{current:model.datasetStates},requestSeq:{current:0},readScopeRef:{current:""},connectionRef:{current:{scopeKey:JSON.stringify([scope.ownerKey,scope.contractId,view.id,view.configRevision]),knownOffline:false}}};let connectionKey="",connectionVersion=0;const env:any={...refs,api,authGeneration:1,analysis:false,appView:view,ownerKey:scope.ownerKey,selectedContractId:scope.contractId,token:"synthetic",definitionCache:store,configuredFilters:view.config.filters,hasComposedKpi:false,datasetIdsKey:scope.datasetId,normalizedFiltersKey:JSON.stringify(query.filters),pages:{[scope.datasetId]:1},searchByDataset:{},retryVersion:0,connectivityStatus:"online",DATASET_KEY_SEPARATOR:"\u0000",PANEL_DISCOVERY_SNAPSHOT_DATASET_ID,panelDatasetQueryKey,configuredPageSize,missingRequiredPanelFilters,loadPanelDatasetWithOfflineCache,PanelLocalReadError,PanelSnapshotMissingError,PanelDefinitionError,PanelCompatibilityError,OpcoApiError,adoptedScopeRef:{current:null},setReconciled:(value:any)=>{model.reconciled=value;},assignedScopeKey:JSON.stringify([scope.ownerKey,scope.contractId,view.id,view.configRevision]),
 setDatasetStates:(next:any)=>{model.datasetStates=typeof next==="function"?next(model.datasetStates):next;refs.datasetStatesRef.current=model.datasetStates;}};
 api.isAuthSessionCurrent ??= (generation:number) => generation === env.authGeneration;
@@ -125,6 +127,14 @@ it("unknown revision uses latest snapshot of exact query; known different revisi
 it("empty visited result survives reopen as valid; absent cache still throws network error",async()=>{await seed(panel("empty",0));await reopen();const api={getPanel:vi.fn().mockRejectedValue(new OpcoNetworkError())};const result=await loadPanelDatasetWithOfflineCache(options(api));expect(result.panel.datasets[0].rows).toEqual([]);expect(result.panel.datasets[0].pagination.total).toBe(0);await expect(loadPanelDatasetWithOfflineCache(options(api,{query:{...query,page:2}}))).rejects.toBeInstanceOf(OpcoNetworkError);});
 it("a partial page keeps its authoritative pagination, without making another page available",async()=>{await seed(panel("page",25,true));await reopen();const api={getPanel:vi.fn().mockRejectedValue(new OpcoNetworkError())};const result=await loadPanelDatasetWithOfflineCache(options(api));expect(result.panel.datasets[0].pagination).toMatchObject({total:30,hasMore:true});expect(await store.getPanelSnapshot({...scope,...query,page:2,configRevision:"r1"})).toBeNull();});
 it("a stored analytical result stays unavailable offline without starting transport",async()=>{await seed();const held=deferred<PanelResponse>(),entered=deferred();const api={getPanel:vi.fn(async()=>{entered.resolve();return held.promise})};const get=vi.spyOn(store,"getPanelSnapshot");const f=rendererFixture(api);const attempt=f.run({connectivityStatus:"offline"});await attempt.done;expect(api.getPanel).not.toHaveBeenCalled();expect(get).not.toHaveBeenCalled();expect(f.model.datasetStates.reportes).toMatchObject({isLoading:false,fromCache:false,panel:null,error:"Disponible sólo con conexión a internet"});attempt.cleanup();});
+
+it("a failed current dataset remains an error until its explicit retry receives a valid current result",async()=>{
+ const api={getPanel:vi.fn().mockRejectedValueOnce(new OpcoApiError("Fallo sintético","HTTP_ERROR",503)).mockResolvedValueOnce(panel("recovered"))};
+ const f=rendererFixture(api),a=f.run();await a.done;
+ expect(f.model.datasetStates.reportes).toMatchObject({isLoading:false,error:"Fallo sintético",errorCode:"PANEL_READ_FAILED",panel:null});a.cleanup();
+ const b=f.run({retryVersion:1});await b.done;
+ expect(f.model.datasetStates.reportes).toMatchObject({isLoading:false,error:null,errorCode:null});expect(f.model.datasetStates.reportes.panel.datasets[0].rows[0].values.code).toBe("recovered");b.cleanup();
+});
 it("low-level cache miss and SQLite read failure remain distinct without reopening analytical UI",async()=>{
  const api={getPanel:vi.fn().mockRejectedValue(new OpcoNetworkError())};
  await expect(loadPanelDatasetWithOfflineCache(options(api,{knownOffline:true}))).rejects.toMatchObject({name:"PanelSnapshotMissingError"});
@@ -380,4 +390,59 @@ it("the renderer fixture retires a held result after the session generation chan
   await reopen();
   expect((await store.getPanelSnapshot({ ...scope, ...query, configRevision: "r1" }))?.panel.datasets[0].rows[0].values.code).toBe("new-generation");
   expect(await db.getAllAsync("SELECT * FROM pending_operations")).toEqual([]);
+});
+
+// Execute the actual renderer's pure status projection against its actual read effect.
+// No separate status implementation and no command/intention inserted by this fixture.
+function visibleReadReport(f:ReturnType<typeof rendererFixture>,extra:Record<string,unknown>={}) {
+ const declarations:string[]=[];let argument:ts.Expression|undefined;
+ function visit(node:ts.Node){
+  if(ts.isVariableStatement(node)&&node.declarationList.declarations.some(d=>["reportedDatasetStates","reportedFailures"].includes(d.name.getText(ast))))declarations.push(node.getText(ast));
+  if(ts.isCallExpression(node)&&node.expression.getText(ast)==="useExperienceActivityReporter")argument=node.arguments[1];
+  ts.forEachChild(node,visit);
+ }
+ visit(ast);if(!argument)throw Error("actual reporter not found");
+ const env={...f.env,datasetStates:f.model.datasetStates,activeDatasetIds:f.env.datasetIdsKey.split("\u0000"),normalizedFilters:JSON.parse(f.env.normalizedFiltersKey),reportCurrent:null,calendarIssue:null,ANALYSIS_OFFLINE_NOTICE:"Disponible sólo con conexión a internet",ANALYSIS_UPDATE_NOTICE:"No se pudo actualizar",...extra};
+ const source=ts.transpileModule(declarations.join("\n")+"\nreturn "+argument.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ return new Function(...Object.keys(env),source)(...Object.values(env));
+}
+function publishVisibleRead(report:any){
+ reportExperienceActivity({...report,scopeKey:"visible",reporterId:"panel"});
+ return continuousShellActivity({experienceActivity:getExperienceActivitySnapshot(),pendingCount:0} as never).attention;
+}
+function activateVisibleRead(){resetExperienceActivityForTests();activateExperienceActivityScope({scopeKey:"visible",reporterId:"panel",appViewId:scope.appViewId,appViewTitle:"Panel",appViewType:"PANEL"});}
+
+it("does not use another dataset's success as prior data for the failed current query",async()=>{
+ const f=rendererFixture({getPanel:vi.fn().mockRejectedValue(new OpcoApiError("Fallo sintético","HTTP_ERROR",503))});const a=f.run();await a.done;
+ const failed=f.model.datasetStates.reportes;
+ f.model.datasetStates.other={...failed,error:null,errorCode:null,panel:panel(),syncedAt:"2026-11-30T00:00:00.000Z"};
+ f.env.datasetIdsKey="reportes\u0000other";activateVisibleRead();
+ expect(publishVisibleRead(visibleReadReport(f))).toBe("No se pudieron cargar los datos");
+ expect(getExperienceActivitySnapshot().errorCode).toBe("PANEL_READ_FAILED");
+ a.cleanup();
+});
+it("keeps the same query's failure through a held retry and clears only its valid recovery",async()=>{
+ const held=deferred<PanelResponse>(),entered=deferred();
+ const api={getPanel:vi.fn().mockResolvedValueOnce(panel()).mockRejectedValueOnce(new OpcoApiError("Fallo sintético","HTTP_ERROR",503)).mockImplementationOnce(()=>{entered.resolve();return held.promise;})};
+ const f=rendererFixture(api);const first=f.run();await first.done;first.cleanup();
+ const second=f.run({retryVersion:1});await second.done;second.cleanup();activateVisibleRead();
+ expect(publishVisibleRead(visibleReadReport(f))).toBe("Datos sin actualizar");
+ const third=f.run({retryVersion:2});await entered.promise;
+ expect(publishVisibleRead(visibleReadReport(f))).toBe("Datos sin actualizar");expect(getExperienceActivitySnapshot().activeRuns.length).toBeGreaterThan(0);
+ held.resolve(panel("recovered"));await third.done;
+ expect(publishVisibleRead(visibleReadReport(f))).toBeNull();expect(getExperienceActivitySnapshot().errorCode).toBeNull();third.cleanup();
+});
+it("retires the old query's visible failure before a new query or scope can report",async()=>{
+ const f=rendererFixture({getPanel:vi.fn().mockRejectedValue(new OpcoApiError("Fallo sintético","HTTP_ERROR",503))});const a=f.run();await a.done;a.cleanup();activateVisibleRead();
+ expect(publishVisibleRead(visibleReadReport(f))).toBe("No se pudieron cargar los datos");
+ f.env.normalizedFiltersKey=JSON.stringify({equipo:"new"});expect(publishVisibleRead(visibleReadReport(f))).toBeNull();
+ f.env.normalizedFiltersKey=JSON.stringify(query.filters);expect(publishVisibleRead(visibleReadReport(f))).toBe("No se pudieron cargar los datos");
+ f.env.datasetScopeKey="new-contract-scope";expect(publishVisibleRead(visibleReadReport(f))).toBeNull();
+});
+
+it("keeps a missing required filter actionable without reporting a request that never failed",async()=>{
+ const api={getPanel:vi.fn()},f=rendererFixture(api);const filters=(view.config.filters??[]).map(filter=>({...filter,required:true}));
+ const a=f.run({configuredFilters:filters,normalizedFiltersKey:"{}",appView:{...view,config:{...view.config,filters}}});await a.done;activateVisibleRead();
+ expect(api.getPanel).not.toHaveBeenCalled();expect(f.model.datasetStates.reportes.error).toContain("Selecciona Equipo");
+ expect(publishVisibleRead(visibleReadReport(f))).toBeNull();expect(getExperienceActivitySnapshot().errorCode).toBeNull();a.cleanup();
 });

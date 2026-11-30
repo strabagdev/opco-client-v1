@@ -29,3 +29,14 @@ export function subjectPresentationView(subject:PresentedSubject,rawConfig:unkno
   return {title,secondary,complete,issue:complete?null:"Presentación parcial: algunos datos no están disponibles en esta copia."};
  }catch{return {...legacy,issue:"Presentación configurada no preparada o incompatible; se conserva la identificación disponible."};}
 }
+
+/** Counts/reason codes only. No subject IDs, names, field values or credentials. */
+export function subjectPresentationDiagnostic(subjects:PresentedSubject[],config:unknown,definition?:SubjectPresentationDefinition):string|null {
+ if(config===undefined||subjects.length===0)return null;
+ const people=[...new Map(subjects.map(subject=>[subject.id,subject])).values()];
+ try { verifyPresentationDefinition(definition,undefined,parseSubjectPresentation(config)!); }
+ catch { return `Presentación de personas: ${people.length} identificadores; ${definition?"DEFINITION_INCOMPATIBLE":"DEFINITION_MISSING"}. No certifica sincronización ni afecta la identidad del registro.`; }
+ const unresolved=people.filter(subject=>!validSubjectProjection(subject.presentation,definition!,subject.id)).length;
+ const partial=people.filter(subject=>validSubjectProjection(subject.presentation,definition!,subject.id)&&!subjectPresentationView(subject,config,definition).complete).length;
+ return `Presentación de personas: ${people.length-unresolved-partial} completas, ${partial} parciales, ${unresolved} sin proyección compatible.${unresolved?" PROJECTION_MISSING_OR_INCOMPATIBLE.":""} Sólo datos de lectura; no acredita guardado remoto.`;
+}

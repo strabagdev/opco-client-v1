@@ -15,6 +15,8 @@ import type { AppView } from "@/lib/opco-api";
 import { useSession } from "@/state/session";
 
 type ActivityReport = {
+  retainPreviousError?: boolean;
+  readDiagnostic?: string | null;
   notice?: string | null;
   stateUpdateCoverage?: StateUpdateVisibleCoverageContext | null;
   activeCount: number;
@@ -39,10 +41,10 @@ function useVisibleActivity(scopeKey: string | null, identity: {
     reportExperienceActivity({ ...latest.current, scopeKey, reporterId });
     return () => leaveExperienceActivityScope(scopeKey, reporterId);
   }, [appViewId, appViewTitle, appViewType, reporterId, scopeKey]));
-  const { activeCount, errorCode, result, readCount, readMode, stateUpdateCoverage, notice } = report;
+  const { activeCount, errorCode, result, readCount, readMode, stateUpdateCoverage, notice, readDiagnostic, retainPreviousError } = report;
   useEffect(() => {
-    if (scopeKey) reportExperienceActivity({ activeCount, errorCode, result, readCount, readMode, stateUpdateCoverage, notice, scopeKey, reporterId });
-  }, [activeCount, errorCode, notice, readCount, readMode, reporterId, result, scopeKey, stateUpdateCoverage]);
+    if (scopeKey) reportExperienceActivity({ activeCount, errorCode, result, readCount, readMode, stateUpdateCoverage, notice, readDiagnostic, retainPreviousError, scopeKey, reporterId });
+  }, [activeCount, errorCode, notice, readCount, readMode, reporterId, result, scopeKey, stateUpdateCoverage, readDiagnostic, retainPreviousError]);
 }
 
 export function useExperienceActivityReporter(appView: AppView, report: ActivityReport) {

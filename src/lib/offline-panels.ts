@@ -6,7 +6,7 @@ import { createConsultationRevisionRead } from "./consultation-revision-read";
 import { LocalDatabase, PanelSnapshotScope } from "./local-db";
 import { OpcoApi, OpcoNetworkError, PanelQuery, PanelResponse, PanelAppView } from "./opco-api";
 import { PanelDefinitionError, reconcilePanelDefinition } from "./panel-definition";
-import { beginPanelRead, recordPanelRead } from "./panel-read-diagnostics";
+import { beginPanelRead, recordPanelRead, panelReadFailure } from "./panel-read-diagnostics";
 
 export const PANEL_DISCOVERY_SNAPSHOT_DATASET_ID = "__panel_discovery__";
 
@@ -170,7 +170,7 @@ export async function loadPanelDatasetWithOfflineCache({
     assertActive();
     return { fromCache: false, offline: false, panel, syncedAt, ...(definition ? { definition } : {}) };
   } catch (error) {
-    recordPanelRead(diagnostic, "request", isActive && !isActive() ? "cancelled" : "failed", undefined, failureCode(error));
+    recordPanelRead(diagnostic, "request", isActive && !isActive() ? "cancelled" : "failed", undefined, failureCode(error),undefined,panelReadFailure(error));
     assertActive();
     if (!(error instanceof OpcoNetworkError)) throw error;
     if (analysis) throw new AnalysisUnavailableError(false);

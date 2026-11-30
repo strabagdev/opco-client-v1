@@ -1,3 +1,4 @@
+import { recordPanelReadTransport } from "../lib/panel-read-diagnostics";
 import { actionSurface } from "../theme/operational-presentation";
 import { metrics, type ThemeColors } from "../theme/tokens";
 import { colors } from "../theme/paint";
@@ -209,6 +210,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     () =>
       createOpcoApi({
         onRequestDiagnostics(diagnostics) {
+          recordPanelReadTransport(diagnostics);
           recordHomeNavigationTransport(diagnostics);
           recordStateUpdateNetworkDiagnostics(diagnostics);
         },

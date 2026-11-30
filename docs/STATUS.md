@@ -1,3 +1,18 @@
+## Attendance — presentación y avisos de lectura — local, sin publicar — 2026-11-30
+
+Base Client 31973e74. La lista conserva la comparación canónica, pero lee el snapshot
+original de metadata: no reordena descriptores vinculados a su fingerprint. Reutiliza
+la hidratación por lote y las guardas de ámbito/generación. El identificador permanece
+cuando no hay presentación compatible; la explicación técnica pasa a Diagnóstico,
+sin repetirse por persona ni certificar cobertura/ACK. El aviso distingue carga
+inicial de actualización y sigue la consulta/ámbito vigentes. Icono y texto semibold
+usando verde/ámbar/rojo/neutro; altura fija, sin nuevos observadores o solicitudes.
+PANEL conserva causa segura y HTTP por readId mediante el callback existente.
+Sin cambios de comandos, sincronización, persistencia, configuración o registros.
+El fallo histórico de Control histórico por lote no se atribuye a revisión, red o
+almacenamiento sin evidencia. Contrato en
+[ATTENDANCE_PERSON_PRESENTATION.md](ATTENDANCE_PERSON_PRESENTATION.md).
+
 ## Superficies continuas — etapa 2 — local, sin publicar — 2026-11-30
 
 Sobre el candidato local de etapa 1 f9b44bb8: Attendance con superficies continuas,

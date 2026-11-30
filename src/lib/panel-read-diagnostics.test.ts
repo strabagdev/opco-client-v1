@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { beginPanelRead, recordPanelRead, getPanelReadEvents, panelReadRows, subscribePanelReadEvents } from "./panel-read-diagnostics";
+import { beginPanelRead, recordPanelRead, getPanelReadEvents, panelReadRows, subscribePanelReadEvents, recordPanelReadTransport, panelReadFailure } from "./panel-read-diagnostics";
+import { RevisionReceiptError } from "./revision-receipts";
 const key = { ownerKey: "private-owner", contractId: "private-contract", appViewId: "private-view", datasetId: "private-dataset", configRevision: "a".repeat(64), filters: { privateFilter: "private-record-value" }, search: "private-search", page: 1, pageSize: 25 };
 describe("PANEL sanitized read diagnostics", () => {
   it("logs actual read/write revision and key fingerprints, never values or identity", () => {
@@ -29,6 +30,24 @@ describe("PANEL sanitized read diagnostics", () => {
   });
 });
 
+it("retains HTTP success separately from a later validation failure, without inventing a response revision",()=>{
+ const read=beginPanelRead(key);
+ recordPanelReadTransport({diagnosticRequestId:read.readId,httpStatus:200,operationResult:"success",errorCode:null} as never);
+ recordPanelRead(read,"request","failed",undefined,"PANEL_READ_FAILED",undefined,panelReadFailure(new RevisionReceiptError("REVISION_REMOTE_CHANGED")));
+ expect(getPanelReadEvents().at(-1)).toMatchObject({readId:read.readId,errorCode:"PANEL_READ_FAILED",causeCode:"REVISION_REMOTE_CHANGED",httpStatus:200,actualRevision:null});
+ expect(JSON.stringify(panelReadRows(getPanelReadEvents(),key.ownerKey,key.contractId))).not.toContain(key.ownerKey);
+});
+
+it("rejects arbitrary error messages/codes/statuses and transport events outside an existing read",()=>{
+ const before=getPanelReadEvents().length;
+ recordPanelReadTransport({diagnosticRequestId:"unknown-read",httpStatus:500} as never);expect(getPanelReadEvents()).toHaveLength(before);
+ const failure=panelReadFailure({code:"Bearer private-token SELECT values",status:999,message:"Private name SQL token"});
+ expect(failure).toEqual({causeCode:"UNCLASSIFIED_READ_FAILURE",causeType:null,httpStatus:null});
+ expect(panelReadFailure({code:"DB_UNAVAILABLE",status:503})).toEqual({causeCode:"DB_UNAVAILABLE",causeType:null,httpStatus:503});
+ const read=beginPanelRead(key);recordPanelRead(read,"request","failed",undefined,"PANEL_READ_FAILED",undefined,failure);
+ expect(JSON.stringify(getPanelReadEvents().at(-1))).not.toMatch(/private-token|Private name|SELECT values/);
+});
+
 it("uses the PANEL read ID in the existing HTTP diagnostic header without changing its query", async () => {
   const { createOpcoApi } = await import("./opco-api");
   let requestUrl = "", requestId = "";
@@ -38,4 +57,12 @@ it("uses the PANEL read ID in the existing HTTP diagnostic header without changi
   } });
   await api.getPanel("synthetic", "contract", "view", { datasetId: "rows", page: 1, pageSize: 25 }, { diagnosticRequestId: "panel-read-synthetic" });
   expect(requestId).toBe("panel-read-synthetic"); expect(new URL(requestUrl).searchParams.toString()).toBe("datasetId=rows&page=1&pageSize=25");
+});
+
+it("keeps a safe exception category and HTTP separately from its private message",()=>{
+ const read=beginPanelRead(key);recordPanelReadTransport({diagnosticRequestId:read.readId,httpStatus:200,operationResult:"success"} as never);
+ recordPanelRead(read,"request","failed",undefined,"PANEL_READ_FAILED",undefined,panelReadFailure(new TypeError("private identity Bearer secret SELECT value")));
+ expect(getPanelReadEvents().at(-1)).toMatchObject({causeType:"TypeError",causeCode:"UNCLASSIFIED_READ_FAILURE",httpStatus:200,actualRevision:null});
+ const copied=JSON.stringify(panelReadRows(getPanelReadEvents(),key.ownerKey,key.contractId));expect(copied).not.toMatch(/private identity|Bearer secret|SELECT value/);
+ expect(panelReadFailure({name:"private identity",message:"secret"}).causeType).toBeNull();
 });

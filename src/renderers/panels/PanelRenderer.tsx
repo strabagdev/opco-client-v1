@@ -316,8 +316,8 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
         setDatasetStates((current) => ({
           ...current,
           [datasetId]: {
-            error: null,
-            errorCode: null,
+            error: previous?.queryKey === queryKey ? previous.error : null,
+            errorCode: previous?.queryKey === queryKey ? previous.errorCode : null,
             fromCache: hasCompatiblePanel ? previous?.fromCache ?? false : false,
             offline: hasCompatiblePanel ? previous?.offline ?? false : false,
             isLoading: true,
@@ -325,7 +325,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
             queryKey,
             scopeKey: datasetScopeKey,
               readGeneration: readScopeKey,
-            syncedAt: hasCompatiblePanel ? previous?.syncedAt ?? null : null,
+            syncedAt: previous?.queryKey === queryKey ? previous.syncedAt : null,
           },
         }));
 
@@ -415,7 +415,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
               queryKey,
               scopeKey: datasetScopeKey,
               readGeneration: readScopeKey,
-              syncedAt: hasCompatiblePanel ? previous?.syncedAt ?? null : null,
+              syncedAt: previous?.queryKey === queryKey ? previous.syncedAt : null,
             },
           }));
         }
@@ -463,15 +463,27 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
     liveDatasetStates.every(state => !state.isLoading && !state.error && state.readGeneration === readScopeKey);
   const reportScope=JSON.stringify([datasetScopeKey,authGeneration,knownOffline,normalizedFiltersKey,searchByDataset,latestPanel?.configRevision,resultsVisible]);
   const reportCurrent=reportActivity.scope===reportScope?reportActivity:null;
+  // Reuse exact dataset query keys for the visible read status only. Results,
+  // filters, calculations and requests retain their existing behavior.
+  const reportedDatasetStates = activeDatasetIds.flatMap(datasetId => {
+    const state = datasetStates[datasetId];
+    const currentQueryKey = panelDatasetQueryKey({ filters: normalizedFilters,
+      page: pages[datasetId] ?? 1, pageSize: configuredPageSize(appView, null, datasetId),
+      search: searchByDataset[datasetId]?.trim() ?? "" });
+    return state?.scopeKey === datasetScopeKey && state.queryKey === currentQueryKey ? [state] : [];
+  });
+  const reportedFailures = reportedDatasetStates.filter(state => state.errorCode);
   useExperienceActivityReporter(appView, {
-    notice: [reportCurrent?.message,analysis ? knownOffline ? ANALYSIS_OFFLINE_NOTICE : liveFailedCount ? ANALYSIS_UPDATE_NOTICE : null : null, calendarIssue, !analysis && liveDatasetStates.some(state => state.fromCache && state.offline)
+    retainPreviousError: false,
+    notice: [reportCurrent?.message,analysis ? knownOffline ? ANALYSIS_OFFLINE_NOTICE : reportedFailures.length ? ANALYSIS_UPDATE_NOTICE : null : null, calendarIssue, !analysis && reportedDatasetStates.some(state => state.fromCache && state.offline)
       ? "Consulta guardada sin verificación del servidor; sólo cubre los filtros y páginas disponibles."
-      : !analysis && liveDatasetStates.some(state => state.fromCache) ? "Consulta guardada verificada online." : null].filter(Boolean).join(" ") || null,
-    activeCount: liveDatasetStates.filter((state) => state.isLoading).length+(reportCurrent?.active?1:0),
-    readCount: liveDatasetStates.filter((state) => state.isLoading).length,
-    readMode: liveLoadedCount > 0 ? "refresh" : "initial",
-    errorCode: liveDatasetStates.find((state) => state.error)?.errorCode ?? (liveFailedCount > 0 ? "PANEL_PARTIAL_LOAD_FAILED" : null),
-    result: liveFailedCount > 0 && liveLoadedCount > 0 ? "partial" : liveFailedCount > 0 ? "error" : liveDatasetStates.length > 0 ? "success" : null,
+      : !analysis && reportedDatasetStates.some(state => state.fromCache) ? "Consulta guardada verificada online." : null].filter(Boolean).join(" ") || null,
+    activeCount: reportedDatasetStates.filter((state) => state.isLoading).length+(reportCurrent?.active?1:0),
+    readCount: reportedDatasetStates.filter((state) => state.isLoading).length,
+    readMode: (reportedFailures.length > 0 ? reportedFailures.every(state => Boolean(state.syncedAt))
+      : reportedDatasetStates.some(state => Boolean(state.panel))) ? "refresh" : "initial",
+    errorCode: reportedFailures.find(state => state.errorCode)?.errorCode ?? (reportedFailures.length > 0 ? "PANEL_PARTIAL_LOAD_FAILED" : null),
+    result: reportedFailures.length > 0 && reportedDatasetStates.some(state => state.panel) ? "partial" : reportedFailures.length > 0 ? "error" : reportedDatasetStates.some(state => state.panel) ? "success" : null,
   });
   const openingStatus = useMemo(() => {
     const states = Object.values(datasetStates).filter((state) => state.scopeKey === datasetScopeKey);

@@ -9,6 +9,15 @@ import {
   subscribeExperienceActivity,
 } from "./experience-activity";
 
+it("carries read-only presentation diagnostics without changing error/activity and rejects a retired reporter",()=>{
+ resetExperienceActivityForTests();activateExperienceActivityScope({scopeKey:"A",reporterId:"old-session",appViewId:"view",appViewTitle:"Experiencia",appViewType:"WORKFLOW"});
+ const report={scopeKey:"A",reporterId:"old-session",activeCount:0,errorCode:null,result:"success" as const,readDiagnostic:"Presentación: 2 sin proyección compatible"};
+ reportExperienceActivity(report);expect(getExperienceActivitySnapshot()).toMatchObject({result:"success",errorCode:null,activeRuns:[],readDiagnostic:report.readDiagnostic});
+ const before=getExperienceActivitySnapshot();reportExperienceActivity(report);expect(getExperienceActivitySnapshot()).toBe(before);
+ activateExperienceActivityScope({scopeKey:"B",reporterId:"new-session",appViewId:"other",appViewTitle:"Otra experiencia",appViewType:"WORKFLOW"});reportExperienceActivity(report);expect(getExperienceActivitySnapshot().readDiagnostic).toBeUndefined();
+ activateExperienceActivityScope({scopeKey:"A",reporterId:"new-session",appViewId:"view",appViewTitle:"Experiencia",appViewType:"WORKFLOW"});reportExperienceActivity(report);expect(getExperienceActivitySnapshot().readDiagnostic).toBeUndefined();
+});
+
 describe("visible experience activity", () => {
   beforeEach(() => resetExperienceActivityForTests());
 
@@ -140,4 +149,14 @@ it("a terminal partial read without a current error replaces the preceding RECOR
   expect(getExperienceActivitySnapshot()).toMatchObject({result:"partial",errorCode:null,activeRuns:[]});
   report("scope-records",0,"CURRENT_READ_FAILURE","partial");
   expect(getExperienceActivitySnapshot()).toMatchObject({result:"error",errorCode:"CURRENT_READ_FAILURE"});
+});
+
+it("accepts authoritative per-query errors only from the active reporter, preserving other renderers' default retention",()=>{
+ resetExperienceActivityForTests();activateExperienceActivityScope({scopeKey:"A",reporterId:"panel",appViewId:"p",appViewTitle:"Panel",appViewType:"PANEL"});
+ const base={scopeKey:"A",reporterId:"panel",retainPreviousError:false,activeCount:0,errorCode:"PANEL_READ_FAILED",result:"error" as const};
+ reportExperienceActivity(base);expect(getExperienceActivitySnapshot().errorCode).toBe("PANEL_READ_FAILED");
+ reportExperienceActivity({...base,scopeKey:"B",activeCount:1,errorCode:null,result:null});expect(getExperienceActivitySnapshot().errorCode).toBe("PANEL_READ_FAILED");
+ reportExperienceActivity({...base,activeCount:1});expect(getExperienceActivitySnapshot().errorCode).toBe("PANEL_READ_FAILED");
+ reportExperienceActivity({...base,activeCount:1,errorCode:null,result:null});expect(getExperienceActivitySnapshot()).toMatchObject({errorCode:null,result:"running"});
+ reportExperienceActivity({...base,activeCount:0,errorCode:null,result:null});expect(getExperienceActivitySnapshot()).toMatchObject({errorCode:null,result:"idle"});
 });

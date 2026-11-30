@@ -3,6 +3,7 @@ import { attendanceWorkspaceLayout } from "./attendance-workspace-layout";
 import { AttendanceDaySection } from "./attendance-day-section";
 import { ExperienceHeading } from "../../../components/shell-experience-heading";
 import { readAttendancePresentedSubject, readAttendancePresentedSubjects } from "./attendance-record-presentation";
+import { subjectPresentationDiagnostic } from "../../../lib/subject-presentation-display";
 import {attendanceRegistrationBand, finalizeAttendanceDay, savedAttendanceBandNotice} from "../../../lib/attendance-operational-day";
 import {resolveOperationalDay,operationalCalendarKey,type OperationalDayContract} from "../../../lib/operational-calendar";
 import {captureTimeCommand,type CaptureTimeCommand} from "../../../lib/capture-time";
@@ -235,6 +236,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const [daySnapshotHydrated, setDaySnapshotHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [presentationDiagnostic, setPresentationDiagnostic] = useState<{key:string;value:string|null}>();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [visibleErrorDiagnostics, setVisibleErrorDiagnostics] =
     useState<StateUpdateVisibleErrorDiagnostics | null>(null);
@@ -370,7 +372,10 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     : error && statuses.length === 0
       ? "ATTENDANCE_ACTIVITY_FAILED"
       : null;
+  const presentationDiagnosticKey=JSON.stringify([resolutionScope,authGeneration,presentationDefinition?.fingerprint]);
+  const personPresentationDiagnostic=subjectPresentationDiagnostic(selectedItem?[selectedItem.person]:items.map(item=>item.person),appView.config.subjectPresentation,presentationDefinition);
   useExperienceActivityReporter(appView, {
+    readDiagnostic: [presentationDiagnostic?.key===presentationDiagnosticKey?presentationDiagnostic.value:null,personPresentationDiagnostic].filter(Boolean).join(" ")||null,
     notice: [personReadPending ? "Comprobando los registros de la persona. Puedes completar el formulario; espera para confirmar." : temporalNotice ?? (automaticRegistration && selectedItem && !isLoading ? registrationBand.error : null), visibleError ?? refreshError ?? contextRelations.dependencyNotice ?? (connectivityStatus !== "online" && !daySnapshotHydrated
       ? attendanceOfflineDayNotice(daySnapshotHydrated, latest.length) : null)].filter(Boolean).join(" ") || null,
     activeCount: Number(personReadPending) + Number(repeatChecking) + Number(isLoading) + Number(isSearching) + Number(isSaving) + recoveryReadCount + contextRelationReadCount,
@@ -866,6 +871,10 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const isPresentationReadCurrent = useCallback(() => resolutionMountedRef.current &&
     api.isAuthSessionCurrent(authGeneration) && resolutionScopeRef.current === resolutionScope,
   [api, authGeneration, resolutionScope]);
+  const reportPresentationDiagnostic=useCallback((value:string|null)=>{
+    if(!isPresentationReadCurrent())return;
+    setPresentationDiagnostic(current=>current?.key===presentationDiagnosticKey&&current.value===value?current:{key:presentationDiagnosticKey,value});
+  },[isPresentationReadCurrent,presentationDiagnosticKey]);
 
   const searchPeople = useCallback(async (search: string, fieldId?: string) => {
     if (!selectedContractId || !ownerKey || !api.isAuthSessionCurrent(authGeneration)) {
@@ -2137,7 +2146,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           {items.map((item) => (
             <Pressable testID="attendance-person-row" accessibilityRole="button" key={item.person.id} onPress={() => void selectPerson(item)} style={styles.personRow}>
               <View style={styles.personText}>
-                <SubjectIdentity subject={item.person} config={appView.config.subjectPresentation} definition={presentationDefinition} titleStyle={styles.personName}/>
+                <SubjectIdentity subject={item.person} config={appView.config.subjectPresentation} definition={presentationDefinition} titleStyle={styles.personName} showIssue={false}/>
                 <Text style={styles.statusMeta}>{item.attendance?.statusLabel ?? "Sin registrar"}</Text>
               </View>
             </Pressable>
@@ -2148,7 +2157,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       {selectedItem ? (
         <View testID="attendance-form" style={styles.checkInPanel}>
           <View style={[styles.personText, isDesktop && { flexDirection: "column", alignItems: "stretch" }]} >
-            <SubjectIdentity subject={selectedItem.person} config={appView.config.subjectPresentation} definition={presentationDefinition} titleStyle={styles.panelName}/>
+            <SubjectIdentity subject={selectedItem.person} config={appView.config.subjectPresentation} definition={presentationDefinition} titleStyle={styles.panelName} showIssue={false}/>
             <Text style={[styles.statusMeta, isDesktop && { width: "auto" }]}>Actual: {selectedItem.attendance?.statusLabel ?? "Sin registrar"}</Text>
           </View>
 
@@ -2279,6 +2288,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       {hasCompatibleDay ? <View testID="attendance-day-records">
         <LatestAttendanceList latest={latest} fields={contextFields} statuses={statuses} store={definitionCache}
         totalCount={daySnapshotHydrated ? totalRegistered : undefined} onLoadGroup={readRecordGroup} subjectConfig={appView.config.subjectPresentation} subjectDefinition={presentationDefinition} onReadError={setError} isCurrent={isPresentationReadCurrent}
+        onPresentationDiagnostic={reportPresentationDiagnostic}
         scope={ownerKey && selectedContractId ? { ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, sourceEntityTypeId: appView.config.sourceEntityTypeId, date } : null} onEdit={calendar || appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? item => editRepeatedRecord(item) : undefined} />
       </View> : null}
 
@@ -2362,7 +2372,7 @@ function AttendanceContextSelectors({
   );
 }
 
-function LatestAttendanceList({ latest, onEdit, ...presentation }: Pick<Parameters<typeof AttendanceRecordList>[0], "fields" | "statuses" | "scope" | "store" | "onLoadGroup" | "totalCount" | "subjectConfig" | "subjectDefinition" | "onReadError" | "isCurrent"> & {
+function LatestAttendanceList({ latest, onEdit, ...presentation }: Pick<Parameters<typeof AttendanceRecordList>[0], "fields" | "statuses" | "scope" | "store" | "onLoadGroup" | "totalCount" | "subjectConfig" | "subjectDefinition" | "onReadError" | "onPresentationDiagnostic" | "isCurrent"> & {
   latest: AttendanceLatestItem[]; onEdit?:(item:AttendanceItem)=>void;
 }) {
   const styles = useWindowDimensions().width >= APP_SHELL_WIDE_BREAKPOINT ? desktopStyles : baseStyles;

@@ -1,8 +1,9 @@
 import { revisionCanonical } from "../../../lib/revision-receipts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FormAction } from "../../../components/form-actions";
 import { SubjectIdentity } from "../../../components/subject-identity";
+import { subjectPresentationDiagnostic } from "../../../lib/subject-presentation-display";
 import type { SubjectPresentationDefinition } from "../../../lib/subject-presentation";
 import { actionSurface } from "../../../theme/operational-presentation";
 import { recordAttendanceLocalRead } from "./attendance-local-read-trace";
@@ -34,7 +35,7 @@ export async function copyAttendanceReference(id: string) {
 
 export type AttendanceGroupRead = { records: AttendanceReadRecord[]; complete: boolean; isCurrent?: () => boolean };
 export function AttendanceRecordList({ records, fields, statuses = [], scope, store, selectedRecordId, onEdit,
-  grouped = false, compact = false, totalCount, onLoadGroup, subjectConfig, subjectDefinition, onReadError, isCurrent }: {
+  grouped = false, compact = false, totalCount, onLoadGroup, subjectConfig, subjectDefinition, onReadError, onPresentationDiagnostic, isCurrent }: {
   records: AttendanceReadRecord[]; fields: AttendanceContextField[]; statuses?: {optionId: string; label: string}[];
   scope: AttendancePresentationScope | null; store: AttendancePresentationStore;
   selectedRecordId?: string; onEdit?(record: AttendanceReadRecord): void;
@@ -42,16 +43,22 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
   onLoadGroup?(subjectId: string): Promise<AttendanceGroupRead | null>;
   subjectConfig?: unknown; subjectDefinition?: SubjectPresentationDefinition;
   onReadError?(message: string): void;
+  onPresentationDiagnostic?(message: string | null): void;
   isCurrent?(): boolean;
 }) {
   // Local and remote metadata may serialize the same properties in a different order.
   // Compare every value canonically; actual scope/definition changes still retire rows.
   const key = revisionCanonical([scope, records, fields, statuses, subjectConfig, subjectDefinition]);
   const presentationScope = revisionCanonical([scope, fields, statuses, subjectConfig, subjectDefinition]);
+  // Canonicalization compares values; it must not rewrite signed/fingerprinted metadata.
+  // Publish the original snapshot only after commit, before the passive read effect.
+  const serializedInput = JSON.stringify([scope, records, fields, statuses, subjectConfig, subjectDefinition]);
+  const readInput = useRef(serializedInput);
+  useLayoutEffect(() => { readInput.current = serializedInput; }, [serializedInput]);
   const [state, setState] = useState<{ key: string; presentationScope: string; rows: AttendanceRecordPresentation[]; isCurrent?: () => boolean; error?: string }>();
   useEffect(() => {
     let active = true;
-    const [capturedScope, capturedRecords, capturedFields, capturedStatuses, capturedConfig, capturedDefinition] = JSON.parse(key) as [typeof scope, typeof records, typeof fields, typeof statuses, typeof subjectConfig, typeof subjectDefinition];
+    const [capturedScope, capturedRecords, capturedFields, capturedStatuses, capturedConfig, capturedDefinition] = JSON.parse(readInput.current) as [typeof scope, typeof records, typeof fields, typeof statuses, typeof subjectConfig, typeof subjectDefinition];
     if (!capturedScope) return;
     const cacheReads = new Map<string, ReturnType<typeof store.getCachedRecord>>();
     const dailyReads = new Map<string, ReturnType<typeof store.getAttendanceDailyRecords>>();
@@ -66,6 +73,7 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
         const distinct = distinctAttendancePresentations(rows);
         recordAttendanceLocalRead(capturedScope, grouped ? "grouped-list/presented" : "person-list/presented", distinct.flatMap(row => [row.record.recordId, row.reference, ...(row.serverId ? [row.serverId] : [])]), true, distinct.length);
         setState({ key, presentationScope, rows: distinct, isCurrent });
+        onPresentationDiagnostic?.(subjectPresentationDiagnostic(distinct.map(row=>row.record.person),capturedConfig??undefined,capturedDefinition));
       } })
       .catch(() => { if (active && isCurrent?.() !== false) {
         const error = "No pudimos leer las referencias y etiquetas locales. Los cambios siguen guardados; consulta Revisar cambio para leer su identidad exacta.";
@@ -74,7 +82,7 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
         onReadError?.(error);
       } });
     return () => { active = false; };
-  }, [key, presentationScope, store, grouped, onReadError, isCurrent]);
+  }, [key, presentationScope, store, grouped, onReadError, onPresentationDiagnostic, isCurrent]);
   // A new presentation read is not a new query. Retain compatible rows and their
   // keyed groups, but never data from a retired scope/session/definition.
   const compatible = state?.presentationScope === presentationScope && state.isCurrent?.() !== false ? state : undefined;
@@ -143,7 +151,7 @@ function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store
   }
   return <View style={s.group} testID="attendance-record-group">
     <View style={s.heading}>
-      <View style={s.subject}><SubjectIdentity subject={group.subject} config={subjectConfig} definition={subjectDefinition} titleStyle={s.title} />
+      <View style={s.subject}><SubjectIdentity subject={group.subject} config={subjectConfig} definition={subjectDefinition} titleStyle={s.title} showIssue={false} />
         <Text style={s.hint}>{rows.length} {rows.length === 1 ? "registro" : "registros"}{exact ? "" : " disponibles"}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityState={{expanded, busy: current?.loading}}

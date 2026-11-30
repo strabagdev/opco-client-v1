@@ -403,7 +403,7 @@ export default function AppLayout() {
       model={operationalStatus}
       {...shellActivity}
       compact={width < 600}
-      onPress={() => { setSelectedDiagnosticsTab(shellStatusIndicator.state === "error" ? "problems" : "sync"); setIsDiagnosticsOpen(true); }}
+      onPress={() => { setSelectedDiagnosticsTab(shellActivity.attention !== "Datos sin actualizar" && shellActivity.attention !== "No se pudieron cargar los datos" && shellStatusIndicator.state === "error" ? "problems" : "sync"); setIsDiagnosticsOpen(true); }}
     />
   );
   const userMenuButton = (
