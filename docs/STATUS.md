@@ -1,3 +1,11 @@
+## PANEL — vista previa compacta del informe — local, sin publicar — 2026-11-29
+
+Base publicada d78b4f69. Se presentan resumen adaptable, fecha o período legible y
+zona común por sección. Las reglas de orden no se imprimen; siguen internas. No
+cambia el paquete, su invalidación/ticket ni la verificación de descargas. Contrato
+en [PANEL_EXPORT.md](PANEL_EXPORT.md). Sin configuración productiva, commit, push
+o deploy. Los dos timeouts anteriores, C-14 y recepción diferida siguen abiertos.
+
 ## PANEL — exportación online genérica — local, sin publicar — 2026-11-29
 
 Día/Período por DATE configurado, orden multi-criterio compartido y preview/Excel/PDF

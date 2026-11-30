@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from "vitest";
 import {createOpcoApi} from "./opco-api";
-import {assertPanelReportPacket,panelReportBlob,type PanelReportPacket} from "./panel-report";
+import {assertPanelReportPacket,panelReportBlob,panelReportCellLabel,panelReportPeriodLabel,panelReportScopeLabel,type PanelReportPacket} from "./panel-report";
 import {normalizePanelFilters} from "../renderers/panels/panel-renderer-logic";
 import {panelContextSignature} from "./panel-definition";
 vi.mock("react-native",()=>({Platform:{OS:"web"}}));
@@ -12,4 +12,16 @@ describe("PANEL report uses the existing session request pipeline",()=>{
  it("rejects wrong scope/revision, duplicate row identity and incomplete cells",()=>{const good=packet();expect(()=>assertPanelReportPacket(good,"view","a".repeat(64))).not.toThrow();expect(()=>assertPanelReportPacket(good,"another","a".repeat(64))).toThrow();expect(()=>assertPanelReportPacket(good,"view","b".repeat(64))).toThrow();const duplicate=packet();duplicate.report.tables[0].rows.push(duplicate.report.tables[0].rows[0]);expect(()=>assertPanelReportPacket(duplicate,"view","a".repeat(64))).toThrow("incompleto");});
  it("checks file integrity before offering a download",async()=>{const file=packet().files[0],bytes=new TextEncoder().encode("synthetic");file.sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");expect((await panelReportBlob(file)).size).toBe(bytes.length);await expect(panelReportBlob({...file,sha256:"0".repeat(64)})).rejects.toThrow("completa");});
  it("normalizes range selection in the same ordinary PANEL filter path",()=>{const f={id:"date",valueType:"DATE" as const,required:true,temporal:{modes:["DAY","PERIOD"] as ("DAY"|"PERIOD")[],initialMode:"DAY" as const}};expect(normalizePanelFilters([f],{date:'{"from":"2026-11-27","to":"2026-11-28"}'})).toEqual({date:{from:"2026-11-27",to:"2026-11-28"}});expect(normalizePanelFilters([f],{date:"2026-11-27"})).toEqual({date:"2026-11-27"});const basic={id:"v",type:"PANEL",config:{filters:[{id:"date",valueType:"DATE"}],datasets:[]}} as never;const range={...basic as object,config:{filters:[f],datasets:[]}} as never;expect(panelContextSignature(basic)).not.toBe(panelContextSignature(range));});
+});
+
+describe("minimal report presentation keeps packet data and scope",()=>{
+ it("formats day/period and a following-day capture without technical sorting text",()=>{
+  expect(panelReportPeriodLabel({from:"2026-11-29",to:"2026-11-29"})).toBe("Día 29/11/2026");
+  expect(panelReportPeriodLabel({from:"2026-11-28",to:"2026-11-29"})).toBe("Desde 28/11/2026 · Hasta 29/11/2026");
+  expect(panelReportCellLabel({type:"DATETIME",value:"2026-11-29T04:15:17.123Z",text:"legacy zone repeated",timeZone:"America/Santiago"},"UTC")).toBe("29/11/2026 01:15:17.123");
+  expect(panelReportScopeLabel("Período seleccionado · DATE almacenado")).toBe("Período seleccionado");
+ });
+ it("preserves custom scope, nulls and the primary packet instead of mutating it",()=>{
+  const cell={type:"DATETIME",value:null,text:"—"};expect(panelReportCellLabel(cell,"UTC")).toBe("—");expect(cell).toEqual({type:"DATETIME",value:null,text:"—"});expect(panelReportScopeLabel("Filtro configurado")).toBe("Filtro configurado");
+ });
 });

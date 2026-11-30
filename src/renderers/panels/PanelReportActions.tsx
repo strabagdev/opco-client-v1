@@ -3,7 +3,7 @@ import {Platform,Text,View} from "react-native";
 import {useIsFocused} from "expo-router";
 import type {PanelAppView,PanelResponse} from "../../lib/opco-api";
 import type {OpcoApi} from "../../lib/opco-api";
-import {assertPanelReportPacket,panelReportBlob,type PanelReportPacket} from "../../lib/panel-report";
+import {assertPanelReportPacket,panelReportBlob,panelReportCellLabel,panelReportDateTimeLabel,panelReportFilterLabels,panelReportMetricGroups,panelReportPeriodLabel,panelReportScopeLabel,type PanelReportPacket} from "../../lib/panel-report";
 import {FormAction,FormActions} from "../../components/form-actions";
 import {ReadFieldList} from "../../components/read-field-list";
 
@@ -38,14 +38,20 @@ export function PanelReportActions({appView,api,token,contractId,scope,offline,b
    {packet?.files.map(file=><FormAction key={file.format} label={file.format==="XLSX"?"Descargar Excel":"Descargar PDF"} onPress={()=>void download(file.format)}/>)}
   </FormActions>
   {Platform.OS!=="web"?<Text>La descarga de archivos está disponible en Client Web.</Text>:null}
-  {packet?<View testID="panel-report-preview" style={{gap:12}}><Text style={{fontWeight:"700"}}>Vista previa del informe · corte fijo · {new Intl.DateTimeFormat("es-CL",{timeZone:packet.report.timeZone,dateStyle:"short",timeStyle:"medium"}).format(new Date(packet.report.cutUtc))} · {packet.report.timeZone}</Text>
-   <Text>{packet.report.notice}</Text><Text>Vista previa y archivos conservan este corte. «Regenerar informe» incorpora la información recibida hasta un nuevo corte.</Text><Text>{packet.report.filters.join(" · ")}</Text>
-   {packet.report.metrics.map(m=><Text key={m.id}>{m.label}: {m.text} · {m.scope}</Text>)}
-   <Text>Vista previa paginada; los archivos contienen {tableRows} filas de detalle completas.</Text>
-   {packet.report.tables.map(table=><View key={table.id} style={{gap:8}}><Text style={{fontWeight:"700"}}>{table.title}</Text><Text>{table.scope}</Text><Text>{table.filters.join(" · ")}</Text><Text>Orden: {table.order.join(" → ")}</Text>
-    {!table.rows.length?<Text>Sin resultados para los filtros seleccionados.</Text>:null}
-    {table.rows.slice(page*25,(page+1)*25).map(row=><View key={row.id} style={{borderTopWidth:1,paddingTop:8}}><ReadFieldList compact fields={row.cells.map((cell,i)=>({key:table.columns[i].id,fullWidth:false,label:table.columns[i].label+(cell.timeZone?` · ${cell.timeZone}`:""),values:[{text:cell.text,status:cell.value===null?"empty":"value"}]}))}/></View>)}
+  {packet?<View testID="panel-report-preview" style={{gap:12}}><Text style={{fontWeight:"700"}}>Vista previa del informe · corte fijo · {panelReportPeriodLabel(packet.report.period)}</Text>
+   <Text>Corte: {panelReportDateTimeLabel(packet.report.cutUtc,packet.report.timeZone)} · {packet.report.timeZone}</Text>
+   <Text>{packet.report.notice}</Text><Text>Vista previa y archivos conservan este corte. «Regenerar informe» incorpora la información recibida hasta un nuevo corte.</Text><Text>{panelReportFilterLabels(packet.report).join(" · ")}</Text>
+   {panelReportMetricGroups(packet.report).map((group,index)=><View key={index} style={{gap:6}}>
+    {group.scope&&!panelReportFilterLabels(packet.report).includes(group.scope)&&group.scope!=="Período seleccionado"?<Text>{group.scope}</Text>:null}
+    <View style={{flexDirection:"row",flexWrap:"wrap",gap:12}}>{group.metrics.map(m=><View key={m.id} style={{minWidth:120,flexGrow:1,gap:3}}><Text>{m.label}</Text><Text style={{fontSize:20,fontWeight:"700"}}>{m.cell?panelReportCellLabel(m.cell,packet.report.timeZone):m.text}</Text></View>)}</View>
    </View>)}
+   <Text>Vista previa paginada; los archivos contienen {tableRows} filas de detalle completas.</Text>
+   {packet.report.tables.map(table=>{const zones=[...new Set(table.columns.filter(c=>c.type==="DATETIME").map(c=>c.timeZone??packet.report.timeZone))];return <View key={table.id} style={{gap:8}}><Text style={{fontWeight:"700"}}>{table.title}</Text>{panelReportScopeLabel(table.scope)!=="Período seleccionado"?<Text>{panelReportScopeLabel(table.scope)}</Text>:null}
+    {zones.length===1?<Text>Horas: {zones[0]}</Text>:null}
+    {panelReportFilterLabels(packet.report,table.filters).filter(value=>!panelReportFilterLabels(packet.report).includes(value)).map(value=><Text key={value}>{value}</Text>)}
+    {!table.rows.length?<Text>Sin resultados para los filtros seleccionados.</Text>:null}
+    {table.rows.slice(page*25,(page+1)*25).map(row=><View key={row.id} style={{borderTopWidth:1,paddingTop:8}}><ReadFieldList compact fields={row.cells.map((cell,i)=>({key:table.columns[i].id,fullWidth:false,label:table.columns[i].label+(zones.length>1&&cell.timeZone?` · ${cell.timeZone}`:""),values:[{text:panelReportCellLabel(cell,packet.report.timeZone),status:cell.value===null?"empty":"value"}]}))}/></View>)}
+   </View>})}
    <FormActions><FormAction label="Anterior" disabled={page===0} onPress={()=>setPage(n=>Math.max(0,n-1))}/><Text>Página {page+1}</Text><FormAction label="Siguiente" disabled={packet.report.tables.every(t=>t.rows.length<=(page+1)*25)} onPress={()=>setPage(n=>n+1)}/><FormAction label="Volver al PANEL" variant="secondary" onPress={()=>{setState({scope,packet:null,active:false,message:null});onVisible(null);}}/></FormActions>
   </View>:null}
  </View>;

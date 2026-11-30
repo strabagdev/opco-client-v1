@@ -45,3 +45,11 @@ Orden eventual: Core compatible → Client → configuración desde editor. Sin 
 ## Validación
 
 Ver informe externo del candidato para suite final, controles, integraciones reales, límites y archivos generados por la implementación. Los primeros bocetos sintéticos no se presentan como integración. No se accedió a perfiles/pendientes reales ni se modificaron configuraciones productivas.
+
+## Vista previa minimalista — candidato local
+
+Se conserva el paquete inmutable y su ticket: la modificación es de presentación. El resumen usa indicadores adaptables con alcance común una sola vez, el día no repite extremos y el período muestra Desde/Hasta. Las capturas conservan fecha/hora/milisegundos y zona común por sección; el orden técnico permanece en el DTO y no en la vista. Se aceptan también los textos de paquetes anteriores mediante presentación compatible, sin modificar su contenido ni las descargas.
+
+El motor no oculta módulos históricos por nombre ni por tipo: muestra exactamente los módulos que Core seleccionó con reporting.moduleIds. La propuesta de excluir el histórico es externa y no está aplicada. No se cambian guardas de sesión, consulta, foco, respuestas tardías, SHA de descarga, sincronización o almacenamiento.
+
+Revertir sólo este ajuste visual a la base publicada conserva el exportador y la configuración válida de módulos/columnas; recupera la presentación anterior. No hay migración, cambios de DTO, formato local ni namespace. La definición propuesta se revierte restaurando exclusivamente los tres valores documentados, sin tocar registros.
