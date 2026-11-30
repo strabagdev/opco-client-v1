@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { revisionCanonical } from "@/lib/revision-receipts";
 import { createRecordsRevisionRead } from "@/lib/records-revision-read";
 import { recordStatusPaint } from "../../theme/operational-presentation";
@@ -541,7 +542,7 @@ export function RecordsRenderer({ appView }: AppViewRendererProps<RecordsAppView
           <AppIcon icon={resolvePreferredAppIcon(appView.icon, definition?.icon)} size={26} />
         </View>
         <View style={styles.headerText}>
-          <Text style={styles.title}>{appView.name}</Text>
+          <ExperienceHeading><Text style={styles.title}>{appView.name}</Text></ExperienceHeading>
           <Text style={styles.meta}>
             {hasCompatibleRecords && definition?.name ? `${definition.name} · ${visibleCoverage === "complete" && pagination ? `${pagination.total} registros` : visibleCoverage === "partial" && pagination ? `${pagination.total} guardados` : "Registros"}` : "Registros"}
           </Text>

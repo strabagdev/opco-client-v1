@@ -1,3 +1,7 @@
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { attendanceWorkspaceLayout } from "./attendance-workspace-layout";
+import { AttendanceDaySection } from "./attendance-day-section";
+import { ExperienceHeading } from "../../../components/shell-experience-heading";
 import { readAttendancePresentedSubject, readAttendancePresentedSubjects } from "./attendance-record-presentation";
 import {attendanceRegistrationBand, finalizeAttendanceDay, savedAttendanceBandNotice} from "../../../lib/attendance-operational-day";
 import {resolveOperationalDay,operationalCalendarKey,type OperationalDayContract} from "../../../lib/operational-calendar";
@@ -27,7 +31,7 @@ import { manualSearchControlsStyle, manualSearchInputLayout } from "@/lib/visual
 import { desktopStyleColors } from "@/lib/desktop-presentation";
 import { usePathname, useLocalSearchParams } from "expo-router";
 import { attentionDate } from "@/lib/sync-attention";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -131,6 +135,8 @@ type ConflictState = Extract<AttendanceBatchResult, { result: "CONFLICT" }> & {
 
 export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowAppView & { config: AttendanceWorkflowConfig }>) {
   const { width } = useWindowDimensions();
+  const { parallel, compactRecords } = attendanceWorkspaceLayout(width);
+  const insets = useContext(SafeAreaInsetsContext);
   const isDesktop = width >= APP_SHELL_WIDE_BREAKPOINT;
   const styles = isDesktop ? desktopStyles : baseStyles;
   const {
@@ -2049,8 +2055,8 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     ? attendanceRepeatConfirmationPresentation({ ...repeatWarning, dateLabel: formatDisplayDate(repeatWarning.registrationDate ?? date), ...(calendar ? { registration: { date: repeatWarning.registrationDate ?? today, timeZone: calendar.timeZone, ...(repeatWarning.registrationBandOptionId ? { bandLabel: statuses.find(status => status.optionId === repeatWarning.registrationBandOptionId)?.label } : {}) } } : {}) }) : null;
 
   return (
-    <ScrollView testID={isDesktop ? "desktop-attendance" : "compact-attendance"} contentContainerStyle={styles.content} style={styles.screen}>
-      <View style={styles.header}>
+    <ScrollView testID={isDesktop ? "desktop-attendance" : "compact-attendance"} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets?.bottom ?? 0) }]} style={styles.screen}>
+      <ExperienceHeading><View style={styles.header}>
         <View style={styles.icon}>
           <AppIcon icon={appView.icon} size={26} color={colors.primary} />
         </View>
@@ -2058,48 +2064,11 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           <Text accessibilityRole="header" style={styles.title}>{appView.name}</Text>
           {!isDesktop ? <Text style={styles.meta}>{formatDisplayDate(date)}</Text> : null}
         </View>
-      </View>
+      </View></ExperienceHeading>
 
+      <View testID="attendance-workspace" style={[styles.workspace, parallel && styles.workspaceParallel]}>
+      <View testID="attendance-registration-column" style={[styles.registrationColumn, parallel && styles.registrationColumnParallel]}>
       <View testID="attendance-controls" style={styles.controlsGroup}>
-      {calendar ? <View><Text style={styles.meta}>Consulta {automaticDate?"del día operativo actual":"de fecha seleccionada"} · {calendar.timeZone}</Text>
-        {!automaticDate ? <Pressable style={styles.dateButton} accessibilityRole="button" onPress={()=>{clearPersonFlow();setDateSelection({routeDate:targetDate,value:today,mode:"AUTO"});}}><Text style={styles.dateButtonText}>Ver día operativo actual</Text></Pressable>:null}</View>:null}
-      <View style={styles.dateSummary}>
-      <View style={styles.dateBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fecha anterior" onPress={() => changeDate(-1)} style={styles.dateButton}>
-          <Text style={styles.dateButtonText}>Anterior</Text>
-        </Pressable>
-        <View style={{ maxWidth: 220, flexShrink: 1 }}><DateFieldInput label={calendar?"Fecha de consulta":"Fecha de asistencia"} required value={date} max={calendar?civilToday:today} onChange={value => { clearPersonFlow(); setDate(value); }} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fecha siguiente" accessibilityState={{ disabled: date >= (calendar?civilToday:today) }} disabled={date >= (calendar?civilToday:today)} onPress={() => changeDate(1)} style={[styles.dateButton, date >= (calendar?civilToday:today) && styles.disabledButton]}>
-          <Text style={styles.dateButtonText}>Siguiente</Text>
-        </Pressable>
-      </View>
-
-      {calendar ? <Text style={styles.meta}>Nuevas altas: día operativo {formatDisplayDate(today)}{automaticRegistration && registrationBand.value?.label ? ` · Franja: ${registrationBand.value.label}` : ""} · {calendar.timeZone}. Se calcula al confirmar.</Text> : null}
-      <View style={styles.summaryBar}>
-        <Text style={styles.summaryLabel}>{daySnapshotHydrated ? "Registrados en esta fecha" : "Registros disponibles en esta fecha"}</Text>
-        <Text style={styles.summaryValue}>{hasCompatibleDay ? totalRegistered : "-"}</Text>
-      </View>
-
-      </View>
-
-      {!isSaving && resolutionFeedback?.scope === resolutionScope && resolutionFeedback.message !== operationFeedback.message ? (
-        <Text style={resolutionFeedback.outcome === "conflict" || resolutionFeedback.outcome === "failed" || resolutionFeedback.outcome === "superseded"
-          ? styles.error : resolutionFeedback.outcome === "pending" ? styles.offline : styles.success}>
-          {resolutionFeedback.message}
-        </Text>
-      ) : null}
-      {operationFeedback.message && operationFeedback.message !== visibleError && shouldRenderAttendanceInlineFeedback(operationFeedback.phase) ? (
-        <Text style={operationFeedback.phase === "FAILED" || operationFeedback.phase === "UNRESOLVED_ERROR" ? styles.error : operationFeedback.phase === "SUCCESS" ? styles.success : styles.offline}>
-          {operationFeedback.message}
-        </Text>
-      ) : null}
-      {visibleError && !isLoading ? <Pressable accessibilityRole="button" onPress={() => void loadDay()} style={styles.smallSecondaryButton}><Text style={styles.smallSecondaryText}>Reintentar</Text></Pressable> : null}
-      {showVisibleErrorDiagnostics && visibleErrorDiagnostics ? (
-        <Text style={styles.diagnostic}>
-          Visible UI error source: {visibleErrorDiagnostics.operation} {visibleErrorDiagnostics.method ?? "unknown"} {visibleErrorDiagnostics.pathTemplate ?? "unknown"} timeout={String(visibleErrorDiagnostics.timeoutOccurred)} status={visibleErrorDiagnostics.httpStatus ?? "none"} durationMs={visibleErrorDiagnostics.durationMs ?? "none"} run={visibleErrorDiagnostics.syncRunId ?? "none"} code={visibleErrorDiagnostics.errorCode}
-        </Text>
-      ) : null}
-
       <AttendanceContextSelectors
         relations={contextRelations}
         errors={{ ...contextErrors, ...unavailableContextErrors }}
@@ -2108,6 +2077,12 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         values={contextValues}
       />
       </View>
+
+      {calendar ? <View style={styles.registrationDate}>
+        <View style={styles.registrationCell}><Text style={styles.searchLabel}>{editingTarget || selectedItem?.attendance && (!appView.config.repetitionPolicy || appView.config.repetitionPolicy === "ONE_PER_DAY") ? "Fecha del registro en edición" : "Día operativo de la nueva alta"}</Text><Text style={styles.personName}>{formatDisplayDate(editingTarget ? personRecordDate ?? date : selectedItem?.attendance && (!appView.config.repetitionPolicy || appView.config.repetitionPolicy === "ONE_PER_DAY") ? date : today)}</Text></View>
+        {automaticRegistration && registrationBand.value?.label ? <View style={styles.registrationCell}><Text style={styles.searchLabel}>Franja configurada</Text><Text style={styles.personName}>{registrationBand.value.label}</Text></View> : null}
+        <Text style={styles.meta}>{calendar.timeZone}</Text>
+      </View> : null}
 
       {localConflicts.length > 0 ? (
         <View style={styles.latestBlock}>
@@ -2133,7 +2108,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         </View>
       ) : null}
 
-      <View testID="attendance-search" style={{ gap: 8, width: "100%", maxWidth: isDesktop ? 560 : "100%" }}>
+      <View testID="attendance-search" style={{ gap: 8, width: "100%" }}>
         <Text nativeID={searchA11y.labelId} style={styles.searchLabel}>Buscar persona</Text>
         {requiredContextMissing ? <Text style={styles.statusMeta}>Selecciona los campos de contexto obligatorios antes de buscar.</Text> : null}
         <View style={styles.searchBlock}>
@@ -2155,7 +2130,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
 
 
       {!isOnline && normalizedSearch && comparisonMetadataAvailable===false ? <Text>La copia usa la comparación anterior; las reglas actuales necesitan verificarse con conexión.</Text> : null}
-      {(isLoading || isSearching) && !(hasCompatibleDay && (!normalizedSearch || items.length > 0)) ? <ReadLoadingState mode="initial" /> : null}
+      {isSearching && !(hasCompatibleDay && (!normalizedSearch || items.length > 0)) ? <ReadLoadingState mode="initial" /> : null}
       {!selectedItem && normalizedSearch ? (
         <View style={styles.list}>
           {!isSearching && items.length === 0 ? <Text style={styles.empty}>Sin resultados.</Text> : null}
@@ -2170,21 +2145,6 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         </View>
       ) : null}
 
-      {selectedItem && appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? <View style={styles.latestBlock}>
-        <Text style={styles.sectionTitle}>{editingTarget ? "Editando el registro seleccionado" : "Nuevo registro independiente"}</Text>
-        {editingTarget ? <Pressable accessibilityRole="button" onPress={()=>void selectRepeatedPerson(selectedItem)} style={styles.modalSecondaryButton}><Text style={styles.modalSecondaryText}>Registrar uno nuevo</Text></Pressable> : null}
-        <AttendanceRecordList records={[
-          ...personRecords.flatMap(item => item.attendance ? [{ ...item.attendance, person: item.person }] : []),
-          ...(editingTarget && selectedItem.attendance && !personRecords.some(item => item.attendance?.recordId === selectedItem.attendance?.recordId)
-            ? [{ ...selectedItem.attendance, person: selectedItem.person }] : []),
-        ]}
-          fields={contextFields} statuses={statuses} store={definitionCache}
-          onReadError={setError} isCurrent={isPresentationReadCurrent}
-          scope={ownerKey && selectedContractId ? { ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, sourceEntityTypeId: appView.config.sourceEntityTypeId, date: calendar ? personRecordDate ?? today : date } : null}
-          selectedRecordId={editingTarget ? selectedItem.attendance?.recordId : undefined}
-          onEdit={record => { const original = personRecords.find(item => item.attendance?.recordId === record.recordId)
-            ?? (selectedItem.attendance?.recordId === record.recordId ? selectedItem : undefined); if (original) void editRepeatedRecord(original, calendar ? editingTarget ? editingDateRef.current ?? date : registrationReadDateRef.current ?? today : date); }} />
-      </View> : null}
       {selectedItem ? (
         <View testID="attendance-form" style={styles.checkInPanel}>
           <View style={[styles.personText, isDesktop && { flexDirection: "column", alignItems: "stretch" }]} >
@@ -2262,12 +2222,70 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         </View>
       ) : null}
 
-      {hasCompatibleDay ? <View style={normalizedSearch || selectedItem ? { display: "none" } : undefined}
-        accessibilityElementsHidden={Boolean(normalizedSearch || selectedItem)} importantForAccessibility={normalizedSearch || selectedItem ? "no-hide-descendants" : "auto"}>
+      <View testID="attendance-communications" style={styles.communications}>
+      {!isSaving && resolutionFeedback?.scope === resolutionScope && resolutionFeedback.message !== operationFeedback.message ? (
+        <Text style={resolutionFeedback.outcome === "conflict" || resolutionFeedback.outcome === "failed" || resolutionFeedback.outcome === "superseded"
+          ? styles.error : resolutionFeedback.outcome === "pending" ? styles.offline : styles.success}>
+          {resolutionFeedback.message}
+        </Text>
+      ) : null}
+      {operationFeedback.message && operationFeedback.message !== visibleError && shouldRenderAttendanceInlineFeedback(operationFeedback.phase) ? (
+        <Text style={operationFeedback.phase === "FAILED" || operationFeedback.phase === "UNRESOLVED_ERROR" ? styles.error : operationFeedback.phase === "SUCCESS" ? styles.success : styles.offline}>
+          {operationFeedback.message}
+        </Text>
+      ) : null}
+      {visibleError && !isLoading ? <Text accessibilityRole="alert" style={styles.error}>{visibleError}</Text> : null}
+      {visibleError && !isLoading ? <Pressable accessibilityRole="button" onPress={() => void loadDay()} style={styles.smallSecondaryButton}><Text style={styles.smallSecondaryText}>Reintentar</Text></Pressable> : null}
+      {showVisibleErrorDiagnostics && visibleErrorDiagnostics ? (
+        <Text style={styles.diagnostic}>
+          Visible UI error source: {visibleErrorDiagnostics.operation} {visibleErrorDiagnostics.method ?? "unknown"} {visibleErrorDiagnostics.pathTemplate ?? "unknown"} timeout={String(visibleErrorDiagnostics.timeoutOccurred)} status={visibleErrorDiagnostics.httpStatus ?? "none"} durationMs={visibleErrorDiagnostics.durationMs ?? "none"} run={visibleErrorDiagnostics.syncRunId ?? "none"} code={visibleErrorDiagnostics.errorCode}
+        </Text>
+      ) : null}
+
+      </View>
+
+      {selectedItem && appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? <View style={styles.latestBlock}>
+        <Text style={styles.sectionTitle}>{editingTarget ? "Editando el registro seleccionado" : "Registros de esta persona"}</Text>
+        {editingTarget ? <Pressable accessibilityRole="button" onPress={()=>void selectRepeatedPerson(selectedItem)} style={styles.modalSecondaryButton}><Text style={styles.modalSecondaryText}>Registrar uno nuevo</Text></Pressable> : null}
+        <AttendanceRecordList records={[
+          ...personRecords.flatMap(item => item.attendance ? [{ ...item.attendance, person: item.person }] : []),
+          ...(editingTarget && selectedItem.attendance && !personRecords.some(item => item.attendance?.recordId === selectedItem.attendance?.recordId)
+            ? [{ ...selectedItem.attendance, person: selectedItem.person }] : []),
+        ]}
+          compact fields={contextFields} statuses={statuses} store={definitionCache}
+          onReadError={setError} isCurrent={isPresentationReadCurrent}
+          scope={ownerKey && selectedContractId ? { ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, sourceEntityTypeId: appView.config.sourceEntityTypeId, date: calendar ? personRecordDate ?? today : date } : null}
+          selectedRecordId={editingTarget ? selectedItem.attendance?.recordId : undefined}
+          onEdit={record => { const original = personRecords.find(item => item.attendance?.recordId === record.recordId)
+            ?? (selectedItem.attendance?.recordId === record.recordId ? selectedItem : undefined); if (original) void editRepeatedRecord(original, calendar ? editingTarget ? editingDateRef.current ?? date : registrationReadDateRef.current ?? today : date); }} />
+      </View> : null}
+      </View>
+      <View testID="attendance-records-column" style={[styles.recordsColumn, parallel && styles.recordsColumnParallel]}>
+      <AttendanceDaySection compact={compactRecords} count={hasCompatibleDay ? daySnapshotHydrated ? totalRegistered : latest.length : null} complete={daySnapshotHydrated && hasCompatibleDay}>
+      <View style={styles.dateSummary}>
+      <View><Text style={styles.meta}>Consulta · {formatDisplayDate(date)}{calendar ? ` · ${calendar.timeZone}` : ""}</Text>
+        {calendar && !automaticDate ? <Pressable style={styles.dateButton} accessibilityRole="button" onPress={()=>{clearPersonFlow();setDateSelection({routeDate:targetDate,value:today,mode:"AUTO"});}}><Text style={styles.dateButtonText}>Ver día operativo actual</Text></Pressable>:null}</View>
+      <View style={styles.dateBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fecha anterior" onPress={() => changeDate(-1)} style={styles.dateButton}>
+          <Text style={styles.dateButtonText}>Anterior</Text>
+        </Pressable>
+        <View style={{ maxWidth: 220, flexShrink: 1 }}><DateFieldInput label={calendar?"Fecha de consulta":"Fecha de asistencia"} required value={date} max={calendar?civilToday:today} onChange={value => { clearPersonFlow(); setDate(value); }} /></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fecha siguiente" accessibilityState={{ disabled: date >= (calendar?civilToday:today) }} disabled={date >= (calendar?civilToday:today)} onPress={() => changeDate(1)} style={[styles.dateButton, date >= (calendar?civilToday:today) && styles.disabledButton]}>
+          <Text style={styles.dateButtonText}>Siguiente</Text>
+        </Pressable>
+      </View>
+
+      </View>
+      {hasCompatibleDay ? <View testID="attendance-day-records">
         <LatestAttendanceList latest={latest} fields={contextFields} statuses={statuses} store={definitionCache}
         totalCount={daySnapshotHydrated ? totalRegistered : undefined} onLoadGroup={readRecordGroup} subjectConfig={appView.config.subjectPresentation} subjectDefinition={presentationDefinition} onReadError={setError} isCurrent={isPresentationReadCurrent}
         scope={ownerKey && selectedContractId ? { ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, sourceEntityTypeId: appView.config.sourceEntityTypeId, date } : null} onEdit={calendar || appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? item => editRepeatedRecord(item) : undefined} />
       </View> : null}
+
+      {!hasCompatibleDay && isLoading ? <ReadLoadingState mode="initial" /> : null}
+      </AttendanceDaySection>
+      </View>
+      </View>
 
       <Modal animationType="fade" transparent visible={!!repeatWarning} onRequestClose={cancelRepeatedRecord}>
         <View style={styles.modalBackdrop}><View accessibilityViewIsModal style={styles.modalPanel}>
@@ -2349,8 +2367,7 @@ function LatestAttendanceList({ latest, onEdit, ...presentation }: Pick<Paramete
 }) {
   const styles = useWindowDimensions().width >= APP_SHELL_WIDE_BREAKPOINT ? desktopStyles : baseStyles;
   return <View style={styles.latestBlock}>
-    <Text style={styles.sectionTitle}>Registros del día</Text>
-    {latest.length > 0 ? <Text style={[styles.statusMeta, { width: "auto" }]}>Abre el detalle para consultar los registros de esta fecha.</Text> : <Text style={styles.empty}>Sin registros para esta fecha.</Text>}
+    {latest.length === 0 ? <Text style={styles.empty}>Sin registros para esta fecha.</Text> : null}
     <AttendanceRecordList {...presentation} grouped records={latest.map(item => ({ ...item, recordId: item.attendanceRecordId }))}
       onEdit={onEdit ? record => {
         const { person, ...attendance } = record;
@@ -2451,18 +2468,25 @@ function stateUpdateResultToAttendanceResult(
 
 export function createAttendanceBaseStyles(p: ThemeColors = colors) {
   return StyleSheet.create({
+  workspace: { gap: 32, minWidth: 0, width: "100%" },
+  workspaceParallel: { flexDirection: "row", alignItems: "flex-start" },
+  registrationColumn: { gap: 24, minWidth: 0 },
+  registrationColumnParallel: { flex: 1.1, minWidth: 0 },
+  recordsColumn: { gap: 20, minWidth: 0 },
+  recordsColumnParallel: { flex: 1, minWidth: 0 },
+  registrationDate: { flexDirection: "row", flexWrap: "wrap", gap: 16, alignItems: "flex-start" },
+  registrationCell: { gap: 6, minWidth: 0 },
+  communications: { gap: 10, minWidth: 0 },
   controlsGroup: { gap: 14 },
   dateSummary: { gap: 14 },
   formActions: { gap: 14 },
   conflictRow: {},
   searchLabel: { color: p.textSecondary, fontSize: 14, fontWeight: "700" },
   checkInPanel: {
-    backgroundColor: p.surface,
-    borderColor: p.border,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 14,
-    padding: 14,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    gap: 16,
+    minWidth: 0,
   },
   conflictRows: {
     gap: 6,
@@ -2476,9 +2500,12 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
     fontSize: 15,
   },
   content: {
-    gap: 14,
-    padding: 18,
+    gap: 24,
+    padding: 20,
     paddingBottom: 32,
+    width: "100%",
+    maxWidth: 1480,
+    alignSelf: "center",
   },
   contextBlock: {
     backgroundColor: p.surface,
@@ -2592,10 +2619,9 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
   },
   latestRow: {
     alignItems: "center",
-    backgroundColor: p.surface,
+    backgroundColor: "transparent",
     borderColor: p.border,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderBottomWidth: 1,
     flexDirection: "row",
     gap: 10,
     maxWidth: "100%",
@@ -2672,7 +2698,7 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
     gap: 8,
   },
   observationInput: {
-    backgroundColor: p.surface,
+    backgroundColor: p.surfaceSubtle,
     borderColor: p.controlBorder,
     borderRadius: 8,
     borderWidth: 1,
@@ -2684,7 +2710,7 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
   },
   observationToggle: {
     alignSelf: "flex-start",
-    minHeight: 32,
+    minHeight: 44,
     justifyContent: "center",
   },
   observationToggleText: {
@@ -2711,11 +2737,11 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
     fontWeight: "800",
   },
   personRow: {
-    backgroundColor: p.surface,
+    backgroundColor: "transparent",
     borderColor: p.border,
-    borderRadius: 8,
-    borderWidth: 1,
-    padding: 12,
+    borderBottomWidth: 1,
+    paddingVertical: 14,
+    minWidth: 0,
   },
   personText: {
     flex: 1,
@@ -2743,7 +2769,7 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
     maxWidth: "100%",
   },
   searchInput: {
-    backgroundColor: p.surface,
+    backgroundColor: p.surfaceSubtle,
     borderColor: p.controlBorder,
     borderRadius: 8,
     borderWidth: 1,
@@ -2812,17 +2838,14 @@ export function createAttendanceBaseStyles(p: ThemeColors = colors) {
   },
   summaryBar: {
     alignItems: "center",
-    backgroundColor: p.surfaceSubtle,
-    borderColor: p.border,
-    borderRadius: 8,
-    borderWidth: 1,
     flexDirection: "row",
     justifyContent: "space-between",
-    padding: 12,
+    gap: 12,
   },
   summaryLabel: {
     color: p.textSecondary,
     fontWeight: "700",
+    flexShrink: 1,
   },
   summaryValue: {
     color: p.text,
@@ -2844,26 +2867,26 @@ export function createAttendanceDesktopStyles(p: ThemeColors = colors) {
   return StyleSheet.create({
   ...desktopStyleColors(base),
   content: { ...base.content, padding: 24 },
-  controlsGroup: { gap: 12, width: "100%", maxWidth: 800, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 8, padding: 16 },
-  dateSummary: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 24 },
-  dateBar: { ...base.dateBar, gap: 36, justifyContent: "flex-start" },
+  controlsGroup: { ...base.controlsGroup, width: "100%", borderWidth: 0, padding: 0 },
+  dateSummary: { ...base.dateSummary },
+  dateBar: { ...base.dateBar, gap: 8 },
   summaryBar: { ...base.summaryBar, padding: 0, borderWidth: 0, gap: 12, flexShrink: 1 },
   contextBlock: { ...base.contextBlock, padding: 0, borderWidth: 0 },
   contextField: { ...base.contextField, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 16 },
   contextLabel: { ...base.contextLabel, color: p.textSecondary },
-  checkInPanel: { ...base.checkInPanel, borderColor: p.border, width: "100%", maxWidth: 640, padding: 20 },
-  searchBlock: { ...base.searchBlock, alignItems: "stretch", flexDirection: "column", gap: 8, width: "100%", maxWidth: 560 },
+  checkInPanel: { ...base.checkInPanel, width: "100%" },
+  searchBlock: { ...base.searchBlock, alignItems: "stretch", flexDirection: "column", gap: 8, width: "100%", maxWidth: "100%" },
   searchInput: { ...base.searchInput, borderColor: p.controlBorder, color: p.text },
-  observationInput: { ...base.observationInput, backgroundColor: p.surface, color: p.text, borderColor: p.controlBorder },
+  observationInput: { ...base.observationInput, backgroundColor: p.surfaceSubtle, color: p.text, borderColor: p.controlBorder },
   formActions: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "flex-start" },
   primaryStatusButton: { ...base.primaryStatusButton, backgroundColor: p.primary, minWidth: 200 },
   secondaryStatusButton: { ...base.secondaryStatusButton, flexGrow: 0, minWidth: 150, borderColor: p.controlBorder },
   statusGrid: { ...base.statusGrid, flexShrink: 1 },
   personRow: { ...base.personRow, borderRadius: 0, borderWidth: 0, borderBottomWidth: 1, borderColor: p.border, backgroundColor: "transparent", minHeight: 56, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 12 },
   latestRow: { ...base.latestRow, borderRadius: 0, borderWidth: 0, borderBottomWidth: 1, borderColor: p.border, backgroundColor: "transparent", minHeight: 56 },
-  personText: { ...base.personText, flexDirection: "row", alignItems: "center", gap: 16 },
+  personText: { ...base.personText, flexDirection: "column", alignItems: "stretch", gap: 6 },
   personName: { ...base.personName, color: p.text, flex: 1 },
-  statusMeta: { ...base.statusMeta, color: p.textSecondary, width: 180, flexShrink: 0 },
+  statusMeta: { ...base.statusMeta, color: p.textSecondary, flexShrink: 1 },
   list: { ...base.list, gap: 0 },
   latestBlock: { ...base.latestBlock, width: "100%" },
   conflictRow: { flexWrap: "wrap", alignItems: "flex-start" },

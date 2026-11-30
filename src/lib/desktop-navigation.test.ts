@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appViewsFixture } from "../test/fixtures";
-import { categoryHref, desktopNavigation, scopedDesktopCatalog } from "./desktop-navigation";
+import { categoryHref, desktopNavigation, navigationCoversCatalog, scopedDesktopCatalog } from "./desktop-navigation";
 import { selectContractId } from "./contract-selection";
 import { getDesktopSidebarWidth } from "./app-shell-layout";
 
@@ -38,7 +38,15 @@ describe("desktop navigation uses only the assigned catalog", () => {
     expect(selectContractId(contracts, "c2")).toBe("c2");
     expect(selectContractId(contracts, "unassigned")).toBeNull();
   });
-  it.each([[390, 0], [899, 0], [900, 224], [1024, 224], [1199, 224], [1200, 264], [1440, 264]])("at %d keeps a stable shell and reserves %d pixels", (width, sidebar) => {
+  it.each([[390, 0], [899, 0], [900, 0], [1024, 0], [1199, 0], [1200, 240], [1440, 240]])("at %d keeps a stable shell and reserves %d pixels", (width, sidebar) => {
     expect(getDesktopSidebarWidth(width)).toBe(sidebar);
   });
+});
+
+it("retires duplicate Home links only for an equivalent complete assigned catalog", () => {
+  expect(navigationCoversCatalog([], [])).toBe(false);
+  expect(navigationCoversCatalog(appViewsFixture.slice(1), appViewsFixture)).toBe(false);
+  expect(navigationCoversCatalog(appViewsFixture, structuredClone(appViewsFixture))).toBe(true);
+  expect(navigationCoversCatalog(appViewsFixture.map((v,i) => i ? v : { ...v, name: "Changed permission/config label" }), appViewsFixture)).toBe(false);
+  expect(navigationCoversCatalog(appViewsFixture.map(v => v.type === "RECORDS" ? { ...v, config: { ...v.config, entityTypeId: "different-entity" } } : v), appViewsFixture)).toBe(false);
 });

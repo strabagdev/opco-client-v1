@@ -69,7 +69,11 @@ describe("diagnostics modal layout", () => {
     };
     visit(source); expect(headers).toHaveLength(1);
     const attributes = Object.fromEntries(headers[0].attributes.properties.filter(ts.isJsxAttribute).map(p => [p.name.getText(source), p.initializer?.getText(source)]));
-    expect(attributes).toMatchObject({ status: "{statusIndicator}", menu: "{userMenuButton}", onBack: "{goBack}", width: "{width}", wide: "{isWideLayout}" });
+    expect(attributes).toMatchObject({ status: "{statusIndicator}", onBack: "{goBack}", width: "{width}", wide: "{isWideLayout}" });
+    expect(attributes.menu).toContain("navigationPinned"); expect(attributes.menu).toContain("userMenuButton");
+    expect(attributes.onContractPress).toBe("{openUserMenu}");
+    expect((text.match(/<Stack /g) ?? []).length).toBe(1);
+    expect(text).toContain("<ShellExperienceHeadingProvider>");
     // Responsive component rendering at all four widths is covered by app-shell-navigation.test.tsx.
   });
   it("replaces generic RECORDS save/cache banners without removing contextual recovery UI", () => {

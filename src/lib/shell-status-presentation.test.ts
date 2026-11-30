@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shellStatusPresentation, coreConnectionSince, resolveShellOperationalStatus } from "./shell-status-presentation";
+import { continuousShellActivity, shellStatusPresentation, coreConnectionSince, resolveShellOperationalStatus } from "./shell-status-presentation";
 import type { AppShellStatusIndicator, AppShellFeedbackInput } from "./app-shell-feedback";
 import type { StateUpdateRequestHistoryEvent } from "./state-update-offline";
 const context = { conflicts: 0, hasSyncError: false, hasReadError: false, storageRecovery: false };
@@ -134,4 +134,20 @@ it('relays the existing experience notice to the single visible status sector wi
  const result=resolveShellOperationalStatus(input);
  expect(result.notice).toBe(notice);expect(result.connection.kind).toBe('offline');expect(result.sync.label).toBe('1 pendiente');
  expect(resolveShellOperationalStatus({...input,localStorageRecoveryNotice:'Local storage requires attention'}).notice).toBe('Revisar datos locales');
+});
+
+describe("continuous shell uses current runtime work, never a persisted running marker", () => {
+  it("does not animate an interrupted preparation or a historical ACK", () => {
+    expect(continuousShellActivity(baseInput({offlinePreparationStatus:"running"}))).toEqual({active:false,attention:"Revisar preparación"});
+    expect(continuousShellActivity(baseInput({offlinePreparationStatus:"completed",writeFeedback:feedback("server-confirmed")}))).toEqual({active:false,attention:null});
+  });
+  it.each(["isPendingWorkSyncing","isOfflinePreparationRunning","isOfflinePreparationChecking","isAuthSessionRestoring","isOperationalCoreReadinessChecking"] as const)("uses the existing %s runtime activity", key => {
+    expect(continuousShellActivity(baseInput({[key]:true})).active).toBe(true);
+  });
+  it("does not hide actionable failures while other work is active", () => {
+    expect(continuousShellActivity(baseInput({hasError:true,isOfflinePreparationRunning:true}))).toEqual({active:true,attention:"Revisar fallos"});
+    expect(continuousShellActivity(baseInput({hasConflict:true,syncConflictCount:2}))).toEqual({active:false,attention:"2 conflictos"});
+    expect(continuousShellActivity(baseInput({pendingCount:3}))).toEqual({active:false,attention:"3 pendientes"});
+    expect(continuousShellActivity(baseInput({offlinePreparationStatus:"failed"})).attention).toBe("Revisar preparación");
+  });
 });

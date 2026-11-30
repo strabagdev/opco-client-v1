@@ -1,5 +1,7 @@
 export const APP_SHELL_HORIZONTAL_GUTTER = 20;
 export const APP_SHELL_WIDE_BREAKPOINT = 900;
+/** Navigation folds before it reduces the operational workspace on tablets. */
+export const APP_NAVIGATION_PINNED_BREAKPOINT = 1200;
 export const APP_SHELL_DESKTOP_GUTTER = 24;
 export const HOME_MAX_WIDTH = 1280;
 export const HOME_THREE_COLUMN_BREAKPOINT = 1200;
@@ -16,5 +18,5 @@ export function getHomeGridLayout(viewportWidth: number, measuredContentWidth?: 
 }
 
 export function getDesktopSidebarWidth(viewportWidth: number) {
-  return viewportWidth < APP_SHELL_WIDE_BREAKPOINT ? 0 : viewportWidth >= HOME_THREE_COLUMN_BREAKPOINT ? 264 : 224;
+  return viewportWidth < APP_NAVIGATION_PINNED_BREAKPOINT ? 0 : 240;
 }

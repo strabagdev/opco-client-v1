@@ -10,7 +10,7 @@ export function actionColors(primary: boolean, state: { disabled?: boolean; pres
     color: primary ? palette.onPrimary : palette.onSecondary, borderColor: primary ? state.pressed ? palette.primaryPressed : state.hovered ? palette.primaryHover : palette.primary : palette.controlBorder };
 }
 export function fieldColors(disabled?: boolean, invalid?: boolean, palette: ThemeColors = colors) {
-  return { backgroundColor: disabled ? palette.disabled : palette.surface, color: disabled ? palette.onDisabled : palette.text,
+  return { backgroundColor: disabled ? palette.disabled : palette.surfaceSubtle, color: disabled ? palette.onDisabled : palette.text,
     borderColor: disabled ? palette.disabledBorder : invalid ? palette.danger : palette.controlBorder };
 }
 export const controlText = { ...typography.control, ...(Platform.OS === "web" ? { fontFamily: systemFontFamilyWeb } : {}) };

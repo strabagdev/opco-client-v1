@@ -1,6 +1,7 @@
 import { getHomeExperienceCards, getHomeExperienceSections, type HomeExperienceSectionId } from "./home-experiences";
 import type { AppView } from "./opco-api";
 import { appViewIdFromPathname } from "./write-feedback";
+import { revisionCanonical } from "./revision-receipts";
 
 export function desktopNavigation(views: AppView[], pathname: string, category: unknown) {
   const sections = getHomeExperienceSections(getHomeExperienceCards(views, {}));
@@ -18,4 +19,9 @@ export function categoryHref(category: HomeExperienceSectionId) {
 
 export function scopedDesktopCatalog(catalog: { scope: string; views: AppView[] } | null, ownerKey: string | null, contractId: string | null) {
   return catalog?.scope === JSON.stringify([ownerKey, contractId]) ? catalog.views : [];
+}
+
+/** Home retires duplicate links only after the same complete catalog is navigable. */
+export function navigationCoversCatalog(assigned: AppView[], visible: AppView[]) {
+  return visible.length > 0 && revisionCanonical(assigned) === revisionCanonical(visible);
 }

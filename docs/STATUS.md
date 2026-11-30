@@ -1,3 +1,30 @@
+## Superficies continuas — etapa 2 — local, sin publicar — 2026-11-30
+
+Sobre el candidato local de etapa 1 f9b44bb8: Attendance con superficies continuas,
+formulario/registros en paralelo sólo cuando caben y desplegable móvil sin desmontar
+su contenido. Acción en flujo, fecha de consulta separada del día de registro y
+presentación DATE en español. Se conservan handlers, confirmaciones condicionales,
+calendario, captura, guardas de ámbito y comparación canónica. Sin nuevas lecturas,
+observadores, sincronización o persistencia. Contrato y límites en
+[CONTINUOUS_SURFACES_STAGE2.md](CONTINUOUS_SURFACES_STAGE2.md); controles y resultados
+exactos en el informe externo de entrega. R1/R2, etapa 1 e índices preservados.
+Sin commit, push, deploy ni acceso productivo; vencimiento histórico aún abierto.
+
+## Superficies continuas — etapa 1 — local, sin publicar — 2026-11-30
+
+Sobre Client 2fe6ba2b: cabecera única, navegación asignada compartida y estado global
+compacto sin nuevos disparadores ni observadores de datos. Stack estable a todos
+los anchos; sólo se retiran títulos duplicados bajo el shell. Attendance conserva
+su interior y reglas. Alcance, límites previos de navegación con borrador, evidencia
+y rollback en [CONTINUOUS_SURFACES_STAGE1.md](CONTINUOUS_SURFACES_STAGE1.md).
+Continuación: comparación canónica de metadata evita retirar grupos compatibles
+por orden de propiedades al reconectar. Las invalidaciones reales siguen activas.
+Detalle, borrador y confirmación validados con respuestas retenidas; seis capturas
+claro/oscuro para revisión. La comparación general instrumentada termina con
+2858/0/100 en base y 2876/0/100 en candidato. El timeout original sigue sin causa
+demostrada y sus resultados anteriores se conservan como fallidos.
+R1/R2 e índices originales se preservan. Sin commit, push, deploy ni acceso productivo.
+
 ## PANEL — vista previa compacta del informe — local, sin publicar — 2026-11-29
 
 Base publicada d78b4f69. Se presentan resumen adaptable, fecha o período legible y

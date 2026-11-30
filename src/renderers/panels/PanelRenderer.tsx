@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { PanelReportActions } from "./PanelReportActions";
 import { PanelPeriodInput } from "./PanelPeriodInput";
 import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE, ANALYSIS_UPDATE_NOTICE } from "../../lib/consultation-purpose";
@@ -494,7 +495,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>{appView.name}</Text>
+        <ExperienceHeading><Text style={styles.title}>{appView.name}</Text></ExperienceHeading>
         <Text style={styles.subtitle}>{isOffline && !analysis ? "Panel offline" : "Panel"}</Text>
         {analysis ? <FormActions><FormAction label="Actualizar" disabled={knownOffline || liveDatasetStates.some(state => state.isLoading)}
           onPress={() => setRetryVersion(version => version + 1)} /></FormActions> : null}

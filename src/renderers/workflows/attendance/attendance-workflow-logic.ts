@@ -80,7 +80,7 @@ export function isAttendanceDayScopeCurrent(currentScope: AttendanceDayScope | n
 export function formatDisplayDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
 
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("es-CL", {
     day: "numeric",
     month: "short",
     year: "numeric",

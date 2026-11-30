@@ -17,8 +17,9 @@ function luminance(hex: string) {
 }
 function ratio(a: string, b: string) { const values = [luminance(a), luminance(b)].sort((x, y) => x - y); return (values[1] + 0.05) / (values[0] + 0.05); }
 describe("approved shared theme contract, light active", () => {
-  it("ships both exact approved palettes while remaining light without preference/storage effects", () => {
-    expect(themes).toEqual(approved.themes); expect(activeThemeName).toBe("light"); expect(colors).toBe(themes.light);
+  it("ships the continuous light palette and preserves approved semantic/dark palettes while remaining light without preference/storage effects", () => {
+    expect(themes.dark).toEqual(approved.themes.dark);
+    expect(themes.light).toEqual({ ...approved.themes.light, ...{"canvas": "#FFFFFF", "surfaceSubtle": "#F1F5F9", "surfaceAlternate": "#F8FAFC", "text": "#0F172A", "textSecondary": "#475569", "textQuiet": "#475569", "border": "#E2E8F0", "controlBorder": "#64748B", "primary": "#2457D6", "primaryHover": "#1F4ABD", "primaryPressed": "#1E40AF", "onSecondary": "#2457D6", "secondaryHover": "#E9EFFD", "secondaryPressed": "#DBE5FC", "selection": "#E9EFFD", "onSelection": "#1E40AF", "selectionBorder": "#2457D6", "focus": "#2457D6", "focusOnNavigation": "#2457D6", "disabled": "#F1F5F9", "onDisabled": "#475569", "disabledBorder": "#CBD5E1", "nav": "#F8FAFC", "onNav": "#0F172A", "navSecondary": "#475569", "navHover": "#F1F5F9", "navSelected": "#E9EFFD", "navMark": "#2457D6"} }); expect(activeThemeName).toBe("light"); expect(colors).toBe(themes.light);
     for (const key of ["surface", "primary", "text", "border", "controlBorder"] as const) expect(paintColors[key]).toBe(desktopPalette[key]);
     expect(space).toEqual(approved.space); expect(metrics).toEqual(approved.metrics);
     for (const [role, text] of Object.entries(typography)) expect(text).toEqual({ fontSize: approved.typography[role].size, lineHeight: approved.typography[role].lineHeight, fontWeight: String(approved.typography[role].weight) });

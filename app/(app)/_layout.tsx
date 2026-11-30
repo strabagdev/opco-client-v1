@@ -4,17 +4,19 @@ import { metrics, type ThemeColors } from "../../src/theme/tokens";
 import { colors } from "../../src/theme/paint";
 import { AppShellHeader } from "@/components/app-shell-header";
 import { AppNavigationMenu } from "@/components/app-navigation-menu";
-import { coreConnectionSince, resolveShellOperationalStatus } from "@/lib/shell-status-presentation";
+import { continuousShellActivity, coreConnectionSince, resolveShellOperationalStatus } from "@/lib/shell-status-presentation";
 import { ShellOperationalStatusIndicator } from "@/components/shell-operational-status";
 import { BrowserStorageDiagnostics } from "@/components/browser-storage-diagnostics";
 import { offlinePreparationFailureRows } from "@/lib/offline-preparation-diagnostic";
 import { DesktopNavigationProvider, DesktopSidebar } from "@/components/desktop-navigation";
+import { ShellExperienceHeadingProvider } from "@/components/shell-experience-heading";
 import { desktopStyleColors } from "@/lib/desktop-presentation";
 import { LOCAL_DATABASE_NAME, subscribeLocalDatabaseCacheChanges } from "@/lib/local-db";
 import { syncAttentionReason, type SyncAttentionProblem } from "@/lib/sync-attention";
 import { Redirect, Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock3, LogOut, Menu, X } from "lucide-react-native";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { getHomeNavigationEvents, homeNavigationCachePresent, homeNavigationRows, subscribeHomeNavigationEvents } from "@/lib/home-navigation-diagnostics";
 import { getPanelReadEvents, panelReadRows, subscribePanelReadEvents } from "@/lib/panel-read-diagnostics";
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -32,7 +34,7 @@ import {
 import type { OfflinePreparationDiagnostics } from "@/lib/app-view-prewarm";
 import type { SQLiteCoordinatorDiagnostics } from "@/lib/local-db";
 import { useExperienceActivitySnapshot } from "@/renderers/use-experience-activity";
-import { APP_SHELL_DESKTOP_GUTTER, APP_SHELL_HORIZONTAL_GUTTER, APP_SHELL_WIDE_BREAKPOINT, getDesktopSidebarWidth } from "@/lib/app-shell-layout";
+import { APP_NAVIGATION_PINNED_BREAKPOINT, APP_SHELL_DESKTOP_GUTTER, APP_SHELL_HORIZONTAL_GUTTER, APP_SHELL_WIDE_BREAKPOINT, getDesktopSidebarWidth } from "@/lib/app-shell-layout";
 import { formatRecordsOpeningPerformanceCopy, getOpeningPrimaryTimingLabel, type RecordsOpeningMeasurement } from "@/lib/records-opening-history";
 import {
   formatPendingSyncErrorMessage,
@@ -102,6 +104,22 @@ export default function AppLayout() {
   const [isSyncErrorModalOpen, setIsSyncErrorModalOpen] = useState(false);
   const [selectedDiagnosticsTab, setSelectedDiagnosticsTab] = useState<DiagnosticTabId>("sync");
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuOpener = useRef<HTMLElement | null>(null);
+  const previousMenuOpen = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    if (!isUserMenuOpen && previousMenuOpen.current) {
+      const previous = userMenuOpener.current;
+      const target = previous?.isConnected && previous.getClientRects().length ? previous
+        : document.querySelector<HTMLElement>('[data-testid="shell-contract-selector"]');
+      target?.focus({ preventScroll: true });
+    }
+    previousMenuOpen.current = isUserMenuOpen;
+  }, [isUserMenuOpen]);
+  function openUserMenu() {
+    if (Platform.OS === "web") userMenuOpener.current = document.activeElement as HTMLElement | null;
+    setIsUserMenuOpen(true);
+  }
   const [toast, setToast] = useState<ReturnType<typeof resolveAppShellSuccessToast>>(null);
   const connectionScope = JSON.stringify([ownerKey, selectedContractId]);
   const [connectionObservation, setConnectionObservation] = useState(() => ({ scope: connectionScope, status: connectivityStatus, since: new Date().toISOString() }));
@@ -121,6 +139,7 @@ export default function AppLayout() {
   const writeFeedbackSnapshot = useWriteFeedbackSnapshot();
   const lastToastSyncKeyRef = useRef<string | null>(null);
   const isWideLayout = width >= APP_SHELL_WIDE_BREAKPOINT;
+  const navigationPinned = width >= APP_NAVIGATION_PINNED_BREAKPOINT;
   const styles = isWideLayout ? desktopStyles : baseStyles;
   const visibleAppViewId = appViewIdFromPathname(pathname);
   const visibleWriteScope = ownerKey && selectedContractId && visibleAppViewId
@@ -203,7 +222,7 @@ export default function AppLayout() {
     syncErrorCount: durableSyncErrorCount,
   } satisfies AppShellFeedbackInput;
   const shellStatusIndicator = resolveAppShellStatusIndicator(appShellFeedbackInput);
-  const preparationProgress = shellStatusIndicator.preparationProgress;
+  const shellActivity = continuousShellActivity({ ...appShellFeedbackInput, attentionReadFailed: Boolean(attentionError) });
   const lastSync = stateUpdateReconnectDiagnostics.lastStateUpdateSync;
   const lastActivity = stateUpdateReconnectDiagnostics.lastStateUpdateActivity;
   const lastPreflight = stateUpdateReconnectDiagnostics.lastReconnectPreflight;
@@ -382,7 +401,8 @@ export default function AppLayout() {
   const statusIndicator = (
     <ShellOperationalStatusIndicator
       model={operationalStatus}
-      progress={preparationProgress}
+      {...shellActivity}
+      compact={width < 600}
       onPress={() => { setSelectedDiagnosticsTab(shellStatusIndicator.state === "error" ? "problems" : "sync"); setIsDiagnosticsOpen(true); }}
     />
   );
@@ -391,11 +411,10 @@ export default function AppLayout() {
       accessibilityLabel="Abrir menú de navegación y cuenta"
       accessibilityState={{ expanded: isUserMenuOpen }}
       accessibilityRole="button"
-      onPress={() => setIsUserMenuOpen(true)}
+      onPress={openUserMenu}
       style={[styles.userButton, { minHeight: 44, minWidth: 44, justifyContent: "center", flexShrink: 0 }]}
     >
       <Menu color={colors.primary} size={22} />
-      {isWideLayout ? <Text numberOfLines={1} style={styles.userButtonText}>{userDisplayName}</Text> : null}
     </Pressable>
   );
 
@@ -423,16 +442,24 @@ export default function AppLayout() {
   return (
     <DesktopNavigationProvider>
     <View style={styles.shell}>
-      <DesktopSidebar visible={isWideLayout} width={getDesktopSidebarWidth(width)} />
+      <DesktopSidebar visible={navigationPinned} width={getDesktopSidebarWidth(width)} footer={<View style={{ gap: 4, paddingTop: 12 }}>
+        <Pressable accessibilityRole="button" onPress={() => setIsDiagnosticsOpen(true)} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 10 }}><Text style={{ color: colors.primary }}>Diagnóstico</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Abrir cuenta y ajustes" onPress={openUserMenu} style={{ minHeight: 44, gap: 4, justifyContent: "center", paddingHorizontal: 10 }}>
+          <Text numberOfLines={2} style={{ color: colors.text }}>{userDisplayName}</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{appVersion.executed ? `Versión ${appVersion.executed.version}` : "Versión anterior"}</Text>
+        </Pressable>
+      </View>} />
       <View style={styles.mainArea}>
       <AppShellHeader pathname={pathname} width={width} wide={isWideLayout}
         contractName={context?.contracts.find(contract => contract.id === selectedContractId)?.name}
         category={category}
         fallbackTitle={experienceActivity?.appViewId === visibleAppViewId ? experienceActivity.appViewTitle : null}
-        status={statusIndicator} menu={userMenuButton} onBack={goBack} />
+        status={statusIndicator} menu={<View style={{ display: navigationPinned ? "none" : "flex" }}>{userMenuButton}</View>} onBack={goBack} onContractPress={openUserMenu} />
 
       <View style={styles.content}>
+        <ShellExperienceHeadingProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }} />
+        </ShellExperienceHeadingProvider>
       </View>
       </View>
 
@@ -632,13 +659,13 @@ export default function AppLayout() {
       </Modal>
 
       <Modal
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => { if(!appVersion.updating)setIsUserMenuOpen(false); }}
         transparent
         visible={isUserMenuOpen}
       >
-        <View style={[styles.modalBackdrop, width < 600 ? { justifyContent: "flex-end", padding: 12 } : { justifyContent: "flex-start", alignItems: "flex-end", paddingTop: 16 }]}>
-          <View accessibilityViewIsModal style={[styles.userMenuPanel, isWideLayout ? styles.userMenuPanelWide : styles.userMenuPanelCompact]}>
+        <View style={[styles.modalBackdrop, { justifyContent: "flex-start", alignItems: navigationPinned ? "flex-end" : "flex-start", padding: 0 }]}>
+          <SafeAreaInsetsContext.Consumer>{insets => <View testID="shell-navigation-menu" accessibilityViewIsModal style={[styles.userMenuPanel, { borderRadius: 0, height: "100%", maxHeight: "100%", width: Math.min(380, width), paddingTop: Math.max(16, insets?.top ?? 0), paddingBottom: Math.max(16, insets?.bottom ?? 0) }]}>
             <View style={styles.userMenuHeader}>
               <View style={styles.userMenuIdentity}>
                 <View style={styles.userAvatarLarge}>
@@ -660,8 +687,8 @@ export default function AppLayout() {
               </Pressable>
             </View>
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 20, paddingVertical: 4 }} keyboardShouldPersistTaps="handled">
+              {!appVersion.updating ? <AppNavigationMenu showNavigation={!navigationPinned} onNavigate={() => setIsUserMenuOpen(false)} /> : null}
               <AppVersionMenu value={appVersion} />
-              {!appVersion.updating ? <AppNavigationMenu showNavigation={!isWideLayout} onNavigate={() => setIsUserMenuOpen(false)} /> : null}
               <Pressable accessibilityRole="button" accessibilityLabel={GLOBAL_DIAGNOSTICS_BUTTON.accessibilityLabel} disabled={appVersion.updating}
                 onPress={() => { setIsUserMenuOpen(false); setIsDiagnosticsOpen(true); }}
                 style={[styles.secondaryModalButton, { minHeight: 44, flexDirection: "row", gap: 8 }]}>
@@ -684,6 +711,7 @@ export default function AppLayout() {
               </Pressable>
             </View>
           </View>
+          }</SafeAreaInsetsContext.Consumer>
         </View>
       </Modal>
     </View>
@@ -1587,6 +1615,7 @@ export function createShellBaseStyles(p: ThemeColors = colors) {
   shell: {
     backgroundColor: p.canvas,
     flex: 1,
+    flexDirection: "row",
     overflow: "hidden",
   },
   offlinePreparationProgress: {
@@ -1898,7 +1927,7 @@ export function createShellBaseStyles(p: ThemeColors = colors) {
     fontWeight: "800",
   },
   userMenuPanel: {
-    backgroundColor: p.surface,
+    backgroundColor: p.surfaceAlternate,
     borderRadius: 8,
     gap: 14,
     maxHeight: "86%",

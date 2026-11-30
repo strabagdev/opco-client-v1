@@ -1,8 +1,9 @@
 import { colors } from "@/theme/paint";
 import { watchAttendanceLocalDay } from "@/lib/attendance-local-day";
 import { CompactSelect } from "@/components/compact-select";
-import { usePublishDesktopCatalog } from "@/components/desktop-navigation";
-import { desktopNavigation } from "@/lib/desktop-navigation";
+import { ExperienceHeading } from "@/components/shell-experience-heading";
+import { useAssignedAppViews, usePublishDesktopCatalog } from "@/components/desktop-navigation";
+import { desktopNavigation, navigationCoversCatalog } from "@/lib/desktop-navigation";
 import { desktopStyleColors } from "@/lib/desktop-presentation";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ExperienceCardLink } from "@/components/experience-card-link";
@@ -326,6 +327,9 @@ export default function HomeScreen() {
     };
   }, [hasCompatibleViews, ownerKey, refreshOfflineAvailability, selectedContractId]));
 
+  const assignedNavigation = useAssignedAppViews();
+  const equivalentNavigation = hasCompatibleViews && navigationCoversCatalog(assignedNavigation, views);
+
   const contractSelector = context && context.contracts.length > 1 ? (
     <CompactSelect label="Contrato activo" required value={selectedContractId ?? ""}
       options={context.contracts.map(contract => ({ value: contract.id, label: `${contract.name} · ${contract.role}` }))}
@@ -370,7 +374,8 @@ export default function HomeScreen() {
       {hasCompatibleViews && selectedContractId && views.length === 0 && !error ? (
         <Text style={styles.empty}>No tienes experiencias asignadas para este contrato.</Text>
       ) : null}
-      {(hasCompatibleViews ? experienceSections.filter(section => !selectedCategory || section.id === selectedCategory) : []).map((section) => (
+      {equivalentNavigation ? <Text style={styles.empty}>{isWideLayout ? "Selecciona una experiencia en la navegación." : "Abre el menú para seleccionar una experiencia."}</Text> : null}
+      {(!equivalentNavigation && hasCompatibleViews ? experienceSections.filter(section => !selectedCategory || section.id === selectedCategory) : []).map((section) => (
         <View key={section.id} style={[styles.experienceGroup, isGridLayout && { width: "100%" }, isGridLayout && !selectedCategory && section.cards.length === 1 && gridContentWidth ? { width: (gridContentWidth - 24) / 2 } : null]}>
           {!isWideLayout || !selectedCategory ? <Text style={[styles.sectionTitle, isWideLayout ? styles.sectionTitleWide : null]}>{section.title}</Text> : null}
           <View style={[styles.viewList, isGridLayout ? styles.viewListWide : null]}>
@@ -407,7 +412,7 @@ export default function HomeScreen() {
       style={styles.screen}
     >
       <View style={styles.bodyStack} onLayout={(event) => setGridContentWidth(event.nativeEvent.layout.width)}>
-        {isWideLayout ? <Text style={styles.desktopTitle}>{experienceSections.find(section => section.id === selectedCategory)?.title ?? "Inicio"}</Text> : null}
+        <ExperienceHeading>{isWideLayout ? <Text style={styles.desktopTitle}>{experienceSections.find(section => section.id === selectedCategory)?.title ?? "Inicio"}</Text> : null}</ExperienceHeading>
         <View style={[styles.contextPanel, context && selectedContract && context.contracts.length > 0 ? { display: "none" } : null]}>
           {operationalContextSection}
         </View>

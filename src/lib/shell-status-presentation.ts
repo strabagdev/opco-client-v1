@@ -14,6 +14,22 @@ export type ShellOperationalStatus = {
   notice: string | null;
 };
 
+/** View-only projection of existing runtime evidence; no new state or work. */
+export function continuousShellActivity(input: AppShellFeedbackInput & { attentionReadFailed?: boolean }) {
+  const active = input.isPendingWorkSyncing || input.isOfflinePreparationRunning || Boolean(input.isOfflinePreparationChecking)
+    || input.isAuthSessionRestoring || input.isOperationalCoreReadinessChecking || (input.experienceActivity?.activeRuns.length ?? 0) > 0;
+  const attention = input.localStorageRecoveryNotice ? "Revisar datos"
+    : input.hasError ? "Revisar fallos"
+      : input.hasConflict ? `${input.syncConflictCount ?? 1} ${(input.syncConflictCount ?? 1) === 1 ? "conflicto" : "conflictos"}`
+        : input.experienceActivity?.errorCode || input.hasReadConnectivityIssue ? "Revisar lectura"
+          : input.offlinePreparationHomeListFailed || input.offlinePreparationDiagnosticWriteFailed || input.offlinePreparationRecoveryFailed
+            || input.offlinePreparationStatus === "failed" || input.offlinePreparationStatus === "running" && !input.isOfflinePreparationRunning && !input.isOfflinePreparationChecking ? "Revisar preparación"
+            : input.pendingCount > 0 ? `${input.pendingCount} ${input.pendingCount === 1 ? "pendiente" : "pendientes"}`
+              : input.attentionReadFailed ? "Revisar estado"
+                : input.experienceActivity?.notice ? "Aviso" : null;
+  return { active, attention };
+}
+
 export function coreConnectionSince(reconnect: Pick<StateUpdateSyncDiagnosticsTelemetry, "currentConnectivity" | "lastReconnect">, observedSince?: string) {
   // currentConnectivity.updatedAt also advances on ACK/diagnostic merges; it is not an epoch.
   const detectedAt = reconnect.lastReconnect.detected && reconnect.currentConnectivity.status === "online" && reconnect.lastReconnect.resultingConnectivityStatus === "online"

@@ -56,7 +56,9 @@ describe("operational visual tokens without changing operational state", () => {
   it("keeps navigation surfaces/labels and secondary diagnostics legible in both palettes", () => {
     for (const p of Object.values(themes)) {
       const s = factory("src/components/desktop-navigation.tsx", "createDesktopNavigationStyles")(p);
-      expect(s.sidebar.backgroundColor).toBe(p.nav); expect(s.brand.color).toBe(p.onNav); expect(s.linkText.color).toBe(p.onNav);
+      expect(s.sidebar.backgroundColor).toBe(p.surfaceAlternate); expect(s.brand.color).toBe(p.primary);
+      const n = factory("src/components/assigned-experience-navigation.tsx", "createAssignedNavigationStyles")(p);
+      expect(n.linkText.color).toBe(p.text); expect(n.active.backgroundColor).toBe(p.selection); expect(n.activeText.color).toBe(p.primary);
       const d = factory("src/state/session.tsx", "createSessionNoticeDiagnosticsPanelStyles")(p);
       expect(d.button.backgroundColor).toBe(p.secondary); expect(d.buttonText.color).toBe(p.onSecondary); expect(d.button.minHeight).toBe(44);
     }

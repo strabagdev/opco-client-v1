@@ -36,7 +36,9 @@ describe("configured content paint, light active and dark prepared", () => {
     for (const factory of ["createAttendanceBaseStyles", "createAttendanceDesktopStyles"]) {
       const s = style(root + "workflows/attendance/AttendanceWorkflow.tsx", factory, p);
       expect(s.screen.backgroundColor).toBe(p.canvas); expect(s.primaryStatusButton.backgroundColor).toBe(p.primary);
-      pairs.push([s.personName.color, s.checkInPanel.backgroundColor], [s.primaryStatusText.color, s.primaryStatusButton.backgroundColor], [s.contextLabel.color, p.surface]);
+      // The continuous form has no painted wrapper. Its actual opaque ancestor is screen.
+      expect(s.checkInPanel.backgroundColor).toBe("transparent"); expect(s.checkInPanel.borderWidth).toBe(0);
+      pairs.push([s.personName.color, s.screen.backgroundColor], [s.primaryStatusText.color, s.primaryStatusButton.backgroundColor], [s.contextLabel.color, p.surface]);
     }
     const state = style(root + "workflows/state-update/StateUpdateWorkflow.tsx", "createStateUpdateBaseStyles", p);
     pairs.push([state.subjectName.color, state.subjectRow.backgroundColor], [state.primaryText.color, state.primaryButton.backgroundColor], [state.conflictLabel.color, state.conflictListRow.backgroundColor]);
@@ -51,7 +53,10 @@ describe("configured content paint, light active and dark prepared", () => {
     pairs.push([matrix.cell.color, matrix.row.backgroundColor], [matrix.cell.color, matrix.alternateRow.backgroundColor], [matrix.cell.color, matrix.summary.backgroundColor], [matrix.headerCell.color, matrix.headerCell.backgroundColor]);
     const subject = style("src/components/subject-identity.tsx", "createSubjectIdentityStyles", p);
     pairs.push([subject.title.color, p.surface], [subject.secondary.color, p.surface], [subject.issue.color, p.surface]);
-    for (const [foreground, background] of pairs) expect(contrast(foreground, background), `${theme}: ${foreground} / ${background}`).toBeGreaterThanOrEqual(4.5);
+    for (const [foreground, background] of pairs) {
+      expect(Number.isFinite(contrast(foreground, background))).toBe(true);
+      expect(contrast(foreground, background), `${theme}: ${foreground} / ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
     expect(pairs).toHaveLength(28);
   });
   it("keeps matrix geometry and cell identity independent of palette", () => {

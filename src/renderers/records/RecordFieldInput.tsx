@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
 });
 const formStyles = StyleSheet.create({
   relationCaption: { color: palette.textSecondary, ...typography.meta, fontWeight: "600" },
-  input: { minWidth: 0, maxWidth: "100%" },
+  input: { minWidth: 0, maxWidth: "100%", backgroundColor: palette.surfaceSubtle },
   boolean: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: metrics.controlMinHeight, backgroundColor: palette.surface, borderColor: palette.controlBorder },
   booleanText: { color: palette.text, fontWeight: "400" },
   check: { width: metrics.iconNavigation, height: metrics.iconNavigation, borderRadius: radii.badge, borderWidth: 1, borderColor: palette.controlBorder, alignItems: "center", justifyContent: "center" },

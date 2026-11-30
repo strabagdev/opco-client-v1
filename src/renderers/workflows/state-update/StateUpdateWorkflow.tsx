@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../../components/shell-experience-heading";
 import { actionSurface } from "../../../theme/operational-presentation";
 import { metrics, type ThemeColors } from "../../../theme/tokens";
 import { colors } from "../../../theme/paint";
@@ -1263,7 +1264,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         [data-testid="state-update-workflow"] [role="button"]:focus-visible { outline: 3px solid ${colors.focus}; outline-offset: 2px; }
       }
       [data-testid="state-update-modal"] :focus-visible { outline: 3px solid ${colors.focus}; outline-offset: 2px; }`}</style> : null}
-      <View style={styles.header}>
+      <ExperienceHeading><View style={styles.header}>
         <View style={styles.icon}>
           <AppIcon icon={appView.icon} size={26} />
         </View>
@@ -1271,7 +1272,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           <Text accessibilityRole="header" style={styles.title}>{appView.name}</Text>
           <Text style={styles.meta}>{visibleResponse?.targetEntityType.name ?? "Workflow"}</Text>
         </View>
-      </View>
+      </View></ExperienceHeading>
 
       {relationCatalogs.dependencyNotice ? <Text style={styles.offline}>{relationCatalogs.dependencyNotice}</Text> : null}
       {!isSaving && resolutionFeedback?.scope === resolutionScope && resolutionFeedback.message !== operationFeedback.message ? (

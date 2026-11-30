@@ -1,3 +1,4 @@
+import { revisionCanonical } from "../../../lib/revision-receipts";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FormAction } from "../../../components/form-actions";
@@ -33,18 +34,20 @@ export async function copyAttendanceReference(id: string) {
 
 export type AttendanceGroupRead = { records: AttendanceReadRecord[]; complete: boolean; isCurrent?: () => boolean };
 export function AttendanceRecordList({ records, fields, statuses = [], scope, store, selectedRecordId, onEdit,
-  grouped = false, totalCount, onLoadGroup, subjectConfig, subjectDefinition, onReadError, isCurrent }: {
+  grouped = false, compact = false, totalCount, onLoadGroup, subjectConfig, subjectDefinition, onReadError, isCurrent }: {
   records: AttendanceReadRecord[]; fields: AttendanceContextField[]; statuses?: {optionId: string; label: string}[];
   scope: AttendancePresentationScope | null; store: AttendancePresentationStore;
   selectedRecordId?: string; onEdit?(record: AttendanceReadRecord): void;
-  grouped?: boolean; totalCount?: number;
+  grouped?: boolean; compact?: boolean; totalCount?: number;
   onLoadGroup?(subjectId: string): Promise<AttendanceGroupRead | null>;
   subjectConfig?: unknown; subjectDefinition?: SubjectPresentationDefinition;
   onReadError?(message: string): void;
   isCurrent?(): boolean;
 }) {
-  const key = JSON.stringify([scope, records, fields, statuses, subjectConfig, subjectDefinition]);
-  const presentationScope = JSON.stringify([scope, fields, statuses, subjectConfig, subjectDefinition]);
+  // Local and remote metadata may serialize the same properties in a different order.
+  // Compare every value canonically; actual scope/definition changes still retire rows.
+  const key = revisionCanonical([scope, records, fields, statuses, subjectConfig, subjectDefinition]);
+  const presentationScope = revisionCanonical([scope, fields, statuses, subjectConfig, subjectDefinition]);
   const [state, setState] = useState<{ key: string; presentationScope: string; rows: AttendanceRecordPresentation[]; isCurrent?: () => boolean; error?: string }>();
   useEffect(() => {
     let active = true;
@@ -79,14 +82,14 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
   const current = compatible ? { ...compatible, rows: compatible.rows.filter(row =>
     [row.record.recordId, row.reference, row.serverId].some(id => id && incomingIds.has(id))) } : undefined;
   if (records.length === 0) return null;
-  const rowProps = (row: AttendanceRecordPresentation) => ({ row,
+  const rowProps = (row: AttendanceRecordPresentation) => ({ row, compact,
     selected: Boolean(selectedRecordId && [row.record.recordId, row.reference, row.serverId].includes(selectedRecordId)),
     onEdit: onEdit ? () => onEdit(row.record) : undefined });
   return <View style={s.list}>
     {!current ? <Text accessibilityLiveRegion="polite" style={s.hint}>Leyendo registros…</Text> : null}
     {current?.error && !onReadError ? <Text accessibilityRole="alert" style={s.hint}>{current.error}</Text> : null}
     {grouped ? groupAttendancePresentations(current?.rows ?? []).map(group => <AttendanceRecordGroup
-      key={JSON.stringify([scope, group.subject.id])} group={group} complete={current?.rows.length === totalCount}
+      key={revisionCanonical([scope, group.subject.id])} group={group} complete={current?.rows.length === totalCount}
       fields={fields} statuses={statuses} scope={scope} store={store} rowProps={rowProps}
       onLoad={onLoadGroup} subjectConfig={subjectConfig} subjectDefinition={subjectDefinition} onReadError={onReadError} isCurrent={isCurrent} />)
       : current?.rows.map(row => <AttendanceRecordRow key={JSON.stringify([row.referenceKind, row.reference])} {...rowProps(row)} />)}
@@ -104,7 +107,7 @@ function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store
   isCurrent?(): boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const dataKey = JSON.stringify(group.rows);
+  const dataKey = revisionCanonical(group.rows);
   const generation = useRef(0);
   const [read, setRead] = useState<{key: string; rows?: AttendanceRecordPresentation[]; complete?: boolean; loading?: boolean; error?: string}>();
   useEffect(() => () => { generation.current += 1; }, [dataKey]);
@@ -153,7 +156,6 @@ function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store
       {current?.loading ? <Text accessibilityLiveRegion="polite" style={s.hint}>Actualizando detalle…</Text> : null}
       {current?.error && !onReadError ? <Text accessibilityRole="alert" style={s.hint}>{current.error}</Text> : null}
       {!exact ? <Text style={s.hint}>Se muestran los registros disponibles en esta lectura; la cobertura del día puede ser parcial.</Text> : null}
-      <Text style={s.hint}>Las marcas de tiempo son referencias; no forman parte del campo Fecha.</Text>
       {rows.map(row => <AttendanceRecordRow key={JSON.stringify([row.referenceKind, row.reference])} {...rowProps(row)} compact />)}
     </View> : null}
   </View>;
