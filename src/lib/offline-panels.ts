@@ -3,6 +3,7 @@ import {assertConsultationCompatibility,consultationQuery} from "./consultation-
 import { assertLocalPanelDefinition, assertPanelResponseCompatibility, PanelCompatibilityError } from "./panel-compatibility";
 import type { RevisionReceiptStore } from "./revision-receipt-storage";
 import { createConsultationRevisionRead } from "./consultation-revision-read";
+import { RevisionReceiptError } from "./revision-receipts";
 import { LocalDatabase, PanelSnapshotScope } from "./local-db";
 import { OpcoApi, OpcoNetworkError, PanelQuery, PanelResponse, PanelAppView } from "./opco-api";
 import { PanelDefinitionError, reconcilePanelDefinition } from "./panel-definition";
@@ -129,15 +130,33 @@ export async function loadPanelDatasetWithOfflineCache({
   try {
     recordPanelRead(diagnostic, "request", "started");
     if (analysis) await verifyAnalysisCore(api, assertActive);
-    revision=await createConsultationRevisionRead({api,store,appView,appViewId,kind:"panel",query,snapshotDatasetId,ownerKey,contractId,token,isCurrent:()=>!isActive||isActive()});
-    if(revision.reused){
-      assertActive();const panel=revision.reused.response as PanelResponse;
-      assertPanelResponseCompatibility(panel,"cache",revision.reused.appView as PanelAppView);
-      recordPanelRead(diagnostic,"snapshot_read","hit",panel.configRevision,null,revision.reused.verifiedAt);
-      return{fromCache:true,offline:false,panel,syncedAt:revision.reused.verifiedAt,definition:revision.reused.appView as PanelAppView};
+    let panel: PanelResponse;
+    let readApi: NonNullable<typeof revision>["api"];
+    for (let attempt = 0; ; attempt++) {
+      assertActive();
+      // A replacement uses the same consultation generation coordinator. Never
+      // let a failed preflight consult the retired attempt's assertActive.
+      revision = undefined;
+      try {
+        revision=await createConsultationRevisionRead({api,store,appView,appViewId,kind:"panel",query,snapshotDatasetId,ownerKey,contractId,token,requireRevision:attempt>0,isCurrent:()=>!isActive||isActive()});
+        if(revision.reused){
+          assertActive();const panel=revision.reused.response as PanelResponse;
+          assertPanelResponseCompatibility(panel,"cache",revision.reused.appView as PanelAppView);
+          recordPanelRead(diagnostic,"snapshot_read","hit",panel.configRevision,null,revision.reused.verifiedAt);
+          return{fromCache:true,offline:false,panel,syncedAt:revision.reused.verifiedAt,definition:revision.reused.appView as PanelAppView};
+        }
+        readApi=revision.api;
+        panel = await readApi.getPanel!(token, contractId, appViewId, query, { diagnosticRequestId: diagnostic.readId });
+        assertActive();
+        break;
+      } catch (error) {
+        assertActive();
+        if (!(error instanceof RevisionReceiptError) || error.code !== "REVISION_REMOTE_CHANGED" || attempt >= 1) throw error;
+        // One fresh negotiation for this exact read, never a cached fallback,
+        // preparation trigger, new timer or a retry of unrelated failures.
+        recordPanelRead(diagnostic, "request", "started", undefined, null, undefined, panelReadFailure(error));
+      }
     }
-    const readApi=revision.api;
-    const panel = await readApi.getPanel!(token, contractId, appViewId, query, { diagnosticRequestId: diagnostic.readId });
     assertActive();
     assertPanelResponseCompatibility(panel, "online", appView);
     recordPanelRead(diagnostic, "response", "received", panel.configRevision);
@@ -172,6 +191,9 @@ export async function loadPanelDatasetWithOfflineCache({
   } catch (error) {
     recordPanelRead(diagnostic, "request", isActive && !isActive() ? "cancelled" : "failed", undefined, failureCode(error),undefined,panelReadFailure(error));
     assertActive();
+    if (error instanceof RevisionReceiptError && error.code === "REVISION_REMOTE_CHANGED") {
+      throw new Error("Los datos cambiaron mientras se cargaba el panel. Vuelve a intentarlo.", { cause: error });
+    }
     if (!(error instanceof OpcoNetworkError)) throw error;
     if (analysis) throw new AnalysisUnavailableError(false);
     if (requireConfigRevision && !configRevision) throw error;

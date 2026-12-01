@@ -9,7 +9,7 @@ type Api=Partial<Pick<OpcoApi,"getPanel"|"getReport"|"getAppViews"|"getRevisionR
 type VerifiedConsultation={response:PanelResponse|ReportResponse;appView:AppView;verifiedAt:string};
 const generations=new WeakMap<object,Map<string,object>>();
 const proof=(v:unknown,code:string)=>{if(!v)throw new RevisionReceiptError(code);};
-export async function createConsultationRevisionRead(input:{api:Api;store:Partial<RevisionReceiptStore>&{getOfflinePreparationCoordinatorKey?():object};appView?:AppView;appViewId?:string;kind:"panel"|"report";query:PanelQuery&ReportQuery;snapshotDatasetId?:string;ownerKey:string;contractId:string;token:string;isCurrent():boolean}):Promise<{api:Api;assertActive():void;reused?:VerifiedConsultation;finish():Promise<void>}> {
+export async function createConsultationRevisionRead(input:{api:Api;store:Partial<RevisionReceiptStore>&{getOfflinePreparationCoordinatorKey?():object};appView?:AppView;appViewId?:string;kind:"panel"|"report";query:PanelQuery&ReportQuery;snapshotDatasetId?:string;ownerKey:string;contractId:string;token:string;requireRevision?:boolean;isCurrent():boolean}):Promise<{api:Api;assertActive():void;reused?:VerifiedConsultation;finish():Promise<void>}> {
  const rawRequest:ConsultationRequest={appView:input.appView!,resource:{kind:input.kind,appViewId:input.appView?.id??input.appViewId,query:consultationQuery(input.kind,input.query)},snapshotDatasetId:input.snapshotDatasetId};
  const identity=input.store.getOfflinePreparationCoordinatorKey?.()??input.store,scopeKey=revisionCanonical({owner:input.ownerKey,contract:input.contractId,kind:input.kind,view:input.appView?.id??input.appViewId,query:rawRequest.resource.query,snapshot:input.snapshotDatasetId});
  let map=generations.get(identity);if(!map){map=new Map();generations.set(identity,map);}const generation={};map.set(scopeKey,generation);
@@ -17,7 +17,7 @@ export async function createConsultationRevisionRead(input:{api:Api;store:Partia
  const assertActive=()=>proof(current(),"REVISION_SCOPE_RETIRED");
  const status=async(reason:string)=>{try{if(current())await input.store.recordConsultationRevisionStatus?.({...input,appViewId:input.appView?.id??input.appViewId??"unknown",reason,isCurrent:current});}catch{/* Receipt diagnostics cannot alter data or outbox. */}};
  const fallback={api:input.api,assertActive,async finish(){await status("CONSULTATION_REVISION_UNAVAILABLE");}};
- if(!input.appView||input.kind==="report"&&(input.appView.type!=="REPORT"||!["TABLE","MATRIX"].includes(input.appView.config.presentationMode)||!input.query.from||!input.query.to)||!input.api.getRevisionRead||!input.api.getOfflineRevisionManifest||!input.store.beginConsultationRevision||!input.store.commitConsultationRevision)return fallback;
+ if(!input.appView||input.kind==="report"&&(input.appView.type!=="REPORT"||!["TABLE","MATRIX"].includes(input.appView.config.presentationMode)||!input.query.from||!input.query.to)||!input.api.getRevisionRead||!input.api.getOfflineRevisionManifest||!input.store.beginConsultationRevision||!input.store.commitConsultationRevision){if(input.requireRevision)throw new RevisionReceiptError("CONSULTATION_REVISION_UNAVAILABLE");return fallback;}
  let context:ConsultationContext,assignment:RevisionDownload,download:RevisionDownload|undefined,request=rawRequest,normalizedHash:string;
  try{
   assertActive();const manifest=await input.api.getOfflineRevisionManifest(input.token,input.contractId,{ownerKey:input.ownerKey,isCurrent:current});const scope={...manifest.scope,ownerKey:input.ownerKey};assertRevisionScope(scope,manifest);assertActive();
@@ -39,7 +39,7 @@ export async function createConsultationRevisionRead(input:{api:Api;store:Partia
    }
   }
 
- }catch(error){await status(error instanceof RevisionReceiptError?error.code:"CONSULTATION_REVISION_UNAVAILABLE");if(error&&typeof error==="object"&&"status"in error&&[401,403].includes(Number(error.status)))throw error;if(error instanceof RevisionReceiptError&&["REVISION_SCOPE_RETIRED","REVISION_SCOPE_MISMATCH","CONSULTATION_ASSIGNMENTS_CHANGED","CONSULTATION_CONFIGURATION_CHANGED"].includes(error.code))throw error;return fallback;}
+ }catch(error){await status(error instanceof RevisionReceiptError?error.code:"CONSULTATION_REVISION_UNAVAILABLE");if(input.requireRevision)throw error;if(error&&typeof error==="object"&&"status"in error&&[401,403].includes(Number(error.status)))throw error;if(error instanceof RevisionReceiptError&&(["REVISION_SCOPE_RETIRED","REVISION_SCOPE_MISMATCH","CONSULTATION_ASSIGNMENTS_CHANGED","CONSULTATION_CONFIGURATION_CHANGED"].includes(error.code)||input.kind==="panel"&&error.code==="REVISION_REMOTE_CHANGED"))throw error;return fallback;}
  const api:Api={...input.api,getAppViews:async(_token,_contract)=>{proof(_contract===input.contractId,"REVISION_SCOPE_MISMATCH");return{views:(assignment.normalized as {views:AppView[]}).views};}};
  const read=async(diagnostics?:{diagnosticRequestId:string})=>{
   assertActive();let expected:string|undefined;

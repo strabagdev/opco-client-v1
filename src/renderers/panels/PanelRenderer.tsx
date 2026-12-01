@@ -535,6 +535,12 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
         <Text style={styles.subtitle}>Datos del servidor. No incluye operaciones pendientes de sincronización.</Text>
       ) : null}
 
+      {analysis && !resultsVisible && reportedFailures.length > 0 ? <View accessibilityRole="alert" testID="panel-read-error" style={styles.stateBox}>
+        {Array.from(new Set(reportedFailures.map(state => state.error).filter(Boolean))).map(message => <Text key={message} style={styles.stateText}>{message}</Text>)}
+        <FormActions><FormAction label="Reintentar" disabled={reportedDatasetStates.some(state => state.isLoading)}
+          onPress={() => setRetryVersion(version => version + 1)} /></FormActions>
+      </View> : null}
+
       {resultsVisible && reportVisible!==reportScope ? <View style={[styles.grid, moduleLayoutPlan.containerStyle]}>
         {moduleLayoutPlan.modules.map((module) => (
           <View

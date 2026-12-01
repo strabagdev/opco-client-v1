@@ -1,3 +1,14 @@
+## PANEL — bounded revision recovery — local, unpublished — 2026-11-30
+
+On published f618ad83 (Attendance compact 2026.11.30.3), a proven REVISION_REMOTE_CHANGED gets one fresh versioned negotiation
+inside the existing consultation generation and readId. Rejected data is never
+persisted; stale session/query/connectivity results retire. Exhaustion retains the
+safe technical cause and a useful message. No preparation/timer/engine, formulas,
+configuration, export, Attendance or storage changes. Historical incident remains
+unconfirmed. Contract: [PANEL_REVISION_RECOVERY.md](PANEL_REVISION_RECOVERY.md).
+Release proposal 2026.11.30.4; preserve the published compact Attendance source.
+No commit, push, deploy or productive mutations; the original incident and timeout remain open.
+
 ## Attendance — compactar Registros del día — local, sin publicar — 2026-11-30
 
 Sobre cb69c45c: nombre configurado y cantidad real en línea, acción Editar discreta
