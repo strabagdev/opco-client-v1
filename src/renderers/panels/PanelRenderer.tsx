@@ -457,8 +457,6 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
   }), [configuredColumns, configuredRowHeight, modules, width]);
   const isOffline = knownOffline;
   const liveDatasetStates = Object.values(datasetStates).filter((state) => state.scopeKey === datasetScopeKey);
-  const liveFailedCount = liveDatasetStates.filter((state) => state.error).length;
-  const liveLoadedCount = liveDatasetStates.filter((state) => state.panel).length;
   const resultsVisible = !analysis || !knownOffline && liveDatasetStates.length > 0 &&
     liveDatasetStates.every(state => !state.isLoading && !state.error && state.readGeneration === readScopeKey);
   const reportScope=JSON.stringify([datasetScopeKey,authGeneration,knownOffline,normalizedFiltersKey,searchByDataset,latestPanel?.configRevision,resultsVisible]);

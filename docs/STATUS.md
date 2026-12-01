@@ -1,3 +1,34 @@
+## Cierre consolidado y C-14 — composición local para revisión — 2026-12-01
+
+Sobre dc4ce02e /2026.11.30.4 se componen exclusivamente b9e4cbdc (6/8) y
+683d7f0d (2/2), conservados intactos. Se retiran dos conteos puros sin uso en
+PanelRenderer (lint23→21 avisos, cero errores). Por separado, los fixtures
+current-batch/prewarm rechazan RPC pendientes al close, preservan el error del
+worker, rechazan trabajo posterior y esperan stdio close. Contrato/regresión en
+[SQLITE_TEST_FIXTURE_TERMINATION.md](SQLITE_TEST_FIXTURE_TERMINATION.md).
+
+C-14 acredita el recorrido Web de una conexión OPFS por perfil/origen: B queda
+bloqueada, Reintentar no altera el borrador de A y el cierre voluntario del
+propietario permite recuperar la misma base, con cuatro comandos/filas idénticos.
+Cerrar sólo SQL no libera el pool del worker. La recuperación puede volver a
+Inicio; navegación asignada monta Attendance offline. No hay parche de runtime
+C-14 ni soporte de dos formularios simultáneos. Alcance/controles fallidos/límites:
+[OPFS_INITIAL_RECOVERY_C14.md](OPFS_INITIAL_RECOVERY_C14.md).
+
+Attendance compacto, recuperación PANEL, apertura, permisos, sincronización,
+namespace y formato10 permanecen intactos. No se atribuyen los vencimientos
+históricos al ajuste del arnés; conservan causa indeterminada y resultados fallidos.
+El defecto de revisión PANEL está publicado, pero su incidente original mantiene
+investigación agotada y causa indeterminada. Retorno a Inicio, comprobación física,
+Safari/native y descargas productivas Excel/PDF aplazadas siguen delimitados.
+
+Versión propuesta2026.12.01.1, asignada una sola vez para este contenido; aún sin
+commit ni publicación. Inventario, comparación documental, evidencias reutilizadas
+y rollback a dc4ce02e están en el backup externo de composición. No se repiten
+suites generales ni escenarios acreditados. Sin commit/push/deploy, Core,
+configuración, datos productivos o almacenamiento de usuarios. Índices habituales,
+candidatos previos y cambios ajenos se conservan.
+
 ## PANEL — bounded revision recovery — local, unpublished — 2026-11-30
 
 On published f618ad83 (Attendance compact 2026.11.30.3), a proven REVISION_REMOTE_CHANGED gets one fresh versioned negotiation

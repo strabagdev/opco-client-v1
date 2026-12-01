@@ -67,7 +67,7 @@ for line in sys.stdin:
   print(json.dumps({'result':result}))
  except Exception as e: print(json.dumps({'error':str(e),'sqliteCode':getattr(e,'sqlite_errorcode',None),'sqliteName':getattr(e,'sqlite_errorname',None)}))
 `, databasePath]);
-  const stop = stopAfterWorkerClose(worker);
+  const stopWorker = stopAfterWorkerClose(worker);
   let buffer = "";
   const queue: {
     resolve: (value: any) => void;
@@ -86,7 +86,25 @@ for line in sys.stdin:
       }));else task.resolve(reply.result);
     }
   });
+  let closing = false;
+  let failure: Error | undefined;
+  let incomplete: Error | undefined;
+  const onError = (error: Error) => { failure ??= error; };
+  worker.on("error", onError);
+  worker.once("close", () => {
+    worker.removeListener("error", onError);
+    closing = true;
+    if (queue.length) incomplete = failure ?? new Error("SQLite fixture closed before replying");
+    for (const task of queue.splice(0)) task.reject(incomplete!);
+  });
+  let stopping: Promise<void> | undefined;
+  const stop = () => {
+    closing = true;
+    stopping ??= stopWorker().then(() => { if (incomplete) throw incomplete; });
+    return stopping;
+  };
   const query = (kind: string, sql: string, args: unknown[] = []) => new Promise<any>((resolve, reject) => {
+    if (closing) { reject(failure ?? incomplete ?? new Error("SQLite fixture is closing")); return; }
     queue.push({
       resolve,
       reject

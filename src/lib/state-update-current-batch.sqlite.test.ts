@@ -43,15 +43,27 @@ c.close()
       else task.resolve(reply.result);
     }
   });
-  const exit = new Promise<void>((resolve, reject) => {
-    worker.on("exit", (code: number) => code === 0 ? resolve() : reject(new Error(`sqlite test worker exit ${code}`)));
-    worker.on("error", reject);
+  let closing = false;
+  let failure: Error | undefined;
+  const onError = (error: Error) => { failure ??= error; };
+  // exit alone does not guarantee that stdout has delivered its final replies.
+  const closed = new Promise<void>(resolve => {
+    worker.on("error", onError);
+    worker.once("close", (code: number | null) => {
+      worker.removeListener("error", onError);
+      closing = true;
+      if (code !== 0) failure ??= new Error(`sqlite test worker exit ${code}`);
+      if (queue.length) failure ??= new Error("SQLite fixture closed before replying");
+      for (const task of queue.splice(0)) task.reject(failure!);
+      resolve();
+    });
   });
+  let stopping: Promise<void> | undefined;
   const query = (kind: string, sql: string, args: unknown[] = []) => new Promise<unknown>((resolve, reject) => {
+    if (closing) { reject(failure ?? new Error("SQLite fixture is closing")); return; }
     queue.push({ resolve, reject });
     worker.stdin.write(JSON.stringify({ kind, sql, args }) + "\n");
   });
-  let closing = false;
   return {
     withTransactionAsync: async (task:()=>Promise<void>) => { await query("exec","BEGIN");try{await task();await query("exec","COMMIT");}catch(error){await query("exec","ROLLBACK");throw error;} },
     execAsync: (sql: string) => query("exec", sql),
@@ -59,8 +71,9 @@ c.close()
     getFirstAsync: async (sql: string, ...args: unknown[]) => (await query("read", sql, args) as Record<string, unknown>[])[0] ?? null,
     runAsync: (sql: string, ...args: unknown[]) => query("write", sql, args),
     closeAsync: () => {
+      stopping ??= closed.then(() => { if (failure) throw failure; });
       if (!closing) { closing = true; worker.stdin.end(); }
-      return exit;
+      return stopping;
     },
   };
 }
