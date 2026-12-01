@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttendanceRecordRow, copyAttendanceReference } from "./attendance-record-list";
 import { attendanceTimestamp, distinctAttendancePresentations, loadAttendanceRecordPresentation, type AttendanceReadRecord, type AttendancePresentationStore } from "./attendance-record-presentation";
 vi.mock("react-native", async () => import("react-native-web"));
+vi.mock("lucide-react-native", () => ({ ChevronDown: () => null, ChevronUp: () => null }));
 const scope = { ownerKey: "owner", contractId: "contract", appViewId: "view", targetEntityTypeId: "events", date: "2026-11-03" };
 const record: AttendanceReadRecord = { recordId: "server-id", person: { id: "person", displayName: "Sujeto sintético" }, statusLabel: "A", statusOptionId: "a", eventOccurredAt: "2026-11-04T02:00:00.000Z", updatedAt: "2026-11-04T03:00:00.000Z" };
 const store = (local = false) => ({ getAttendanceDailyRecords: vi.fn(async () => []), getCachedRecord: vi.fn(async () => ({ id: "server-id", localId: local ? "state_update_view_00000000-0000-4000-8000-000000000001" : "state_update_snapshot_internal-key", serverId: "server-id", remoteUpdatedAt: record.updatedAt, syncStatus: "synced", values: local ? { __opcoStateUpdateIntent: 1, eventOccurredAt: record.eventOccurredAt } : {} })) }) as unknown as AttendancePresentationStore;

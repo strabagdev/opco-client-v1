@@ -5,6 +5,7 @@ import{AttendanceLocalRecordContent}from"./AttendanceLocalRecordScreen";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import{readFileSync}from"node:fs";
 vi.mock("react-native",async()=>import("react-native-web"));
+vi.mock("lucide-react-native",()=>({ChevronDown:()=>null,ChevronUp:()=>null}));
 vi.mock("../../../state/session",()=>({useSession:vi.fn()}));
 vi.mock("../../use-experience-activity",()=>({useExperienceActivityReporter:vi.fn()}));
 vi.mock("expo-router",()=>({useRouter:vi.fn()}));

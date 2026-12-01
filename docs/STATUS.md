@@ -1,3 +1,14 @@
+## Attendance — compactar Registros del día — local, sin publicar — 2026-11-30
+
+Sobre cb69c45c: nombre configurado y cantidad real en línea, acción Editar discreta
+para un registro confirmado y chevrón para consultar grupos; sin botón grande.
+Se conservan los detalles configurados, captura, observación explícita y estados,
+las claves/guardas canónicas y los handlers por ID. Sin nuevas lecturas por fila,
+sincronización, permisos ni almacenamiento. Versión local propuesta 2026.11.30.3;
+el vencimiento original conserva causa abierta. Alcance y rollback en
+[ATTENDANCE_COMPACT_DAY_LIST.md](ATTENDANCE_COMPACT_DAY_LIST.md).
+PANEL_READ_FAILED y cambios ajenos separados; sin commit/push/deploy.
+
 ## Attendance — presentación y avisos de lectura — local, sin publicar — 2026-11-30
 
 Base Client 31973e74. La lista conserva la comparación canónica, pero lee el snapshot

@@ -560,7 +560,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       return;
     }
 
-    const localVisibleLatest = localLatest.items.map((item) => stateUpdateLatestToAttendanceLatest(item, appView.config.statusFieldId));
+    const localVisibleLatest = localLatest.items.map((item) => stateUpdateLatestToAttendanceLatest(item, appView.config.statusFieldId, undefined, appView.config.observationFieldId));
     const visibleLatest = appView.config.repetitionPolicy && appView.config.repetitionPolicy !== "ONE_PER_DAY"
       ? [...(remoteSnapshot?.latest ?? []), ...localVisibleLatest]
       : mergeAttendanceLatestWithLocalOverlay(remoteSnapshot?.latest ?? [], localVisibleLatest);

@@ -44,3 +44,12 @@ it("does not reinterpret MANY, contradictory metadata or malformed arrays; optio
  expect(readAttendanceContextValue(fields[0],[[related]])).toEqual([[related]]);
  const choice={type:"SELECT"};const value={optionId:"one",label:"One"};expect(readAttendanceContextValue(choice,value)).toBe(value);
 });
+
+it("preserves only the explicitly configured observation in the day-list projection without changing identity or context",()=>{
+ const record={recordId:"exact-event",subject:{id:"person",displayName:"Persona"},updatedAt:"2026-11-30T12:00:00Z",stateValues:[{fieldId:"status",optionId:"a",label:"A"}],extraValues:{note:"Texto configurado",other:"Otro texto",context:"Contexto"}};
+ const before=structuredClone(record),legacy=stateUpdateLatestToAttendanceLatest(record,"status");
+ expect(Object.hasOwn(legacy,"observation")).toBe(false);
+ const shown=stateUpdateLatestToAttendanceLatest(record,"status",undefined,"note");
+ expect(shown).toEqual({...legacy,observation:"Texto configurado"});expect(record).toEqual(before);
+ expect(stateUpdateLatestToAttendanceLatest(record,"status",undefined,"missing")).toEqual({...legacy,observation:null});
+});

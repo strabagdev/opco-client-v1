@@ -1,9 +1,10 @@
 import { revisionCanonical } from "../../../lib/revision-receipts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { FormAction } from "../../../components/form-actions";
 import { SubjectIdentity } from "../../../components/subject-identity";
-import { subjectPresentationDiagnostic } from "../../../lib/subject-presentation-display";
+import { subjectPresentationDiagnostic, subjectPresentationView } from "../../../lib/subject-presentation-display";
 import type { SubjectPresentationDefinition } from "../../../lib/subject-presentation";
 import { actionSurface } from "../../../theme/operational-presentation";
 import { recordAttendanceLocalRead } from "./attendance-local-read-trace";
@@ -104,7 +105,7 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
   </View>;
 }
 
-function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store, rowProps, onLoad, subjectConfig, subjectDefinition, onReadError, isCurrent }: {
+export function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store, rowProps, onLoad, subjectConfig, subjectDefinition, onReadError, isCurrent }: {
   group: ReturnType<typeof groupAttendancePresentations>[number]; complete: boolean;
   fields: AttendanceContextField[]; statuses: {optionId: string; label: string}[];
   scope: AttendancePresentationScope | null; store: AttendancePresentationStore;
@@ -122,6 +123,9 @@ function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store
   const current = read?.key === dataKey ? read : undefined;
   const rows = current?.rows ?? group.rows;
   const exact = current?.complete ?? complete;
+  const single = exact && rows.length === 1 ? rowProps(rows[0]) : undefined;
+  const subjectLabel = subjectPresentationView(group.subject, subjectConfig, subjectDefinition).title;
+  const syncLabels = [...new Set(rows.flatMap(row => row.syncLabel ? [row.syncLabel] : []))];
   async function toggle() {
     setExpanded(!expanded);
     if (expanded || !onLoad || !scope || current?.loading) return;
@@ -151,26 +155,40 @@ function AttendanceRecordGroup({ group, complete, fields, statuses, scope, store
   }
   return <View style={s.group} testID="attendance-record-group">
     <View style={s.heading}>
-      <View style={s.subject}><SubjectIdentity subject={group.subject} config={subjectConfig} definition={subjectDefinition} titleStyle={s.title} showIssue={false} />
-        <Text style={s.hint}>{rows.length} {rows.length === 1 ? "registro" : "registros"}{exact ? "" : " disponibles"}</Text>
-      </View>
       <Pressable accessibilityRole="button" accessibilityState={{expanded, busy: current?.loading}}
-        accessibilityLabel={`${expanded ? "Ocultar" : "Ver"} detalle de ${group.subject.displayName}`}
+        aria-expanded={expanded}
+        accessibilityLabel={`${expanded ? "Ocultar" : "Consultar"} registros de ${subjectLabel} · ${rows.length}${exact ? "" : " disponibles"}`}
         onPress={() => void toggle()} style={interaction => [s.disclosure, actionSurface(false, interaction, false)]}>
-        <Text style={s.link}>{expanded ? "Ocultar detalle" : "Ver detalle"}</Text>
+        <View style={s.subject}>
+          <SubjectIdentity subject={group.subject} config={subjectConfig} definition={subjectDefinition} titleStyle={s.title}
+            titleSuffix={` · ${rows.length}${exact ? "" : " disponibles"}`} showIssue={false} />
+          {single?.selected ? <Text style={s.selectedLabel}>Editando este registro</Text> : null}
+          {syncLabels.length ? <Text style={s.hint}>{syncLabels.join(" · ")}</Text> : null}
+        </View>
+        {expanded ? <ChevronUp size={18} color={p.textSecondary} /> : <ChevronDown size={18} color={p.textSecondary} />}
       </Pressable>
+      {single?.onEdit ? <AttendanceEditAction reference={single.row.reference} onEdit={single.onEdit} /> : null}
     </View>
     {expanded ? <View style={s.list}>
       {current?.loading ? <Text accessibilityLiveRegion="polite" style={s.hint}>Actualizando detalle…</Text> : null}
       {current?.error && !onReadError ? <Text accessibilityRole="alert" style={s.hint}>{current.error}</Text> : null}
       {!exact ? <Text style={s.hint}>Se muestran los registros disponibles en esta lectura; la cobertura del día puede ser parcial.</Text> : null}
-      {rows.map(row => <AttendanceRecordRow key={JSON.stringify([row.referenceKind, row.reference])} {...rowProps(row)} compact />)}
+      {rows.map(row => <AttendanceRecordRow key={JSON.stringify([row.referenceKind, row.reference])} {...rowProps(row)}
+        onEdit={single?.onEdit ? undefined : rowProps(row).onEdit} compact subtleAction />)}
     </View> : null}
   </View>;
 }
 
-export function AttendanceRecordRow({ row, selected = false, onEdit, compact = false }: {
-  row: AttendanceRecordPresentation; selected?: boolean; onEdit?(): void; compact?: boolean;
+function AttendanceEditAction({ reference, onEdit }: { reference: string; onEdit(): void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Editar registro ${reference}`}
+    onPress={event => { event.stopPropagation(); onEdit(); }}
+    style={interaction => [s.editAction, actionSurface(false, interaction, false)]}>
+    <Text style={s.link}>Editar</Text>
+  </Pressable>;
+}
+
+export function AttendanceRecordRow({ row, selected = false, onEdit, compact = false, subtleAction = false }: {
+  row: AttendanceRecordPresentation; selected?: boolean; onEdit?(): void; compact?: boolean; subtleAction?: boolean;
 }) {
   const [feedback, setFeedback] = useState<string>();
   const [technical, setTechnical] = useState(false);
@@ -185,9 +203,11 @@ export function AttendanceRecordRow({ row, selected = false, onEdit, compact = f
         {selected ? <Text style={s.selectedLabel}>Editando este registro</Text> : null}
         {row.syncLabel ? <Text style={s.hint}>{row.syncLabel}</Text> : null}
       </View>
-      {onEdit ? <FormAction label="Editar" accessibilityLabel={`Editar registro ${row.reference}`} onPress={onEdit} /> : null}
+      {onEdit ? subtleAction ? <AttendanceEditAction reference={row.reference} onEdit={onEdit} />
+        : <FormAction label="Editar" accessibilityLabel={`Editar registro ${row.reference}`} onPress={onEdit} /> : null}
     </View>
     <ReadFieldList compact fields={compact ? row.fields.slice(1) : row.fields} />
+    {subtleAction && typeof row.record.observation === "string" && row.record.observation.trim() ? <Text selectable style={s.observation}>{row.record.observation}</Text> : null}
     {row.capture ? <Text selectable style={s.timeText}>{row.capture.compact === "Hora de captura no disponible" ? row.capture.compact : `Hora de captura: ${row.capture.compact}`}</Text> : <View style={s.times}>
       {row.timestamps.map(t => <View key={t.label} style={s.time}><Text style={s.label}>{t.label}</Text><Text selectable style={s.timeText}>{t.text}</Text></View>)}
     </View>}
@@ -214,8 +234,9 @@ export function AttendanceRecordRow({ row, selected = false, onEdit, compact = f
 
 const s = StyleSheet.create({
   list: { gap: 8, minWidth: 0 },
-  group: { gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderColor: p.border, minWidth: 0 },
-  disclosure: { minHeight: 44, minWidth: 112, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: p.controlBorder, borderRadius: 8, justifyContent: "center" },
+  group: { gap: 4, paddingVertical: 6, borderBottomWidth: 1, borderColor: p.border, minWidth: 0 },
+  disclosure: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 8 },
+  editAction: { minHeight: 44, minWidth: 52, paddingHorizontal: 8, paddingVertical: 8, justifyContent: "center", alignItems: "center", borderRadius: 4 },
   link: { color: p.primary, fontSize: 14, fontWeight: "600" },
   technicalToggle: { minHeight: 44, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 8, justifyContent: "center", borderRadius: 8 },
   row: { gap: 8, paddingVertical: 14, borderBottomWidth: 1, borderColor: p.border, minWidth: 0 },
@@ -233,4 +254,5 @@ const s = StyleSheet.create({
   times: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   time: { flexBasis: 220, flexGrow: 1, gap: 2, minWidth: 0 },
   timeText: { color: p.textSecondary, fontSize: 12, lineHeight: 18 },
+  observation: { color: p.text, fontSize: 14, lineHeight: 20, minWidth: 0 },
 });

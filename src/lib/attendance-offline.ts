@@ -113,11 +113,13 @@ export function stateUpdateLatestToAttendanceLatest(
   item: StateUpdateLatestItem,
   statusFieldId: string,
   contextFields?: AttendanceContextField[],
+  observationFieldId?: string,
 ): AttendanceLatestItem {
   const status = item.stateValues?.find((value) => value.fieldId === statusFieldId);
 
   return {
     attendanceRecordId: item.recordId,
+    ...(observationFieldId ? { observation: readObservation(item.extraValues, observationFieldId) } : {}),
     ...(item.captureTime?{captureTime:item.captureTime}:{}),
     ...(item.eventOccurredAt?{eventOccurredAt:item.eventOccurredAt}:{}),
     ...(item.extraValues ? { contextValues: readContextValues(item.extraValues, undefined, contextFields) } : {}),
