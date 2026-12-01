@@ -64,8 +64,10 @@ Attendance is an adapter/preset over `STATE_UPDATE`. It has workflow-specific UX
 Attendance day summaries and recent records are scoped by owner, contract, target entity, AppView,
 and the selected attendance `date`. Local filtering uses the persisted logical attendance date in
 `values_json`, never `cached_at`, creation time, or modification time. The remote Attendance endpoint
-receives the same selected date. Recent results are limited (remote latest: 10; local page: 20) and
-ordered newest-known first. A request that finishes after the user selects another date may finish
+receives the same selected date. The remote seed remains bounded to 10; the existing versioned day-snapshot reader
+verifies all pages when supported. The grouped day list reads every locally available
+row, ordered newest-known first. Its independent in-memory search preserves the daily
+total and reports partial coverage; see [ATTENDANCE_DAY_SEARCH.md](ATTENDANCE_DAY_SEARCH.md). A request that finishes after the user selects another date may finish
 hydrating its own cache scope, but cannot update the visible day.
 
 ## Flow Diagrams

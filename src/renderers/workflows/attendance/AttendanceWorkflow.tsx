@@ -1,3 +1,5 @@
+import { completeAttendanceDay } from "../../../lib/attendance-day-pages";
+import type { WorkflowSearchComparison } from "../../../lib/search-comparison";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { attendanceWorkspaceLayout } from "./attendance-workspace-layout";
 import { AttendanceDaySection } from "./attendance-day-section";
@@ -51,6 +53,7 @@ import { ReadLoadingState } from "@/components/read-loading-indicator";
 import { cacheAttendanceRemoteSnapshot, hasSuccessfulAttendanceDayHydration, refreshAttendanceDaySnapshot } from "@/lib/attendance-snapshot-cache";
 import { hasSuccessfulHydration } from "@/lib/app-view-definitions-cache";
 import {
+  attendancePreparedDefinition,
   attendanceStateFields,
   attendanceStatusesFromStateFields,
   CachedAttendanceRecord,
@@ -178,6 +181,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const cameraIsActive = usePathname() === `/view/${appView.id}`;
   const [searchText, setSearchText] = useState("");
   const [presentationDefinition,setPresentationDefinition]=useState<SubjectPresentationDefinition>();
+  const [daySearchComparison, setDaySearchComparison] = useState<WorkflowSearchComparison>();
   const [comparisonMetadataAvailable,setComparisonMetadataAvailable]=useState<boolean|null>(null);
   const [searchFieldId, setSearchFieldId] = useState<string>();
   const [searchReadId, setSearchReadId] = useState(0);
@@ -391,6 +395,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     workflowWriteContract?: WorkflowWriteContract | null;
     subjectPresentation?:SubjectPresentationDefinition;
     contextFields?: AttendanceContextField[];
+    searchComparison?: WorkflowSearchComparison;
     latest: AttendanceLatestItem[];
     statuses: AttendanceStatusOption[];
     summary: { totalRegistered: number };
@@ -403,6 +408,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     setOperationalContract(response.operationalDayContract);
     setStatuses((current) => mergeAttendanceStatuses(current, response.statuses));
     setContextFields(response.contextFields ?? []);
+    setDaySearchComparison(response.searchComparison);
 
     if (options.updateLatest !== false) {
       setLatest(response.latest);
@@ -604,11 +610,18 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     return unresolvedCount;
   }, [appView.config.repetitionPolicy, appView.config.observationFieldId, appView.config.statusFieldId, appView.config.targetEntityTypeId, appView.id, date, definitionCache, ownerKey, selectedContractId]);
 
-  const cacheAttendanceOnlineResponse = useCallback(async (response: AttendanceResponse, options: { complete?: boolean } = {}) => {
+  const cacheAttendanceOnlineResponse = useCallback(async (response: AttendanceResponse, options: { complete?: boolean; completeDay?: boolean } = {}) => {
     if (!ownerKey || !selectedContractId) {
       return;
     }
 
+    // Full-day consultation reuses the same versioned page verifier as preparation.
+    // Search/person responses remain partial and never start a day download.
+    const dayResponse = options.completeDay ? (await completeAttendanceDay({
+      seed: response, ownerKey, contractId: selectedContractId, appViewId: appView.id,
+      isCurrent: () => resolutionMountedRef.current && api.isAuthSessionCurrent(authGeneration) && resolutionScopeRef.current === resolutionScope,
+      readPage: (resource, expected) => api.getRevisionRead(token!, selectedContractId, resource, expected, { diagnosticOperation: "DAY_LOAD" }),
+    })).response : response;
     const syncedAt = new Date().toISOString();
     const sourceDefinition = await api.getEntityDefinition(token!, selectedContractId, response.sourceEntityType.id);
 
@@ -623,7 +636,11 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     });
     if (response.codeSearchField || response.searchComparison || response.subjectPresentation) {
       const prepared = await definitionCache.getAppViewDefinition(ownerKey, selectedContractId, appView.id);
-      if (prepared && (prepared.definition.kind === "state-update" || prepared.definition.kind === "attendance")) {
+      if (!prepared && options.completeDay) {
+        if (!resolutionMountedRef.current || !api.isAuthSessionCurrent(authGeneration) || resolutionScopeRef.current !== resolutionScope) return;
+        await definitionCache.upsertAppViewDefinition({ ownerKey, contractId: selectedContractId, appViewId: appView.id, appViewType: appView.type,
+          definition: attendancePreparedDefinition(appView, appView.config, dayResponse), lastPreparedAt: syncedAt, status: "ready" });
+      } else if (prepared && (prepared.definition.kind === "state-update" || prepared.definition.kind === "attendance")) {
         await definitionCache.upsertAppViewDefinition({ ...prepared, lastPreparedAt: new Date().toISOString(),
           definition: { ...prepared.definition, ...(prepared.definition.kind==="state-update"?{historyMode:attendanceHistoryMode(appView.config)}:{}), workflowWriteContract:response.workflowWriteContract, captureTime:response.captureTime, appView, codeSearchField: response.codeSearchField, subjectPresentation:response.subjectPresentation, searchComparison:response.searchComparison } });
       }
@@ -633,11 +650,11 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       config: appView.config,
       contractId: selectedContractId,
       ownerKey,
-      response,
+      response: dayResponse,
       snapshotComplete: options.complete,
       store: definitionCache,
     });
-  }, [api, appView, definitionCache, ownerKey, selectedContractId, token]);
+  }, [api, appView, authGeneration, definitionCache, ownerKey, resolutionScope, selectedContractId, token]);
 
   const cacheAttendanceOnlineResponseInBackground = useCallback((response: AttendanceResponse, options: { complete?: boolean } = {}) => {
     void cacheAttendanceOnlineResponse(response, options).catch(() => undefined);
@@ -723,7 +740,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         return;
       }
 
-      await cacheAttendanceOnlineResponse(response);
+      await cacheAttendanceOnlineResponse(response, { completeDay: true });
       if (!mayPublish() || !isAttendanceRequestCurrent(requestSequenceRef.current, requestId)) {
         return;
       }
@@ -1004,6 +1021,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
 
           const sourceHydrated = hasSuccessfulHydration(sourceTelemetry);
           setPresentationDefinition(prepared && "subjectPresentation" in prepared.definition ? prepared.definition.subjectPresentation : undefined);
+          setDaySearchComparison(prepared && "searchComparison" in prepared.definition ? prepared.definition.searchComparison : undefined);
 
           if (prepared?.definition.kind === "attendance" || prepared?.definition.kind === "state-update") {
             setWriteContract(prepared.definition.workflowWriteContract);
@@ -1063,7 +1081,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           return;
         }
 
-        await cacheAttendanceOnlineResponse(response);
+        await cacheAttendanceOnlineResponse(response, { completeDay: true });
         if (!isMounted || !isAttendanceRequestCurrent(requestSequenceRef.current, requestId)) {
           return;
         }
@@ -2287,7 +2305,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       </View>
       {hasCompatibleDay ? <View testID="attendance-day-records">
         <LatestAttendanceList latest={latest} fields={contextFields} statuses={statuses} store={definitionCache}
-        totalCount={daySnapshotHydrated ? totalRegistered : undefined} onLoadGroup={readRecordGroup} subjectConfig={appView.config.subjectPresentation} subjectDefinition={presentationDefinition} onReadError={setError} isCurrent={isPresentationReadCurrent}
+        searchComparison={daySearchComparison} totalCount={daySnapshotHydrated ? totalRegistered : undefined} onLoadGroup={readRecordGroup} subjectConfig={appView.config.subjectPresentation} subjectDefinition={presentationDefinition} onReadError={setError} isCurrent={isPresentationReadCurrent}
         onPresentationDiagnostic={reportPresentationDiagnostic}
         scope={ownerKey && selectedContractId ? { ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, sourceEntityTypeId: appView.config.sourceEntityTypeId, date } : null} onEdit={calendar || appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? item => editRepeatedRecord(item) : undefined} />
       </View> : null}
@@ -2372,13 +2390,13 @@ function AttendanceContextSelectors({
   );
 }
 
-function LatestAttendanceList({ latest, onEdit, ...presentation }: Pick<Parameters<typeof AttendanceRecordList>[0], "fields" | "statuses" | "scope" | "store" | "onLoadGroup" | "totalCount" | "subjectConfig" | "subjectDefinition" | "onReadError" | "onPresentationDiagnostic" | "isCurrent"> & {
+function LatestAttendanceList({ latest, onEdit, ...presentation }: Pick<Parameters<typeof AttendanceRecordList>[0], "fields" | "statuses" | "scope" | "store" | "onLoadGroup" | "totalCount" | "searchComparison" | "subjectConfig" | "subjectDefinition" | "onReadError" | "onPresentationDiagnostic" | "isCurrent"> & {
   latest: AttendanceLatestItem[]; onEdit?:(item:AttendanceItem)=>void;
 }) {
   const styles = useWindowDimensions().width >= APP_SHELL_WIDE_BREAKPOINT ? desktopStyles : baseStyles;
   return <View style={styles.latestBlock}>
-    {latest.length === 0 ? <Text style={styles.empty}>Sin registros para esta fecha.</Text> : null}
-    <AttendanceRecordList {...presentation} grouped records={latest.map(item => ({ ...item, recordId: item.attendanceRecordId }))}
+    {latest.length === 0 ? <Text style={styles.empty}>{presentation.totalCount === 0 ? "Sin registros para esta fecha." : "No hay registros disponibles en esta copia del día."}</Text> : null}
+    <AttendanceRecordList {...presentation} grouped daySearch records={latest.map(item => ({ ...item, recordId: item.attendanceRecordId }))}
       onEdit={onEdit ? record => {
         const { person, ...attendance } = record;
         onEdit({ person, attendance: { ...attendance, observation: record.observation ?? null } });

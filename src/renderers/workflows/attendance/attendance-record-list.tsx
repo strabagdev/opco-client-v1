@@ -1,3 +1,6 @@
+import { filterAttendanceDayGroups } from "./attendance-day-search";
+import { AttendanceDaySearchControl } from "./attendance-day-search-control";
+import type { WorkflowSearchComparison } from "../../../lib/search-comparison";
 import { revisionCanonical } from "../../../lib/revision-receipts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -36,11 +39,11 @@ export async function copyAttendanceReference(id: string) {
 
 export type AttendanceGroupRead = { records: AttendanceReadRecord[]; complete: boolean; isCurrent?: () => boolean };
 export function AttendanceRecordList({ records, fields, statuses = [], scope, store, selectedRecordId, onEdit,
-  grouped = false, compact = false, totalCount, onLoadGroup, subjectConfig, subjectDefinition, onReadError, onPresentationDiagnostic, isCurrent }: {
+  grouped = false, compact = false, daySearch = false, searchComparison, totalCount, onLoadGroup, subjectConfig, subjectDefinition, onReadError, onPresentationDiagnostic, isCurrent }: {
   records: AttendanceReadRecord[]; fields: AttendanceContextField[]; statuses?: {optionId: string; label: string}[];
   scope: AttendancePresentationScope | null; store: AttendancePresentationStore;
   selectedRecordId?: string; onEdit?(record: AttendanceReadRecord): void;
-  grouped?: boolean; compact?: boolean; totalCount?: number;
+  grouped?: boolean; compact?: boolean; totalCount?: number; daySearch?: boolean; searchComparison?: WorkflowSearchComparison;
   onLoadGroup?(subjectId: string): Promise<AttendanceGroupRead | null>;
   subjectConfig?: unknown; subjectDefinition?: SubjectPresentationDefinition;
   onReadError?(message: string): void;
@@ -50,6 +53,11 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
   // Local and remote metadata may serialize the same properties in a different order.
   // Compare every value canonically; actual scope/definition changes still retire rows.
   const key = revisionCanonical([scope, records, fields, statuses, subjectConfig, subjectDefinition]);
+  const searchScope = revisionCanonical([scope, subjectConfig, subjectDefinition]);
+  const [search, setSearch] = useState({ scope: searchScope, current: isCurrent, text: "" });
+  const searchCurrent = search.scope === searchScope && search.current === isCurrent;
+  if (!searchCurrent) setSearch({ scope: searchScope, current: isCurrent, text: "" });
+  const query = searchCurrent ? search.text : "";
   const presentationScope = revisionCanonical([scope, fields, statuses, subjectConfig, subjectDefinition]);
   // Canonicalization compares values; it must not rewrite signed/fingerprinted metadata.
   // Publish the original snapshot only after commit, before the passive read effect.
@@ -90,14 +98,22 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
   const incomingIds = new Set(records.map(record => record.recordId));
   const current = compatible ? { ...compatible, rows: compatible.rows.filter(row =>
     [row.record.recordId, row.reference, row.serverId].some(id => id && incomingIds.has(id))) } : undefined;
-  if (records.length === 0) return null;
+  if (records.length === 0 && !daySearch) return null;
   const rowProps = (row: AttendanceRecordPresentation) => ({ row, compact,
     selected: Boolean(selectedRecordId && [row.record.recordId, row.reference, row.serverId].includes(selectedRecordId)),
     onEdit: onEdit ? () => onEdit(row.record) : undefined });
+  const groups = groupAttendancePresentations(current?.rows ?? []);
+  const visibleGroups = daySearch ? filterAttendanceDayGroups(groups, query, { subjectConfig, subjectDefinition,
+    comparison: searchComparison, sourceEntityTypeId: scope?.sourceEntityTypeId }) : groups;
+  const complete = totalCount !== undefined && current?.rows.length === totalCount;
   return <View style={s.list}>
+    {daySearch ? <AttendanceDaySearchControl value={query} onChange={text => { if (isCurrent?.() !== false) setSearch({ scope: searchScope, current: isCurrent, text }); }}
+      people={visibleGroups.length} records={visibleGroups.reduce((count, group) => count + group.rows.length, 0)}
+      partialPresentation={subjectConfig !== undefined && groups.some(group => !subjectPresentationView(group.subject, subjectConfig, subjectDefinition).complete)}
+      complete={complete || records.length === 0 && totalCount === 0} ready={Boolean(current) || records.length === 0 && totalCount === 0} /> : null}
     {!current ? <Text accessibilityLiveRegion="polite" style={s.hint}>Leyendo registros…</Text> : null}
     {current?.error && !onReadError ? <Text accessibilityRole="alert" style={s.hint}>{current.error}</Text> : null}
-    {grouped ? groupAttendancePresentations(current?.rows ?? []).map(group => <AttendanceRecordGroup
+    {grouped ? visibleGroups.map(group => <AttendanceRecordGroup
       key={revisionCanonical([scope, group.subject.id])} group={group} complete={current?.rows.length === totalCount}
       fields={fields} statuses={statuses} scope={scope} store={store} rowProps={rowProps}
       onLoad={onLoadGroup} subjectConfig={subjectConfig} subjectDefinition={subjectDefinition} onReadError={onReadError} isCurrent={isCurrent} />)

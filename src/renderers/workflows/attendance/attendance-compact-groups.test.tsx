@@ -97,6 +97,6 @@ describe("compact day groups, configured identity and existing exact-record acti
   it("keeps an empty day empty rather than fabricating a person or record count", () => {
     expect(distinctAttendancePresentations([])).toEqual([]);
     const source = readFileSync("src/renderers/workflows/attendance/attendance-record-list.tsx", "utf8");
-    expect(source).toContain("if (records.length === 0) return null;");
+    expect(source).toContain("if (records.length === 0 && !daySearch) return null;");
   });
 });

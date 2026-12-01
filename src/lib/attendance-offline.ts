@@ -1,3 +1,6 @@
+import type { PreparedAppViewDefinition } from "./app-view-definitions-cache";
+import type { AppView, AttendanceResponse } from "./opco-api";
+import { attendanceHistoryMode } from "./attendance-repetition";
 import {attendanceRepetitionMetadata, type AttendanceRepetitionCommand} from "./attendance-repetition";
 import { readAttendanceContextValue } from "./attendance-context-values";
 import {workflowWriteMetadata, type WorkflowWriteMetadata} from "./workflow-write-contract";
@@ -186,4 +189,42 @@ function readContextValues(extraValues: Record<string, EntityRecordValue> | unde
     ).map(([fieldId, value]) => [fieldId, readAttendanceContextValue(fields?.find(field => field.id === fieldId), value)])) as AttendanceContextValues;
 
   return Object.keys(contextValues).length > 0 ? contextValues : undefined;
+}
+
+/** Shared definition projection; this does not run preparation or certify coverage. */
+export function attendancePreparedDefinition(appView: AppView, attendanceConfig: AttendanceWorkflowConfig, response: AttendanceResponse): Extract<PreparedAppViewDefinition, {kind: "state-update"}> {
+  return {
+            appView,
+            dateFieldId: attendanceConfig.dateFieldId,
+            extraFields: (response.contextFields ?? []).map((field) => field.type === "RELATION" ? ({
+              ...field, active: true, key: field.key ?? field.id,
+            }) : ({
+              active: true,
+              id: field.id,
+              key: field.key ?? field.id,
+              name: field.name,
+              options: field.options.map((option) => ({
+                active: true,
+                id: option.optionId,
+                label: option.label,
+                order: option.order ?? 0,
+                value: option.value ?? option.optionId,
+              })),
+              required: field.required,
+              type: "SELECT" as const,
+            })),
+            historyMode: attendanceHistoryMode(attendanceConfig),
+            kind: "state-update",
+            workflowWriteContract: response.workflowWriteContract,
+            captureTime:response.captureTime,
+            operationalDayContract:response.operationalDayContract,
+            ...(response.codeSearchField ? { codeSearchField: response.codeSearchField } : {}),
+            ...(response.searchComparison ? { searchComparison: response.searchComparison } : {}),
+            ...(response.subjectPresentation ? {subjectPresentation:response.subjectPresentation}:{}),
+            sourceEntityTypeId: response.sourceEntityType.id,
+            stateFields: attendanceStateFields(response.statuses, attendanceConfig, response.stateFields?.find((field) => field.fieldId === attendanceConfig.statusFieldId)),
+            subjectFieldId: attendanceConfig.personFieldId,
+            targetEntityTypeId: response.targetEntityType.id,
+            uniqueness: "subject-date",
+          };
 }

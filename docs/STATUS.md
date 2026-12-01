@@ -1,3 +1,26 @@
+## Attendance — búsqueda en Registros del día — local, sin publicar — 2026-12-01
+
+Sobre fbbfb770 / 2026.12.01.1, filtro local independiente del ingreso. Reutiliza
+el conjunto diario existente, sus páginas verificadas y presentación compatible.
+Identificación con comparación configurada, texto sin mayúsculas/tildes, grupos
+completos por persona y conteos separados; cobertura parcial y presentación ausente
+se explican sin certificar ausencia remota. Cambiar fecha/ámbito/generación retira
+la consulta. Sin nuevos GET, preparación, observadores, persistencia o comandos.
+Contrato y rollback: [ATTENDANCE_DAY_SEARCH.md](ATTENDANCE_DAY_SEARCH.md).
+Validación: 104 dirigidas aprobadas; Chromium/OPFS con Core/auth/PostgreSQL locales
+reales, 137 registros y 35 coincidencias de una persona, cero escrituras desde UI.
+Reapertura offline, cobertura parcial simulada, toque/Tab/Enter y capturas claro/oscuro.
+La única suite general registra 2974 aprobadas, 2 vencidas y 100 opt-in omitidas.
+El par dirigido limpio pasa 2/2 en base y candidato; no explica los vencimientos ni
+cierra incidentes históricos. Logs fallidos y comparación inicial con carga concurrente
+se conservan en el backup de este lote. Los únicos cambios de código posteriores a
+la suite son imports sin uso/duplicados y la precisión del texto de datos parciales,
+acreditados por identidad AST, pruebas dirigidas y build final; no se repite la suite.
+El usuario aclaró el supuesto bloqueo manual: faltaba seleccionar Lote; no se
+continúa como regresión. Se conservan Attendance compacto, semáforo, PANEL, índices
+y candidatos. Sin commit/push/deploy ni cambios productivos. Los pendientes históricos,
+C-14, Safari/native, comprobación física y descargas aplazadas siguen separados.
+
 ## Cierre consolidado y C-14 — composición local para revisión — 2026-12-01
 
 Sobre dc4ce02e /2026.11.30.4 se componen exclusivamente b9e4cbdc (6/8) y

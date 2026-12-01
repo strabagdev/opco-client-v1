@@ -1,5 +1,4 @@
 import { isAnalysisExperience } from "./consultation-purpose";
-import {attendanceHistoryMode} from "./attendance-repetition";
 import {completeAttendanceDay} from "./attendance-day-pages";
 import { createPreparationRevisionRun, type PreparationRevisionApi } from "./preparation-revision-receipts";
 import { homePreparationDay, homePreparationProof, preparationSignature } from "./home-preparation-policy";
@@ -21,7 +20,7 @@ import {
 } from "./opco-api";
 import { OfflineRecordStore, refreshEntityRecordsCache, type RecordsRefreshDiagnostics } from "./offline-records";
 import { SyncTelemetryStore } from "./sync-telemetry";
-import { attendanceStateFields } from "./attendance-offline";
+import { attendancePreparedDefinition } from "./attendance-offline";
 import { cacheAttendanceRemoteSnapshot, attendancePreparationPeriod } from "./attendance-snapshot-cache";
 import { isStateUpdateCompatibleWorkflow, StateUpdateOfflineStore, type StateUpdateCurrentCoverageScope } from "./state-update-offline";
 import { prepareStateUpdateCurrent } from "./state-update-current-prewarm";
@@ -784,40 +783,7 @@ async function prewarmOneAppView({
         store.upsertAppViewDefinition(baseDefinitionInput({
           appView,
           contractId,
-          definition: {
-            appView,
-            dateFieldId: attendanceConfig.dateFieldId,
-            extraFields: (response.contextFields ?? []).map((field) => field.type === "RELATION" ? ({
-              ...field, active: true, key: field.key ?? field.id,
-            }) : ({
-              active: true,
-              id: field.id,
-              key: field.key ?? field.id,
-              name: field.name,
-              options: field.options.map((option) => ({
-                active: true,
-                id: option.optionId,
-                label: option.label,
-                order: option.order ?? 0,
-                value: option.value ?? option.optionId,
-              })),
-              required: field.required,
-              type: "SELECT" as const,
-            })),
-            historyMode: attendanceHistoryMode(attendanceConfig),
-            kind: "state-update",
-            workflowWriteContract: response.workflowWriteContract,
-            captureTime:response.captureTime,
-            operationalDayContract:response.operationalDayContract,
-            ...(response.codeSearchField ? { codeSearchField: response.codeSearchField } : {}),
-            ...(response.searchComparison ? { searchComparison: response.searchComparison } : {}),
-            ...(response.subjectPresentation ? {subjectPresentation:response.subjectPresentation}:{}),
-            sourceEntityTypeId: response.sourceEntityType.id,
-            stateFields: attendanceStateFields(response.statuses, attendanceConfig, response.stateFields?.find((field) => field.fieldId === attendanceConfig.statusFieldId)),
-            subjectFieldId: attendanceConfig.personFieldId,
-            targetEntityTypeId: response.targetEntityType.id,
-            uniqueness: "subject-date",
-          },
+          definition: attendancePreparedDefinition(appView, attendanceConfig, response),
           lastPreparedAt,
           ownerKey,
           status: "ready",
