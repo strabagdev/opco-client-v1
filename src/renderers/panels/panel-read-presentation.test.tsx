@@ -46,7 +46,7 @@ const props = (changes = {}) => ({ module, currentQueryKey: "query", page: 1, se
 describe("actual PANEL presentation components", () => {
   it("regression: labeled search and complete typed relation presentation with same commands", () => { const p = props(); const html = renderToStaticMarkup(<components.PanelModule {...p} />); expect(html).toContain('aria-label="Buscar registros"'); expect(html).toContain('aria-labelledby='); expect(html).toContain("Referencia sin etiqueta disponible"); expect(html).toContain("Identificador: unknown"); expect(html).toContain("Sin valor"); expect(html).toContain("Texto extenso ".repeat(100)); expect(p.onSearch).not.toHaveBeenCalled(); expect(p.onNextPage).not.toHaveBeenCalled(); });
   it("preserves empty/error/loading branches and pagination visibility", () => {
-    const empty = { ...dataset, rows: [] }; const html = renderToStaticMarkup(<components.PanelModule {...props({ state: { queryKey: "query", panel: { datasets: [empty] }, isLoading: false } })} />); expect(html).toContain("No hay datos para mostrar"); expect(html).not.toContain("Siguiente");
+    const empty = { ...dataset, rows: [], pagination: { ...dataset.pagination, total: 0, hasMore: false } }; const html = renderToStaticMarkup(<components.PanelModule {...props({ state: { queryKey: "query", panel: { datasets: [empty] }, isLoading: false } })} />); expect(html).toContain("No hay datos para mostrar"); expect(html).not.toContain("Siguiente");
     expect(renderToStaticMarkup(<components.PanelModule {...props({ state: { queryKey: "query", panel: null, error: "Error conservado" } })} />)).toContain("Error conservado");
     expect(renderToStaticMarkup(<components.PanelModule {...props({ state: undefined })} />)).toContain("Esperando datos");
   });
@@ -119,4 +119,13 @@ it("communicates unverified and revision-verified copies in the existing notice 
  expect(message(null,[{fromCache:true,offline:true}],true,false,1)).toBe("No fue posible actualizar el análisis.");
  expect(message(null,[{fromCache:true,offline:false}],true)).toBeNull();
  expect(message(null,[{fromCache:false,offline:false}],true,false,0,{message:"Reduce el período del informe"})).toBe("Reduce el período del informe");
+});
+
+// Empty pages do not certify an empty query while coverage or a recovery is pending.
+it("does not label a partial page, refresh or error as a definitive empty query", () => {
+ const empty={...dataset,rows:[],pagination:{page:1,pageSize:25,total:42,hasMore:true}};
+ for(const change of [{isLoading:false,error:null},{isLoading:true,error:null},{isLoading:false,error:"Fallo vigente"}]){
+  const html=renderToStaticMarkup(<components.PanelModule {...props({state:{queryKey:"query",panel:{datasets:[empty]},...change}})}/>);
+  expect(html).not.toContain("No hay datos para mostrar.");expect(html).toContain("No hay registros disponibles en esta página.");
+ }
 });

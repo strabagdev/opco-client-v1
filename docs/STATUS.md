@@ -1,3 +1,15 @@
+## PANEL — feedback de lectura en el cuerpo — local, sin publicar — 2026-12-02
+
+Base ea8ecd7c /2026.12.01.3. Proyección por dataset de los estados de consulta
+existentes fuera de la grilla: carga inicial circular, actualización compatible,
+vacío confirmado y fallo/selección requerida visibles. Conserva filtros y reserva
+el área configurada de resultados. Sólo retiene datos de la misma consulta, ámbito,
+generación autenticada y conexión continua; reconectar exige otra respuesta válida.
+No cambia transporte, revisión, recuperación, política offline, métricas ni corte
+del informe. Sin nueva cola, timer, preparación, consultas u observadores Web.
+Contrato y límites en [PANEL_BODY_FEEDBACK.md](PANEL_BODY_FEEDBACK.md).
+Sin commit/push/deploy, cambios productivos ni cierre de incidentes históricos.
+
 ## PANEL — distribución compacta de filtros e informe — local, 2026-12-01
 
 Sobre a64d98b2 /2026.12.01.2. Filas flexibles compartidas, modo y fechas compactos,

@@ -114,6 +114,7 @@ api.isAuthSessionCurrent ??= (generation:number) => generation === env.authGener
 function run(changes:any={}){Object.assign(env,changes);env.knownOffline=env.connectivityStatus==="offline";env.analysis=isAnalysisExperience(env.appView);env.datasetScopeKey=JSON.stringify([env.ownerKey,env.selectedContractId,env.appView.id,env.appView.configRevision??JSON.stringify(env.appView.config)]);
 const nextConnectionKey=JSON.stringify([env.datasetScopeKey,env.authGeneration,env.knownOffline]);
 if(connectionKey!==nextConnectionKey){connectionKey=nextConnectionKey;connectionVersion++;}
+env.readContextKey=JSON.stringify([env.datasetScopeKey,env.authGeneration,env.knownOffline,connectionVersion]);
 env.readScopeKey=JSON.stringify([env.datasetScopeKey,env.authGeneration,env.knownOffline,connectionVersion,env.datasetIdsKey,env.normalizedFiltersKey,env.pages,env.searchByDataset,env.retryVersion]);
 refs.readScopeRef.current=env.readScopeKey;
 let done!:Promise<void>;const active={...env,captureTask:(p:Promise<void>)=>{done=p;}};const cleanup=new Function(...Object.keys(active),"return ("+effectCode+")();")(...Object.values(active));return{done,cleanup};}
@@ -445,4 +446,28 @@ it("keeps a missing required filter actionable without reporting a request that 
  const a=f.run({configuredFilters:filters,normalizedFiltersKey:"{}",appView:{...view,config:{...view.config,filters}}});await a.done;activateVisibleRead();
  expect(api.getPanel).not.toHaveBeenCalled();expect(f.model.datasetStates.reportes.error).toContain("Selecciona Equipo");
  expect(publishVisibleRead(visibleReadReport(f))).toBeNull();expect(getExperienceActivitySnapshot().errorCode).toBeNull();a.cleanup();
+});
+
+// Same actual renderer effect, real isolated SQLite; API/auth are synthetic.
+it("body feedback regression: same-query refresh keeps compatible analysis data until its valid response",async()=>{
+ const held=deferred<PanelResponse>(),entered=deferred();
+ const api={getPanel:vi.fn().mockResolvedValueOnce(panel("first")).mockImplementationOnce(()=>{entered.resolve();return held.promise;})};
+ const f=rendererFixture(api),first=f.run();await first.done;first.cleanup();
+ const saved=f.model.datasetStates.reportes.panel;
+ const refresh=f.run({retryVersion:1});await entered.promise;
+ try {expect(f.model.datasetStates.reportes).toMatchObject({isLoading:true,panel:saved});}
+ finally {held.resolve(panel("refreshed"));await refresh.done;refresh.cleanup();}
+ expect(f.model.datasetStates.reportes.panel.datasets[0].rows[0].values.code).toBe("refreshed");
+ expect(api.getPanel).toHaveBeenCalledTimes(2);expect(await db.getAllAsync("SELECT * FROM pending_operations")).toEqual([]);
+});
+it.each([{normalizedFiltersKey:JSON.stringify({equipo:"other"})},{authGeneration:2},{connectivityStatus:"offline"}])("body feedback does not reuse data after a real query/session/connection change %s",async(change)=>{
+ const held=deferred<PanelResponse>(),entered=deferred();
+ const api={getPanel:vi.fn().mockResolvedValueOnce(panel("first")).mockImplementationOnce(()=>{entered.resolve();return held.promise;})};
+ const f=rendererFixture(api),first=f.run();await first.done;first.cleanup();
+ const next=f.run(change);
+ if(change.connectivityStatus){await next.done;expect(f.model.datasetStates.reportes.panel).toBeNull();next.cleanup();return;}
+ await entered.promise;
+ try {expect(f.model.datasetStates.reportes).toMatchObject({isLoading:true,panel:null});}
+ finally {held.resolve(panel("new"));await next.done;next.cleanup();}
+ expect(await db.getAllAsync("SELECT * FROM pending_operations")).toEqual([]);
 });

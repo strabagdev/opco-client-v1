@@ -1,5 +1,6 @@
 import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { PanelReportActions } from "./PanelReportActions";
+import { PanelReadFeedback, panelReadFeedbackItem } from "./PanelReadFeedback";
 import { PanelPeriodInput } from "./PanelPeriodInput";
 import { FormControl, FormRow } from "../../components/form-layout";
 import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE, ANALYSIS_UPDATE_NOTICE } from "../../lib/consultation-purpose";
@@ -57,6 +58,7 @@ import {
 } from "./panel-renderer-logic";
 
 type DatasetState = {
+  readContextKey?: string;
   readGeneration?: string;
   error: string | null;
   errorCode: string | null;
@@ -135,6 +137,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
   const normalizedFilters = useMemo(() => normalizePanelFilters(filters, filterInputs), [filterInputs, filters]);
   const datasetIdsKey = activeDatasetIds.join(DATASET_KEY_SEPARATOR);
   const normalizedFiltersKey = JSON.stringify(normalizedFilters);
+  const readContextKey = JSON.stringify([datasetScopeKey, authGeneration, knownOffline, readConnection.version]);
   const readScopeKey = JSON.stringify([datasetScopeKey, authGeneration, knownOffline,
     readConnection.version, datasetIdsKey, normalizedFiltersKey, pages, searchByDataset, retryVersion]);
   const readScopeRef = useRef(readScopeKey);
@@ -279,6 +282,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
           queryKey: null,
           scopeKey: datasetScopeKey,
               readGeneration: readScopeKey,
+              readContextKey,
           syncedAt: null,
         }])));
         return;
@@ -303,7 +307,8 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
           setDatasetStates((current) => ({ ...current, [datasetId]: {
             error: `Selecciona ${missingFilters.map((filter) => filter.label || filter.id).join(", ")}.`,
             errorCode: null, fromCache: false, offline: false, isLoading: false, panel: null, queryKey, scopeKey: datasetScopeKey,
-              readGeneration: readScopeKey, syncedAt: null,
+              readGeneration: readScopeKey,
+              readContextKey, syncedAt: null,
           } }));
           continue;
         }
@@ -312,7 +317,8 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
           continue;
         }
 
-        const hasCompatiblePanel = Boolean(previous?.panel && previous.queryKey === queryKey);
+        const hasCompatiblePanel = Boolean(previous?.panel && previous.queryKey === queryKey &&
+          (!analysis || previous.readContextKey === readContextKey));
 
         setDatasetStates((current) => ({
           ...current,
@@ -322,10 +328,11 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
             fromCache: hasCompatiblePanel ? previous?.fromCache ?? false : false,
             offline: hasCompatiblePanel ? previous?.offline ?? false : false,
             isLoading: true,
-            panel: !analysis && hasCompatiblePanel ? previous?.panel ?? null : null,
+            panel: hasCompatiblePanel ? previous?.panel ?? null : null,
             queryKey,
             scopeKey: datasetScopeKey,
               readGeneration: readScopeKey,
+              readContextKey,
             syncedAt: previous?.queryKey === queryKey ? previous.syncedAt : null,
           },
         }));
@@ -378,6 +385,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
               queryKey,
               scopeKey: resultScopeKey,
               readGeneration: readScopeKey,
+              readContextKey,
               syncedAt: result.syncedAt,
             },
             ...(executedDatasetId && executedDatasetId !== datasetId
@@ -392,6 +400,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
                     queryKey,
                     scopeKey: resultScopeKey,
               readGeneration: readScopeKey,
+              readContextKey,
                     syncedAt: result.syncedAt,
                   },
                 }
@@ -416,6 +425,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
               queryKey,
               scopeKey: datasetScopeKey,
               readGeneration: readScopeKey,
+              readContextKey,
               syncedAt: previous?.queryKey === queryKey ? previous.syncedAt : null,
             },
           }));
@@ -435,6 +445,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
     authGeneration,
     analysis,
     readScopeKey,
+    readContextKey,
     datasetIdsKey,
     definitionCache,
     configuredFilters,
@@ -458,8 +469,14 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
   }), [configuredColumns, configuredRowHeight, modules, width]);
   const isOffline = knownOffline;
   const liveDatasetStates = Object.values(datasetStates).filter((state) => state.scopeKey === datasetScopeKey);
-  const resultsVisible = !analysis || !knownOffline && liveDatasetStates.length > 0 &&
-    liveDatasetStates.every(state => !state.isLoading && !state.error && state.readGeneration === readScopeKey);
+  const resultsVisible = !analysis || !knownOffline && activeDatasetIds.every(datasetId => {
+    const state = datasetStates[datasetId];
+    const queryKey = panelDatasetQueryKey({ filters: normalizedFilters,
+      page: pages[datasetId] ?? 1, pageSize: configuredPageSize(appView, null, datasetId),
+      search: searchByDataset[datasetId]?.trim() ?? "" });
+    return state?.scopeKey === datasetScopeKey && state.readContextKey === readContextKey &&
+      state.queryKey === queryKey && Boolean(state.panel) && !state.error;
+  });
   const reportScope=JSON.stringify([datasetScopeKey,authGeneration,knownOffline,normalizedFiltersKey,searchByDataset,latestPanel?.configRevision,resultsVisible]);
   const reportCurrent=reportActivity.scope===reportScope?reportActivity:null;
   // Reuse exact dataset query keys for the visible read status only. Results,
@@ -469,9 +486,22 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
     const currentQueryKey = panelDatasetQueryKey({ filters: normalizedFilters,
       page: pages[datasetId] ?? 1, pageSize: configuredPageSize(appView, null, datasetId),
       search: searchByDataset[datasetId]?.trim() ?? "" });
-    return state?.scopeKey === datasetScopeKey && state.queryKey === currentQueryKey ? [state] : [];
+    return state?.scopeKey === datasetScopeKey && state.readContextKey === readContextKey && state.queryKey === currentQueryKey ? [state] : [];
   });
   const reportedFailures = reportedDatasetStates.filter(state => state.errorCode);
+  const bodyReadFeedback = activeDatasetIds.map(datasetId => {
+    const queryKey = panelDatasetQueryKey({ filters: normalizedFilters,
+      page: pages[datasetId] ?? 1, pageSize: configuredPageSize(appView, null, datasetId),
+      search: searchByDataset[datasetId]?.trim() ?? "" });
+    const state = datasetStates[datasetId];
+    const current = state?.scopeKey === datasetScopeKey && state.readContextKey === readContextKey && state.queryKey === queryKey ? state : undefined;
+    const missing = missingRequiredPanelFilters(configuredFilters, appView.config.datasets?.find(item => item.id === datasetId), normalizedFilters);
+    const title = modules.filter(module => module.datasetId === datasetId).map(module => module.title ?? module.id).join(" · ");
+    return panelReadFeedbackItem(datasetId, title || "Información del panel", missing.length ? {
+      error: `Selecciona ${missing.map(filter => filter.label || filter.id).join(", ")}.`,
+      errorCode: null, isLoading: false, panel: null,
+    } : current);
+  });
   useExperienceActivityReporter(appView, {
     retainPreviousError: false,
     notice: [reportCurrent?.message,analysis ? knownOffline ? ANALYSIS_OFFLINE_NOTICE : reportedFailures.length ? ANALYSIS_UPDATE_NOTICE : null : null, calendarIssue, !analysis && reportedDatasetStates.some(state => state.fromCache && state.offline)
@@ -533,6 +563,9 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
         <Text style={styles.subtitle}>Datos del servidor. No incluye operaciones pendientes de sincronización.</Text>
       ) : null}
 
+      {reportVisible !== reportScope ? <View testID="panel-results" style={{ minHeight: Number(moduleLayoutPlan.containerStyle.height ??
+        moduleLayoutPlan.modules.reduce((height, module) => height + Number(moduleLayoutPlan.moduleStyles[module.id].minHeight ?? 0), 0)) + bodyReadFeedback.length * 44 }}>
+      <PanelReadFeedback items={bodyReadFeedback} />
       {analysis && !resultsVisible && reportedFailures.length > 0 ? <View accessibilityRole="alert" testID="panel-read-error" style={styles.stateBox}>
         {Array.from(new Set(reportedFailures.map(state => state.error).filter(Boolean))).map(message => <Text key={message} style={styles.stateText}>{message}</Text>)}
         <FormActions><FormAction label="Reintentar" disabled={reportedDatasetStates.some(state => state.isLoading)}
@@ -551,6 +584,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
           >
             <PanelModule
               knownOffline={knownOffline}
+              showLoadingFeedback={false}
               module={module}
               frameHeight={Number(moduleLayoutPlan.moduleStyles[module.id].height ?? moduleLayoutPlan.moduleStyles[module.id].minHeight) - 12}
               onNextPage={() => setPages((current) => ({ ...current, [module.datasetId]: (current[module.datasetId] ?? 1) + 1 }))}
@@ -572,6 +606,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
             />
           </View>
         ))}
+      </View> : null}
       </View> : null}
     </ScrollView>
   );
@@ -689,6 +724,7 @@ function PanelModuleFrame({ isTable, isKpi, frameHeight, children }: { isTable: 
 }
 
 function PanelModule({
+  showLoadingFeedback = true,
   currentQueryKey,
   knownOffline,
   frameHeight,
@@ -702,6 +738,7 @@ function PanelModule({
   state,
 }: {
   currentQueryKey: string;
+  showLoadingFeedback?: boolean;
   knownOffline: boolean;
   /** Existing configured module height minus its unchanged 6px outer padding per side. */
   frameHeight?: number;
@@ -750,6 +787,7 @@ function PanelModule({
           offline={offline}
           onRetry={onRetry}
           title={moduleTitle}
+          showLoadingFeedback={showLoadingFeedback}
         />
       ) : (!currentState || currentState.isLoading) && !dataset ? (
         <View style={styles.stateBox}>
@@ -766,10 +804,11 @@ function PanelModule({
         <PanelState message="Este módulo necesita configuración." />
       ) : (
         <>
-          {currentState?.isLoading ? <ReadLoadingState mode="refresh" /> : null}
+          {showLoadingFeedback && currentState?.isLoading ? <ReadLoadingState mode="refresh" /> : null}
           {currentState?.error ? <View style={styles.inlineError}><Text style={styles.stateText}>{currentState.error}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={styles.actionButton}><Text style={styles.actionButtonText}>Reintentar</Text></Pressable></View> : null}
           {dataset.rows.length === 0 ? (
-        <PanelState message="No hay datos para mostrar." />
+        <PanelState message={!currentState?.error && !currentState?.isLoading && dataset.pagination.total === 0 && !dataset.pagination.hasMore
+          ? "No hay datos para mostrar." : "No hay registros disponibles en esta página."} />
           ) : (
             <>
           <PanelTable table={table} dataset={dataset} module={module} />
@@ -795,6 +834,7 @@ function isPanelTableModule(module: PanelModuleConfig): module is PanelTableModu
 }
 
 function PanelKpi({
+  showLoadingFeedback = true,
   error,
   isLoading,
   kpi,
@@ -803,6 +843,7 @@ function PanelKpi({
   title,
 }: {
   error: string | null;
+  showLoadingFeedback?: boolean;
   isLoading: boolean;
   kpi: ReturnType<typeof buildPanelKpiModel>;
   offline: boolean;
@@ -855,7 +896,7 @@ function PanelKpi({
       showsVerticalScrollIndicator
       style={styles.kpiCardViewport}
     >
-      {isLoading ? <ReadLoadingState mode="refresh" /> : null}
+      {showLoadingFeedback && isLoading ? <ReadLoadingState mode="refresh" /> : null}
       {error ? <View style={styles.inlineError}><Text style={styles.stateText}>{error}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={styles.actionButton}><Text style={styles.actionButtonText}>Reintentar</Text></Pressable></View> : null}
       <View style={[styles.kpiValueArea, Platform.OS === "web" ? ({ containerType: "inline-size" } as never) : null]}>
         <ScrollView
