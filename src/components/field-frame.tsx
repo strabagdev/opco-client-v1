@@ -7,6 +7,7 @@ type Props = {
   label: string;
   labelId: string;
   required?: boolean;
+  showRequiredLabel?: boolean;
   description?: string;
   descriptionId?: string;
   error?: string;
@@ -16,10 +17,10 @@ type Props = {
 };
 
 /** Receives existing accessibility IDs. Control values, focus and events remain caller-owned. */
-export function FieldFrame({ label, labelId, required, description, descriptionId, error, errorId, disabled = false, children }: Props) {
+export function FieldFrame({ label, labelId, required, showRequiredLabel = true, description, descriptionId, error, errorId, disabled = false, children }: Props) {
   const [focused, setFocused] = useState(false);
   return <View testID="field-frame" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={s.frame}>
-    <Text nativeID={labelId} style={[s.label, disabled && s.disabled, focused && !disabled && s.focused, !!error && s.invalid]}>{label}{required ? " (obligatorio)" : ""}</Text>
+    <Text nativeID={labelId} style={[s.label, disabled && s.disabled, focused && !disabled && s.focused, !!error && s.invalid]}>{label}{required && showRequiredLabel ? " (obligatorio)" : ""}</Text>
     {description ? <Text nativeID={descriptionId} style={s.description}>{description}</Text> : null}
     {children}
     {error ? <Text nativeID={errorId} accessibilityRole="alert" style={s.error}>{error}</Text> : null}

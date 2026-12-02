@@ -1,3 +1,12 @@
+## PANEL — textos compactos y ayudas contextuales — local, 2026-12-02
+
+Base c2019d02 /2026.12.02.1. Consulta/Fecha sin sufijo visual obligatorio en filtros
+DATE (required y validación conservados), origen y límites en ayudas por foco/toque,
+feedback activo sin enumeración de módulos ya cargados. Cargando…/Actualizando…;
+configuración y cálculos intactos. Contrato en [PANEL_COPY.md](PANEL_COPY.md).
+El título histórico corto se propone por separado, sin aplicar configuración.
+Sin commit/push/deploy ni cambios productivos; pendientes históricos preservados.
+
 ## PANEL — feedback de lectura en el cuerpo — local, sin publicar — 2026-12-02
 
 Base ea8ecd7c /2026.12.01.3. Proyección por dataset de los estados de consulta

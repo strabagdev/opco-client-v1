@@ -1,3 +1,4 @@
+import { InlineHelp } from "../../components/inline-help";
 import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { PanelReportActions } from "./PanelReportActions";
 import { PanelReadFeedback, panelReadFeedbackItem } from "./PanelReadFeedback";
@@ -496,7 +497,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
     const state = datasetStates[datasetId];
     const current = state?.scopeKey === datasetScopeKey && state.readContextKey === readContextKey && state.queryKey === queryKey ? state : undefined;
     const missing = missingRequiredPanelFilters(configuredFilters, appView.config.datasets?.find(item => item.id === datasetId), normalizedFilters);
-    const title = modules.filter(module => module.datasetId === datasetId).map(module => module.title ?? module.id).join(" · ");
+    const title = appView.config.datasets?.find(dataset => dataset.id === datasetId)?.name ?? "Consulta de datos";
     return panelReadFeedbackItem(datasetId, title || "Información del panel", missing.length ? {
       error: `Selecciona ${missing.map(filter => filter.label || filter.id).join(", ")}.`,
       errorCode: null, isLoading: false, panel: null,
@@ -533,7 +534,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
 
   if (analysis && knownOffline) return <AnalysisOfflineContent name={appView.name} />;
 
-  const filterControls = filters.length > 0 ? <PanelFilters
+  const filterControls = <>{filters.length > 0 ? <PanelFilters
           filters={filters}
           fields={filterFields}
           metadataError={filterMetadataError}
@@ -544,7 +545,10 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
             setPages(Object.fromEntries(datasetIds.map((datasetId) => [datasetId, 1])));
           }}
           values={filterInputs}
-        /> : null;
+        /> : null}
+        {appView.config.datasets?.some(dataset => dataset.groupBy || dataset.relationCounts?.length) ? <InlineHelp testID="panel-data-origin" label="Datos sincronizados"
+          detail="Información recibida por Core. No incluye operaciones pendientes de sincronización. Esta etiqueta describe el origen, no confirma que la consulta esté actualizada." /> : null}
+        </>;
   const refreshAction = analysis ? <FormAction label="Actualizar" disabled={knownOffline || liveDatasetStates.some(state => state.isLoading)}
           onPress={() => setRetryVersion(version => version + 1)} /> : null;
 
@@ -559,13 +563,10 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
       {appView.config.reporting?.enabled ? <PanelReportActions appView={appView} api={api} token={token} contractId={selectedContractId} scope={reportScope}
         offline={knownOffline} blocked={!resultsVisible} filters={normalizedFilters} searchByDataset={searchByDataset} revision={latestPanel?.configRevision??appView.configRevision} limits={latestPanel?.reporting?.limits}
         controls={filterControls} leadingActions={refreshAction} onActivity={setReportActivity} onVisible={setReportVisible}/> : <FormRow>{filterControls}{refreshAction ? <FormActions>{refreshAction}</FormActions> : null}</FormRow>}
-      {appView.config.datasets?.some(dataset => dataset.groupBy || dataset.relationCounts?.length) ? (
-        <Text style={styles.subtitle}>Datos del servidor. No incluye operaciones pendientes de sincronización.</Text>
-      ) : null}
 
       {reportVisible !== reportScope ? <View testID="panel-results" style={{ minHeight: Number(moduleLayoutPlan.containerStyle.height ??
         moduleLayoutPlan.modules.reduce((height, module) => height + Number(moduleLayoutPlan.moduleStyles[module.id].minHeight ?? 0), 0)) + bodyReadFeedback.length * 44 }}>
-      <PanelReadFeedback items={bodyReadFeedback} />
+      <PanelReadFeedback items={bodyReadFeedback} resultsVisible={resultsVisible} />
       {analysis && !resultsVisible && reportedFailures.length > 0 ? <View accessibilityRole="alert" testID="panel-read-error" style={styles.stateBox}>
         {Array.from(new Set(reportedFailures.map(state => state.error).filter(Boolean))).map(message => <Text key={message} style={styles.stateText}>{message}</Text>)}
         <FormActions><FormAction label="Reintentar" disabled={reportedDatasetStates.some(state => state.isLoading)}
@@ -647,6 +648,7 @@ function PanelFilters({
               onChange={next => onChange(filter.id, String(next))} />
           ) : <RecordFieldInput
             presentation="form"
+            showRequiredLabel={field.type !== "DATE"}
             field={{ ...field, required: filter.required ?? false }}
             onChange={(next) => onChange(filter.id, typeof next === "string" ? next : "")}
             onRelationSearch={target ? (search) => onRelationSearch(target, search) : undefined}

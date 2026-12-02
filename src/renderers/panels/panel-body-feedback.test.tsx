@@ -15,7 +15,7 @@ const draw = (...items: ReturnType<typeof item>[]) => renderToStaticMarkup(<Pane
 describe("PANEL body read feedback", () => {
   it("shows a circular initial read in the body, with polite text and reduced motion CSS", () => {
     const html = draw(item());
-    expect(html).toContain("Cargando información…"); expect(html).toContain('data-testid="panel-read-spinner"');
+    expect(html).toContain("Cargando…"); expect(html).toContain('data-testid="panel-read-spinner"');
     expect(html).toContain('aria-live="polite"'); expect(html).toContain("prefers-reduced-motion:reduce");
     expect(html).toContain("animation:none!important"); expect(html).not.toContain("No hay registros");
   });
@@ -33,7 +33,7 @@ describe("PANEL body read feedback", () => {
     const failure = item({ ...state, panel: null, error: "Error conservado", errorCode: "PANEL_READ_FAILED" });
     const loading = { ...item(), id: "held", title: "Lectura retenida" };
     const html = draw(item(state), failure, loading);
-    expect(html).toContain("Error conservado"); expect(html).toContain("Cargando información…"); expect(html).toContain("Lectura retenida");
+    expect(html).toContain("Error conservado"); expect(html).toContain("Cargando…"); expect(html).toContain("Lectura retenida");
     expect(draw({ ...failure, recovering: true })).toContain("Actualizando…");
     expect(draw(item({ ...state, error: "Selecciona fecha" }))).not.toContain("No hay registros");
   });
@@ -42,4 +42,12 @@ describe("PANEL body read feedback", () => {
     expect(html).toContain("Esperando datos…"); expect(html).not.toContain('data-testid="panel-read-spinner"');
     expect(renderToStaticMarkup(<ReadLoadingState mode="refresh" />)).toContain("Actualizando este módulo…");
   });
+});
+
+it("does not enumerate successful modules or repeat empty results already shown by the grid", () => {
+ const ready = { id:"first",title:"Título configurado que debe quedarse en el módulo",kind:"ready" as const };
+ expect(renderToStaticMarkup(<PanelReadFeedback items={[ready]} resultsVisible />)).toBe("");
+ expect(renderToStaticMarkup(<PanelReadFeedback items={[item(state)]} resultsVisible />)).toBe("");
+ const html=renderToStaticMarkup(<PanelReadFeedback items={[ready,{id:"second",title:"Otra consulta",kind:"initial"}]} resultsVisible={false}/>);
+ expect(html).not.toContain(ready.title);expect(html).toContain("Otra consulta");expect(html).toContain("Cargando…");
 });

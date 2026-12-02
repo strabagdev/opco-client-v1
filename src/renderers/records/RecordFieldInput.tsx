@@ -18,6 +18,8 @@ import { DateFieldInput, DateTimeFieldInput, TimeFieldInput } from "./temporal-i
 type FieldInputProps = {
   /** Form grouping is opt-in; legacy composition remains the default. */
   presentation?: "legacy" | "form";
+  /** Visual suffix only; the field and control keep their required semantics. */
+  showRequiredLabel?: boolean;
   error?: string;
   field: EntityField;
   onBlur?(): void;
@@ -34,6 +36,7 @@ type FieldInputProps = {
 
 export function RecordFieldInput({
   presentation = "legacy",
+  showRequiredLabel = true,
   error,
   field,
   onBlur,
@@ -54,7 +57,7 @@ export function RecordFieldInput({
       <>
         <Text style={styles.unsupported}>Este tipo de campo todavia no se puede editar: {field.type}.</Text>
       </>
-    ));
+    ), showRequiredLabel);
   }
 
   if (field.type === "BOOLEAN") {
@@ -75,7 +78,7 @@ export function RecordFieldInput({
           <Text style={[styles.optionText, selected && styles.optionTextSelected, presentation === "form" && formStyles.booleanText]}>{selected ? "Sí" : "No"}</Text>
         </Pressable>
       </>
-    ));
+    ), showRequiredLabel);
   }
 
   if (field.type === "SELECT" || field.type === "MULTISELECT") {
@@ -89,13 +92,14 @@ export function RecordFieldInput({
           options={[...(field.options ?? [])].sort((a, b) => a.order - b.order).map(option => ({ value: option.value, label: option.label, disabled: option.active === false }))}
           onChange={onChange} />
       </>
-    ));
+    ), showRequiredLabel);
   }
 
   if (field.type === "RELATION") {
     return (
       <RelationFieldInput
         presentation={presentation}
+        showRequiredLabel={showRequiredLabel}
         error={error}
         field={field}
         onChange={onChange}
@@ -126,7 +130,7 @@ export function RecordFieldInput({
           <DateTimeFieldInput {...a11y.accessibility} label={field.name} onChange={onChange} required={field.required} value={textValue} />
         ) : null}
       </>
-    ));
+    ), showRequiredLabel);
   }
 
   const multiline = field.type === "TEXTAREA";
@@ -149,11 +153,12 @@ export function RecordFieldInput({
       />
       {field.type === "DECIMAL" && decimalPlaces(field.config) !== undefined ? <Text style={styles.help}>Máximo {decimalPlaces(field.config)} decimales; sin redondeo automático.</Text> : null}
       </>
-    ));
+    ), showRequiredLabel);
 }
 
 function RelationFieldInput({
   presentation,
+  showRequiredLabel = true,
   error,
   field,
   onChange,
@@ -167,6 +172,7 @@ function RelationFieldInput({
   value,
 }: {
   presentation: "legacy" | "form";
+  showRequiredLabel?: boolean;
   error?: string;
   field: EntityField;
   onChange(value: string | boolean | string[]): void;
@@ -239,14 +245,14 @@ function RelationFieldInput({
         <Text style={styles.fieldError}>Este campo de relacion no tiene un catalogo configurado.</Text>
       )}
       </>
-    ));
+    ), showRequiredLabel);
 }
 
 /** Pure composition helper, never a component declared inside render. */
-function recordFieldFrame(presentation: "legacy" | "form", field: EntityField, a11y: ReturnType<typeof useFieldAccessibility>, error: string | undefined, children: ReactNode) {
-  if (presentation === "form") return <FieldFrame label={field.name} labelId={a11y.labelId} required={field.required} errorId={a11y.errorId} error={error}>{children}</FieldFrame>;
+function recordFieldFrame(presentation: "legacy" | "form", field: EntityField, a11y: ReturnType<typeof useFieldAccessibility>, error: string | undefined, children: ReactNode, showRequiredLabel = true) {
+  if (presentation === "form") return <FieldFrame label={field.name} labelId={a11y.labelId} required={field.required} showRequiredLabel={showRequiredLabel} errorId={a11y.errorId} error={error}>{children}</FieldFrame>;
   return <View style={styles.fieldGroup}>
-    <Text nativeID={a11y.labelId} style={styles.label}>{field.name}{field.required ? " (obligatorio)" : ""}</Text>
+    <Text nativeID={a11y.labelId} style={styles.label}>{field.name}{field.required && showRequiredLabel ? " (obligatorio)" : ""}</Text>
     {children}
     <FieldError id={a11y.errorId} error={error} />
   </View>;

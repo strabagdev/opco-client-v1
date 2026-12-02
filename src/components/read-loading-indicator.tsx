@@ -7,7 +7,7 @@ import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, Text, View 
 export function ReadLoadingState({ compact = false, circular = false, mode }: { compact?: boolean; circular?: boolean; mode: "initial" | "refresh" }) {
   return <View accessibilityLiveRegion="polite" style={[styles.container, compact ? styles.compact : null, circular ? styles.row : null]}>
     {circular ? <ReadSpinner /> : null}
-    <Text style={styles.label}>{circular ? mode === "initial" ? "Cargando información…" : "Actualizando…" : mode === "initial" ? "Esperando datos…" : "Actualizando este módulo…"}</Text>
+    <Text style={styles.label}>{circular ? mode === "initial" ? "Cargando…" : "Actualizando…" : mode === "initial" ? "Esperando datos…" : "Actualizando este módulo…"}</Text>
   </View>;
 }
 

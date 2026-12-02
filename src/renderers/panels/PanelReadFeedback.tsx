@@ -28,22 +28,24 @@ export function panelReadFeedbackItem(id: string, title: string, state: {
 }
 
 /** Always outside the results gate; reserve one status row per configured dataset. */
-export function PanelReadFeedback({ items }: { items: PanelReadFeedbackItem[] }) {
+export function PanelReadFeedback({ items, resultsVisible = false }: { items: PanelReadFeedbackItem[]; resultsVisible?: boolean }) {
+  const visible = items.filter(item => item.kind !== "ready" && !(resultsVisible && item.kind === "empty"));
+  if (!visible.length) return null;
   return <View testID="panel-read-feedback" style={s.container}>
-    {items.map(item => <View key={item.id} testID={`panel-read-feedback-${item.id}`}
+    {visible.map(item => <View key={item.id} testID={`panel-read-feedback-${item.id}`}
       accessibilityLiveRegion="polite" style={s.slot}>
-      {items.length > 1 ? <Text style={s.title}>{item.title}</Text> : null}
       {item.recovering ? <ReadLoadingState circular compact mode="refresh" /> : null}
       {item.kind === "initial" || item.kind === "refresh" ? <ReadLoadingState circular compact mode={item.kind} />
         : <Text style={[s.message, item.kind === "error" && s.error]}>{item.kind === "empty" ? "No hay registros para esta consulta."
           : item.kind === "ready" ? "" : item.message}</Text>}
+      {items.length > 1 ? <Text style={s.title}>· {item.title}</Text> : null}
     </View>)}
   </View>;
 }
 
 const s = StyleSheet.create({
-  container: { gap: 4, paddingVertical: 4 },
-  slot: { minHeight: 44, justifyContent: "center", gap: 2 },
+  container: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, paddingVertical: 4 },
+  slot: { minHeight: 28, flexDirection: "row", alignItems: "center", flexWrap: "wrap", maxWidth: "100%", gap: 4 },
   title: { color: colors.textSecondary, fontSize: 13, fontWeight: "600" },
   message: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   error: { color: colors.danger },

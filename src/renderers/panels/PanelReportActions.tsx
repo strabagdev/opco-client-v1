@@ -6,6 +6,7 @@ import type {OpcoApi} from "../../lib/opco-api";
 import {assertPanelReportPacket,panelReportBlob,panelReportCellLabel,panelReportDateTimeLabel,panelReportFilterLabels,panelReportMetricGroups,panelReportPeriodLabel,panelReportScopeLabel,type PanelReportPacket} from "../../lib/panel-report";
 import {FormAction,FormActions} from "../../components/form-actions";
 import {ReadFieldList} from "../../components/read-field-list";
+import {InlineHelp} from "../../components/inline-help";
 import {FormRow} from "../../components/form-layout";
 
 type Props={appView:PanelAppView;api:OpcoApi;token:string|null;contractId:string|null;scope:string;offline:boolean;blocked:boolean;filters:Record<string,unknown>;searchByDataset:Record<string,string>;revision?:string;limits?:NonNullable<PanelResponse["reporting"]>["limits"];controls?:ReactNode;leadingActions?:ReactNode;onActivity(value:{scope:string;active:boolean;message:string|null}):void;onVisible(scope:string|null):void};
@@ -33,11 +34,11 @@ export function PanelReportActions({appView,api,token,contractId,scope,offline,b
  }
  const tableRows=packet?.report.tables.reduce((n,t)=>n+t.rows.length,0)??0;
  return <View testID="panel-report" style={{gap:12,paddingVertical:12}}>
-  <FormRow testID="panel-report-controls">{controls}<FormActions>{leadingActions}<FormAction label={packet?"Regenerar informe":"Descargar"} busy={active} busyLabel="Preparando informe completo…" disabled={!focused||offline||blocked||active||!revision||!limits||Platform.OS!=="web"} onPress={()=>void prepare()}/>
+  <FormRow testID="panel-report-controls">{controls}<View style={{minWidth:0,maxWidth:"100%",flexShrink:1}}><FormActions>{leadingActions}<FormAction label={packet?"Regenerar informe":"Descargar"} busy={active} busyLabel="Preparando informe completo…" disabled={!focused||offline||blocked||active||!revision||!limits||Platform.OS!=="web"} onPress={()=>void prepare()}/>
+   {limits?<InlineHelp testID="panel-download-limits" label="Límites de descarga" detail={`Hasta ${limits.maxRows} filas de detalle, ${limits.maxPdfPages} páginas PDF y ${Math.floor(limits.maxBytes/1024/1024)} MiB. Si se excede, reduce el período o los filtros. No se truncan resultados.`}/>:null}
    {active?<FormAction label="Cancelar preparación" variant="secondary" onPress={()=>{request.current++;setState({scope,packet:null,active:false,message:null});onVisible(null);}}/>:null}
    {packet?.files.map(file=><FormAction key={file.format} label={file.format==="XLSX"?"Descargar Excel":"Descargar PDF"} onPress={()=>void download(file.format)}/>)}
-  </FormActions></FormRow>
-  {limits?<Text>Informe online: hasta {limits.maxRows} filas de detalle, {limits.maxPdfPages} páginas PDF y {Math.floor(limits.maxBytes/1024/1024)} MiB. Si se excede, reduce el período o los filtros. No se truncan resultados.</Text>:null}
+  </FormActions></View></FormRow>
   {Platform.OS!=="web"?<Text>La descarga de archivos está disponible en Client Web.</Text>:null}
   {packet?<View testID="panel-report-preview" style={{gap:12}}><Text style={{fontWeight:"700"}}>Vista previa del informe · corte fijo · {panelReportPeriodLabel(packet.report.period)}</Text>
    <Text>Corte: {panelReportDateTimeLabel(packet.report.cutUtc,packet.report.timeZone)} · {packet.report.timeZone}</Text>
