@@ -11,6 +11,7 @@ import type { PanelDataset, PanelModuleConfig } from "../../lib/opco-api";
 import { FieldFrame } from "../../components/field-frame";
 import { useFieldAccessibility } from "../../components/field-accessibility";
 import { FormAction, FormActions } from "../../components/form-actions";
+import { FormControl } from "../../components/form-layout";
 import { RecordFieldInput } from "../records/RecordFieldInput";
 import { CompactSelect } from "../../components/compact-select";
 import { ReadLoadingState } from "../../components/read-loading-indicator";
@@ -38,7 +39,7 @@ const sourcePath = (globalThis as unknown as { process?: { env: Record<string, s
 const sf = ts.createSourceFile(sourcePath, readFileSync(sourcePath, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const names = ["PanelFilters", "PanelBooleanFilter", "PanelSearchField", "PanelTableHeading", "PanelTablePagination", "PanelModuleFrame", "PanelModule", "PanelKpi", "isPanelTableModule", "PanelTable", "PanelState"];
 const code = names.map(name => sf.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name)?.getText(sf) ?? "").join("\n");
-const deps = { React, View, Text, ScrollView, TextInput, Pressable, Platform, useState, CompactSelect, FieldFrame, useFieldAccessibility, FormAction, FormActions, RecordFieldInput, ReadLoadingState, panelReadRows, buildPanelTableModel, buildPanelKpiModel, isPanelDatasetStateCurrent, styles: {}, tableStyles: {}, stableTextInputStyle: {}, getRelationTargetEntityTypeId: () => null, panelKpiValueFontSize, panelKpiValueWebFontSize };
+const deps = { React, View, Text, ScrollView, TextInput, Pressable, Platform, useState, CompactSelect, FieldFrame, useFieldAccessibility, FormAction, FormActions, FormControl, RecordFieldInput, ReadLoadingState, panelReadRows, buildPanelTableModel, buildPanelKpiModel, isPanelDatasetStateCurrent, styles: {}, tableStyles: {}, stableTextInputStyle: {}, getRelationTargetEntityTypeId: () => null, panelKpiValueFontSize, panelKpiValueWebFontSize };
 const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
 const components = new Function(...Object.keys(deps), js + ";return {PanelModule,PanelFilters,PanelModuleFrame:typeof PanelModuleFrame==='undefined'?null:PanelModuleFrame,PanelTablePagination:typeof PanelTablePagination==='undefined'?null:PanelTablePagination};")(...Object.values(deps));
 const props = (changes = {}) => ({ module, currentQueryKey: "query", page: 1, search: "00001", onSearch: vi.fn(), onNextPage: vi.fn(), onPreviousPage: vi.fn(), onRetry: vi.fn(), state: { queryKey: "query", fromCache: true, isLoading: false, error: null, panel: { datasets: [dataset], metrics: [] } }, ...changes });

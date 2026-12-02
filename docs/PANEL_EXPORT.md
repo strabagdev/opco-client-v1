@@ -53,3 +53,14 @@ Se conserva el paquete inmutable y su ticket: la modificación es de presentaci�
 El motor no oculta módulos históricos por nombre ni por tipo: muestra exactamente los módulos que Core seleccionó con reporting.moduleIds. La propuesta de excluir el histórico es externa y no está aplicada. No se cambian guardas de sesión, consulta, foco, respuestas tardías, SHA de descarga, sincronización o almacenamiento.
 
 Revertir sólo este ajuste visual a la base publicada conserva el exportador y la configuración válida de módulos/columnas; recupera la presentación anterior. No hay migración, cambios de DTO, formato local ni namespace. La definición propuesta se revierte restaurando exclusivamente los tres valores documentados, sin tocar registros.
+
+## Filter and report control layout — local, 2026-12-01
+
+PANEL reuses opt-in FormRow/FormControl composition: mode and DATE/TIME controls
+keep a content-sized width, while text/catalog controls may grow. Flex wrapping
+uses available space without viewport state, duplicate controls or resize effects.
+The existing refresh/report actions share the filter row when they fit; complete
+controls wrap when they do not. Labels, native date inputs, field validation,
+query values, generation guards and the fixed report packet remain caller-owned.
+Other FormGrid/FormLayout consumers retain their existing layout. No Core,
+configuration, export format, query, permission, storage or release protocol changes.

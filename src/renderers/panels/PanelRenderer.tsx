@@ -1,6 +1,7 @@
 import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { PanelReportActions } from "./PanelReportActions";
 import { PanelPeriodInput } from "./PanelPeriodInput";
+import { FormControl, FormRow } from "../../components/form-layout";
 import { isAnalysisExperience, ANALYSIS_OFFLINE_NOTICE, ANALYSIS_UPDATE_NOTICE } from "../../lib/consultation-purpose";
 import { AnalysisOfflineContent } from "../../components/analysis-offline-content";
 import {ReadValueDetail} from "../../components/read-field-list";
@@ -502,17 +503,7 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
 
   if (analysis && knownOffline) return <AnalysisOfflineContent name={appView.name} />;
 
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.header}>
-        <ExperienceHeading><Text style={styles.title}>{appView.name}</Text></ExperienceHeading>
-        <Text style={styles.subtitle}>{isOffline && !analysis ? "Panel offline" : "Panel"}</Text>
-        {analysis ? <FormActions><FormAction label="Actualizar" disabled={knownOffline || liveDatasetStates.some(state => state.isLoading)}
-          onPress={() => setRetryVersion(version => version + 1)} /></FormActions> : null}
-      </View>
-
-      {filters.length > 0 ? (
-        <PanelFilters
+  const filterControls = filters.length > 0 ? <PanelFilters
           filters={filters}
           fields={filterFields}
           metadataError={filterMetadataError}
@@ -523,12 +514,21 @@ export function PanelRenderer({ appView: assignedAppView }: AppViewRendererProps
             setPages(Object.fromEntries(datasetIds.map((datasetId) => [datasetId, 1])));
           }}
           values={filterInputs}
-        />
-      ) : null}
+        /> : null;
+  const refreshAction = analysis ? <FormAction label="Actualizar" disabled={knownOffline || liveDatasetStates.some(state => state.isLoading)}
+          onPress={() => setRetryVersion(version => version + 1)} /> : null;
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <View style={styles.header}>
+        <ExperienceHeading><Text style={styles.title}>{appView.name}</Text></ExperienceHeading>
+        <Text style={styles.subtitle}>{isOffline && !analysis ? "Panel offline" : "Panel"}</Text>
+
+      </View>
 
       {appView.config.reporting?.enabled ? <PanelReportActions appView={appView} api={api} token={token} contractId={selectedContractId} scope={reportScope}
         offline={knownOffline} blocked={!resultsVisible} filters={normalizedFilters} searchByDataset={searchByDataset} revision={latestPanel?.configRevision??appView.configRevision} limits={latestPanel?.reporting?.limits}
-        onActivity={setReportActivity} onVisible={setReportVisible}/> : null}
+        controls={filterControls} leadingActions={refreshAction} onActivity={setReportActivity} onVisible={setReportVisible}/> : <FormRow>{filterControls}{refreshAction ? <FormActions>{refreshAction}</FormActions> : null}</FormRow>}
       {appView.config.datasets?.some(dataset => dataset.groupBy || dataset.relationCounts?.length) ? (
         <Text style={styles.subtitle}>Datos del servidor. No incluye operaciones pendientes de sincronización.</Text>
       ) : null}
@@ -595,15 +595,19 @@ function PanelFilters({
   values: Record<string, string>;
 }) {
   return (
-    <View testID="panel-filters" style={styles.filters}>
+    <View testID="panel-filters" style={[styles.filters, filters.some(filter => {
+      const type = fields[filter.id]?.type;
+      return type !== undefined && type !== "DATE" && type !== "TIME" && type !== "BOOLEAN";
+    }) && styles.growingFilters]}>
       {metadataError ? <Text style={styles.stateText}>{metadataError}</Text> : null}
       {filters.map((filter) => {
         const field = fields[filter.id];
         const value = values[filter.id] ?? "";
         if (!field) return <Text key={filter.id} style={styles.stateText}>{filter.label || filter.id}: campo no disponible.</Text>;
         const target = getRelationTargetEntityTypeId(field);
-        return <View key={filter.id} style={styles.filterControl}>
-          {filter.temporal && field.type==="DATE" ? <PanelPeriodInput filter={filter} field={field} value={value} onChange={next=>onChange(filter.id,next)}/> : field.type === "BOOLEAN" ? (
+        if (filter.temporal && field.type === "DATE") return <PanelPeriodInput key={filter.id} filter={filter} field={field} value={value} onChange={next=>onChange(filter.id,next)}/>;
+        return <FormControl key={filter.id} size={field.type === "DATE" || field.type === "TIME" ? "date" : field.type === "BOOLEAN" ? "compact" : "grow"}>
+          {field.type === "BOOLEAN" ? (
             <PanelBooleanFilter label={filter.label || field.name} value={value} required={filter.required}
               onChange={next => onChange(filter.id, String(next))} />
           ) : <RecordFieldInput
@@ -619,7 +623,7 @@ function PanelFilters({
             <Text style={styles.filterClear}>Limpiar</Text>
           </Pressable> : null}
           {filter.required && !value ? <Text style={styles.filterRequired}>Selección requerida</Text> : null}
-        </View>;
+        </FormControl>;
       })}
     </View>
   );
@@ -955,10 +959,13 @@ export function createPanelStyles(p: ThemeColors = colors) {
   filters: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 12,
+    gap: 12,
+    alignItems: "flex-end",
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
   },
-  filterControl: { flexBasis: 220, flexGrow: 1, minWidth: 200 },
+  growingFilters: { flexGrow: 1 },
   filterLabel: { color: p.textSecondary, fontSize: 14, fontWeight: "600" },
   filterClear: { color: p.onSecondary, fontSize: 13, paddingVertical: 6 },
   filterRequired: { color: p.warning, fontSize: 12 },

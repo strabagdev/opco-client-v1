@@ -1,3 +1,12 @@
+## PANEL — distribución compacta de filtros e informe — local, 2026-12-01
+
+Sobre a64d98b2 /2026.12.01.2. Filas flexibles compartidas, modo y fechas compactos,
+texto que puede crecer y acciones existentes en línea cuando caben. Los controles
+se reubican completos sin árboles por breakpoint, observadores o consultas nuevos.
+Valores, etiquetas, validaciones, handlers e identidad/corte del informe se conservan.
+Contrato de presentación: [PANEL_EXPORT.md](PANEL_EXPORT.md). Sólo candidato local;
+sin commit/push/deploy, cambios productivos o cierre de pendientes históricos.
+
 ## Attendance — búsqueda en Registros del día — local, sin publicar — 2026-12-01
 
 Sobre fbbfb770 / 2026.12.01.1, filtro local independiente del ingreso. Reutiliza
