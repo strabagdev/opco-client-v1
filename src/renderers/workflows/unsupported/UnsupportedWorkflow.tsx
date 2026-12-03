@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../../components/shell-experience-heading";
 import { colors } from "@/theme/paint";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -23,7 +24,7 @@ export function UnsupportedWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           <AppIcon icon={appView.icon} size={26} />
         </View>
         <View style={styles.headerText}>
-          <Text style={styles.title}>{appView.name}</Text>
+          <ExperienceHeading><Text style={styles.title}>{appView.name}</Text></ExperienceHeading>
           <Text style={styles.meta}>{workflowKey ? `Flujo ${workflowKey}` : "Flujo"}</Text>
         </View>
       </View>

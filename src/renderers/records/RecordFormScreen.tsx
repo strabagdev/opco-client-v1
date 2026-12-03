@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../components/shell-experience-heading";
 import {useExtraRelations} from "../workflows/state-update/use-extra-relations";
 import { type ThemeColors } from "../../theme/tokens";
 import { colors } from "../../theme/paint";
@@ -370,7 +371,7 @@ export function RecordFormScreen({ appView, mode, recordId }: Props) {
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
       <FormLayout>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>{appView.name}</Text>
+        <ExperienceHeading><Text accessibilityRole="header" style={styles.title}>{appView.name}</Text></ExperienceHeading>
         <Text style={styles.kicker}>{operationLabel}</Text>
         {definition ? <Text style={styles.meta}>{definition.name}</Text> : null}
       </View>

@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { actionSurface } from "../../theme/operational-presentation";
 import { metrics, type ThemeColors } from "../../theme/tokens";
 import { colors } from "../../theme/paint";
@@ -276,7 +277,7 @@ export function RecordProblemsScreen({ appView }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.kicker}>{appView.name}</Text>
+        <ExperienceHeading><Text style={styles.kicker}>{appView.name}</Text></ExperienceHeading>
         <Text style={styles.title}>Problemas de sincronizacion</Text>
       </View>
 

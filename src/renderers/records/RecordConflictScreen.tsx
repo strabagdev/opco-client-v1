@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { actionSurface } from "../../theme/operational-presentation";
 import { type ThemeColors } from "../../theme/tokens";
 import { colors } from "../../theme/paint";
@@ -220,7 +221,7 @@ export function RecordConflictScreen({ appView, recordId }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.kicker}>{appView.name}</Text>
+        <ExperienceHeading><Text style={styles.kicker}>{appView.name}</Text></ExperienceHeading>
         <Text style={styles.title}>Revisar conflicto</Text>
         <Text style={styles.meta}>Este registro cambió en Opco mientras tenías modificaciones locales pendientes.</Text>
         <Text style={styles.meta}>Las acciones aplican a todo el cambio pendiente; revisa todas las diferencias antes de continuar.</Text>

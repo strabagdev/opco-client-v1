@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../../components/shell-experience-heading";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -75,7 +76,7 @@ export function AttendanceLocalRecordScreen({ appView, recordId, requestedDate }
     } catch { setFeedback({ key, message: "No se pudo copiar. Puedes seleccionar el texto del diagnóstico local." }); }
   }
   return <ScrollView contentContainerStyle={s.content} style={s.screen} testID="attendance-local-read">
-    <Text accessibilityRole="header" style={s.title}>{appView.name}</Text>
+    <ExperienceHeading><Text accessibilityRole="header" style={s.title}>{appView.name}</Text></ExperienceHeading>
     <Text style={s.heading}>Detalle del cambio local</Text>
     <Text style={s.meta}>Sólo lectura de este dispositivo. Abrir o consultar este detalle no guarda, reintenta ni sincroniza el cambio.</Text>
     {!current && input ? <ReadLoadingState mode="initial" /> : null}

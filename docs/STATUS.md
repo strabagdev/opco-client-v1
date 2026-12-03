@@ -1,3 +1,13 @@
+## Cabecera — jerarquía adaptable — local, 2026-12-03
+
+Sobre 133cfd89 /2026.12.03.1. Móvil separa menú/conexión de título configurado y
+contrato; desktop/tablet usa el ancho en una distribución compacta. Título y
+contrato envuelven sin límites de líneas. Volver conserva su condición y handler,
+junto al título. Una sola estructura de controles, con espacio de estado reservado;
+elimina sólo encabezados de experiencia repetidos en subpantallas mediante el
+ExperienceHeading existente. No cambia el Stack, navegación, permisos ni conexión.
+Sin consultas, observadores o temporizadores nuevos. Sin commit/push/deploy.
+
 ## Navegación — jerarquía visual de categorías — local, 2026-12-02
 
 Sobre c92f0115 /2026.12.02.2. El componente de experiencias asignadas compartido

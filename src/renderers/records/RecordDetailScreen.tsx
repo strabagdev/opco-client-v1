@@ -1,3 +1,4 @@
+import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { recordStatusPaint } from "../../theme/operational-presentation";
 import { type ThemeColors } from "../../theme/tokens";
 import { colors } from "../../theme/paint";
@@ -137,7 +138,7 @@ export function RecordDetailScreen({ appView, recordId }: Props) {
       <View style={readStyles.heading}>
       {record ? (
         <View style={[styles.header, readStyles.titleGroup]}>
-          <Text style={styles.kicker}>{appView.name}</Text>
+          <ExperienceHeading><Text style={styles.kicker}>{appView.name}</Text></ExperienceHeading>
           <View style={styles.titleRow}>
             <Text style={styles.title}>{record.displayName || "Registro sin nombre"}</Text>
             <SyncBadge record={record} />
