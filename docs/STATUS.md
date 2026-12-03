@@ -1,3 +1,13 @@
+## Navegación — jerarquía visual de categorías — local, 2026-12-02
+
+Sobre c92f0115 /2026.12.02.2. El componente de experiencias asignadas compartido
+por menú lateral y móvil distingue encabezados no interactivos mediante mayúsculas
+de estilo, tipografía pequeña semibold y mayor espacio superior; sus ítems usan
+sangría uniforme. Inicio conserva su posición independiente. Colores activos,
+grupos, orden, rutas, permisos y política online no cambian. Paleta clara/oscura,
+nombres completos y áreas táctiles existentes conservados. Sin nuevas consultas,
+observadores ni instancias del contenido. Sin commit/push/deploy.
+
 ## PANEL — textos compactos y ayudas contextuales — local, 2026-12-02
 
 Base c2019d02 /2026.12.02.1. Consulta/Fecha sin sufijo visual obligatorio en filtros

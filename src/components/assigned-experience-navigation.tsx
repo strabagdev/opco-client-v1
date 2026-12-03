@@ -23,7 +23,7 @@ export function AssignedExperienceNavigation({ views, pathname, knownOffline, on
         const selected = activeId === appView.id;
         const body = <><Text style={[styles.linkText, selected && styles.activeText]}>{appView.name}</Text>
           {disabled ? <Text style={styles.notice}>{ANALYSIS_CARD_NOTICE}</Text> : null}</>;
-        const style = StyleSheet.flatten([styles.link, selected && styles.active]);
+        const style = StyleSheet.flatten([styles.link, styles.groupLink, selected && styles.active]);
         return disabled ? <Pressable key={appView.id} disabled focusable={false} accessibilityRole="link" accessibilityLabel={`${appView.name}. ${ANALYSIS_CARD_NOTICE}`} accessibilityState={{ disabled: true }} style={style}>{body}</Pressable>
           : <Link key={appView.id} href={buildAppViewHref(appView.id)} asChild><Pressable onPress={onNavigate} accessibilityRole="link" accessibilityState={{ selected }}
             {...(selected ? { "aria-current": "page" as const } : {})} style={style}>{body}</Pressable></Link>;
@@ -34,10 +34,11 @@ export function AssignedExperienceNavigation({ views, pathname, knownOffline, on
 
 export function createAssignedNavigationStyles(p: ThemeColors = colors) {
   return StyleSheet.create({
-    navigation: { gap: 16, minWidth: 0 }, group: { gap: 4, minWidth: 0 },
-    caption: { color: p.textSecondary, fontSize: 12, fontWeight: "600", marginHorizontal: 10, marginBottom: 4 },
+    navigation: { gap: 16, minWidth: 0 }, group: { gap: 4, minWidth: 0, paddingTop: 8 },
+    caption: { color: p.textSecondary, fontSize: 12, lineHeight: 18, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.8, marginHorizontal: 10, marginBottom: 4 },
     notice: { color: p.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 4 },
     link: { paddingHorizontal: 10, paddingVertical: 12, borderRadius: 6, minHeight: 44, minWidth: 0 },
+    groupLink: { marginStart: 12 },
     active: { backgroundColor: p.selection }, activeText: { color: p.primary, fontWeight: "700" },
     linkText: { color: p.text, fontSize: 14, lineHeight: 20, flexShrink: 1 },
   });
