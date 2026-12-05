@@ -1,3 +1,4 @@
+import { integerReplacementFields, integerResolutionFingerprint, resolvedIntegerValues, requireIntegerResolution, originalIntegerResolutionCommand, type IntegerResolutionSnapshot } from "./integer-replacement-resolution";
 import { localScopeKey, localScopeKeyPrefix, fingerprintDiagnosticValue } from "./local-scope-key";
 import {assertOperationalCommand,OperationalCalendarError,parseOperationalCalendar} from "./operational-calendar";
 import {assertCaptureAck,captureRead,asCaptureCommand,type CaptureTimeRead} from "./capture-time";
@@ -329,6 +330,8 @@ export function getLocalDatabase(): LocalDatabase {
     resolveRecordConflictWithLocal,
     resolveRecordConflictWithRemote,
     retryFailedRecord,
+    getIntegerResolutionSnapshot,
+    resolveIntegerReplacement,
     retryFailedStateUpdateOperations,
     retryPendingOperation,
     retryStateUpdateOperation,
@@ -2180,6 +2183,42 @@ async function createLocalRecord({
   return record;
 }
 
+async function getIntegerResolutionSnapshot(input: {ownerKey:string;contractId:string;entityTypeId:string;recordId:string}): Promise<IntegerResolutionSnapshot|null> {
+  const db = await getDatabase();
+  const record = await getCachedRecordFromDatabase(db,input);
+  if (!record) return null;
+  const row = await db.getFirstAsync<PendingOperationRow>(
+    "SELECT * FROM pending_operations WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND local_record_id=? AND operation IN ('CREATE','UPDATE') LIMIT 1",
+    input.ownerKey,input.contractId,input.entityTypeId,record.localId);
+  return row ? {operation:mapPendingOperationRow(row),record} : null;
+}
+
+async function resolveIntegerReplacement(input: {ownerKey:string;contractId:string;entityTypeId:string;recordId:string;
+  snapshot:IntegerResolutionSnapshot;definition:EntityDefinition;choices:Record<string,string>;isActive():boolean}) {
+  const db=await getDatabase();
+  const original=input.snapshot.operation;
+  const originalCommand=originalIntegerResolutionCommand(input.snapshot);
+  const values=resolvedIntegerValues(input.snapshot,input.definition,input.choices);
+  const resolvedFields=requireIntegerResolution(input.snapshot,input.definition);
+  if(original.ownerKey!==input.ownerKey || original.contractId!==input.contractId || original.entityTypeId!==input.entityTypeId)throw new Error("La operación no corresponde a este contexto.");
+  await db.withTransactionAsync(async tx=>{
+    const current=await readPendingOperationInTransaction(tx,original.id);
+    const record=await getCachedRecordFromDatabase(tx,input);
+    if(!input.isActive() || !current || !record || integerResolutionFingerprint(current)!==integerResolutionFingerprint(original) ||
+      integerResolutionFingerprint(record)!==integerResolutionFingerprint(input.snapshot.record))throw new Error("La operación cambió. Vuelve a revisarla; no se modificó el pendiente.");
+    const newRequestId=createClientRequestId(),now=new Date().toISOString();
+    const trace={version:1,at:now,originalOperation:original,originalCommand,replacementClientRequestId:newRequestId,
+      decisions:resolvedFields.map(p=>({sourceFieldId:p.source.id,targetFieldId:p.target.id,value:values[p.target.key]}))};
+    await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES (?,?)",localScopeKey("integer-replacement-resolution",[input.ownerKey,input.contractId,input.entityTypeId,originalCommand.clientRequestId,newRequestId]),JSON.stringify(trace));
+    await tx.runAsync("UPDATE pending_operations SET client_request_id=?,payload_json=?,attempts=0,last_error_code=NULL,last_error_message=NULL,updated_at=? WHERE id=? AND client_request_id=?",
+      newRequestId,JSON.stringify({values,intentId:newRequestId,replacementOf:originalCommand.clientRequestId}),now,original.id,original.clientRequestId);
+    await tx.runAsync("UPDATE entity_records SET values_json=?,sync_status=?,sync_error_code=NULL,sync_error_message=NULL,remote_updated_at=COALESCE(conflict_remote_updated_at,remote_updated_at),conflict_remote_values_json=NULL,conflict_remote_display_name=NULL,conflict_remote_updated_at=NULL WHERE local_id=? AND owner_key=?",
+      JSON.stringify({...record.values,...values,...Object.fromEntries(resolvedFields.map(p=>[p.source.key,undefined]))}), original.operation==='CREATE'?'pending_create':'pending_update',record.localId,input.ownerKey);
+    if(!input.isActive())throw new Error("El contexto cambió. Se conservó el pendiente original.");
+  },"transaction:records-integer-replacement-resolution");
+  return (await getCachedRecord(input))!;
+}
+
 async function updateLocalRecord({
   contractId,
   entityTypeId,
@@ -2218,6 +2257,13 @@ async function updateLocalRecord({
     ownerKey,
     existing.localId,
   );
+  const replacements = integerReplacementFields({id:entityTypeId,fields} as EntityDefinition);
+  const rejectedPayload = createOperation ? JSON.parse(createOperation.payload_json) as OfflineRecordPayload : null;
+  const ordinaryValidationRejected = createOperation?.last_error_code === "INVALID_FIELD_VALUE" && rejectedPayload?.lastErrorHttpStatus === 400 &&
+    !replacements.some(p=>Object.hasOwn(rejectedPayload.values,p.source.key));
+  if (createOperation && (replacements.length || rejectedPayload?.replacementOf) && createOperation.attempts>0 && !ordinaryValidationRejected) {
+    throw new Error("Esta cantidad requiere revisar el resultado del envío original antes de cambiarla. Usa la revisión de cantidades; el pendiente se conserva.");
+  }
   const nextStatus: RecordSyncStatus = createOperation ? "pending_create" : "pending_update";
 
   await db.withTransactionAsync(async (transaction) => {
@@ -3569,11 +3615,14 @@ async function preparePendingUpdateCommand(
   return prepared;
 }
 
-async function markPendingOperationSyncing(operationId: string) {
+async function markPendingOperationSyncing(operationId: string, expected?: PendingOperation) {
   const db = await getDatabase();
   const now = new Date().toISOString();
 
+  let claimed=false;
   await db.withTransactionAsync(async (transaction) => {
+    if(expected){const current=await readPendingOperationInTransaction(transaction,operationId);if(!current || current.clientRequestId!==expected.clientRequestId || !isSameRecordIntent(current,expected))return;}
+    claimed=true;
     await transaction.runAsync(
       `
         UPDATE pending_operations
@@ -3602,6 +3651,7 @@ async function markPendingOperationSyncing(operationId: string) {
       operationId,
     );
   }, "transaction:records-mark-syncing");
+  return claimed;
 }
 
 async function listPendingStateUpdateOperations(ownerKey: string) {
@@ -4056,7 +4106,7 @@ async function readRecordRemoteUpdatedAt(operation: PendingOperation) {
   return row?.remote_updated_at ?? null;
 }
 
-async function markPendingOperationConflict(operation: PendingOperation, remoteRecord: EntityRecord, code: string, message: string) {
+async function markPendingOperationConflict(operation: PendingOperation, remoteRecord: EntityRecord, code: string, message: string, replacementRejected?: boolean) {
   const db = await getDatabase();
   const now = new Date().toISOString();
 
@@ -4067,7 +4117,7 @@ async function markPendingOperationConflict(operation: PendingOperation, remoteR
     );
     if (!currentOperation) return;
 
-    const currentPayload = await clearPreparedRecordUpdateCommand(
+    const currentPayload = replacementRejected ? currentOperation.payload : await clearPreparedRecordUpdateCommand(
       transaction,
       currentOperation,
       operation,
@@ -4092,7 +4142,7 @@ async function markPendingOperationConflict(operation: PendingOperation, remoteR
       now,
       code,
       message,
-      JSON.stringify(currentPayload),
+      JSON.stringify(replacementRejected ? {...currentPayload,integerReplacementRejected:true,lastErrorHttpStatus:409} : currentPayload),
       operation.id,
     );
     await markRecordConflict(transaction, {
@@ -4856,6 +4906,10 @@ async function setOperationError(
         currentOperation,
         operation,
       );
+      if(operation.operation === "UPDATE" && httpStatus === 400 && code === "INVALID_FIELD_VALUE") {
+        const rejectedCommand = readRecordUpdateCommand(currentOperation.payload);
+        if(rejectedCommand) payload = {...payload,rejectedCommand};
+      }
     } else {
       payload = currentOperation.payload;
     }

@@ -7,8 +7,8 @@ export type RecordsSyncStore = {
   completePendingOperation(operation: PendingOperation, record: EntityRecord): Promise<void>;
   failPendingOperation(operation: PendingOperation, code: string, message: string, details?: unknown, httpStatus?: number | null): Promise<void>;
   listPendingOperations(ownerKey: string): Promise<PendingOperation[]>;
-  markPendingOperationConflict(operation: PendingOperation, remoteRecord: EntityRecord, code: string, message: string): Promise<void>;
-  markPendingOperationSyncing(operationId: string): Promise<void>;
+  markPendingOperationConflict(operation: PendingOperation, remoteRecord: EntityRecord, code: string, message: string, replacementRejected?: boolean): Promise<void>;
+  markPendingOperationSyncing(operationId: string, expected?: PendingOperation): Promise<void | boolean>;
   preparePendingUpdateCommand(operation: PendingOperation): Promise<PreparedRecordUpdate>;
   readRecordRemoteUpdatedAt(operation: PendingOperation): Promise<string | null>;
   retryPendingOperation(operation: PendingOperation, code: string, message: string): Promise<void>;
@@ -90,7 +90,7 @@ async function runSync({
     }
     let attemptedOperation = operation;
     try {
-      await store.markPendingOperationSyncing(operation.id);
+      if (await store.markPendingOperationSyncing(operation.id,operation) === false) continue;
 
       const response =
         operation.operation === "CREATE"
@@ -112,7 +112,7 @@ async function runSync({
       result.completed += 1;
     } catch (error) {
       if (error instanceof RecordConflictDetected) {
-        await store.markPendingOperationConflict(attemptedOperation, error.remoteRecord, error.code, error.message);
+        await store.markPendingOperationConflict(attemptedOperation, error.remoteRecord, error.code, error.message,error.replacementRejected);
         scopesWithErrors.add(operationScopeKey(operation));
         await safeMarkSyncError(store, {
           code: "CONFLICT",
@@ -270,7 +270,8 @@ async function prepareAndSyncUpdate({
     });
   } catch (error) {
     const remoteRecord = readRemoteVersionConflictRecord(error);
-    if (remoteRecord) throw new RecordConflictDetected(remoteRecord);
+    if (remoteRecord) throw new RecordConflictDetected(remoteRecord,
+      error instanceof OpcoApiError && isPlainObject(error.details) && error.status===409 && error.details.reason==='FIELD_REPLACEMENT_CONFLICT');
     throw error;
   }
 }
@@ -318,9 +319,10 @@ export function getRecordSyncLabel(record: Pick<CachedEntityRecord, "syncStatus"
 export class RecordConflictDetected extends Error {
   code = "REMOTE_VERSION_CHANGED";
 
-  constructor(public readonly remoteRecord: EntityRecord) {
+  constructor(public readonly remoteRecord: EntityRecord, public readonly replacementRejected = false) {
     super("Este registro cambio en Opco mientras tenias modificaciones locales pendientes.");
     this.name = "RecordConflictDetected";
+    if(replacementRejected)this.code="FIELD_REPLACEMENT_CONFLICT";
   }
 }
 

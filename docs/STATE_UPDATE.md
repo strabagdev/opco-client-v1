@@ -1,3 +1,12 @@
+## Revisión de cantidad sustituida — candidato local 2026-12-04
+
+La resolución explícita de un rechazo confirmado conserva la intención original y
+prepara un único sustituto con identidad nueva en la transacción/outbox existentes.
+Un resultado incierto exige reconciliar el envío original. Cancelar no escribe;
+las guardas de ámbito, sesión, metadata y conexión retiran respuestas obsoletas.
+Contrato, trazabilidad, pruebas y contingencia: [INTEGER_REPLACEMENT_RESOLUTION.md](INTEGER_REPLACEMENT_RESOLUTION.md).
+Sin migración, namespace nuevo, motor, publicación ni cambios productivos.
+
 ## Attendance: franjas automáticas de nuevas capturas — local 2026-11-26
 
 El adaptador deriva estado y DATE del instante definitivo cuando hay calendario y

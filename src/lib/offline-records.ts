@@ -64,7 +64,10 @@ export type OfflineRecordPayload = {
   intentId?: string;
   lastErrorDetails?: StateUpdateSyncErrorDetails | null;
   lastErrorHttpStatus?: number | null;
+  integerReplacementRejected?: boolean;
   sentCommand?: RecordUpdateCommand;
+  rejectedCommand?: RecordUpdateCommand;
+  replacementOf?: string;
   values: Record<string, EntityRecordValue>;
 };
 
@@ -163,6 +166,9 @@ export type RecordOutboxConsistency = {
 };
 
 export type OfflineRecordStore = {
+  getIntegerResolutionSnapshot?(input: RecordIdentityInput): Promise<import('./integer-replacement-resolution').IntegerResolutionSnapshot | null>;
+  resolveIntegerReplacement?(input: RecordIdentityInput & { snapshot: import('./integer-replacement-resolution').IntegerResolutionSnapshot; definition: import('./opco-api').EntityDefinition; choices: Record<string,string>; isActive(): boolean }): Promise<CachedEntityRecord>;
+
   countPendingOperations(ownerKey: string): Promise<number>;
   clearOrphanedFailedRecordNotice(input: RecordIdentityInput): Promise<CachedEntityRecord>;
   createLocalRecord(input: CreateLocalRecordInput): Promise<CachedEntityRecord>;

@@ -1,3 +1,4 @@
+import { RecordQuantityResolution } from "./RecordQuantityResolution";
 import { ExperienceHeading } from "../../components/shell-experience-heading";
 import { actionSurface } from "../../theme/operational-presentation";
 import { type ThemeColors } from "../../theme/tokens";
@@ -217,6 +218,8 @@ export function RecordConflictScreen({ appView, recordId }: Props) {
       setIsResolving(false);
     }
   }
+
+  if (definition && record && record.syncStatus === "conflict" && record.syncErrorCode === "FIELD_REPLACEMENT_CONFLICT") return <RecordQuantityResolution definition={definition} appView={appView} recordId={recordId} />;
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>

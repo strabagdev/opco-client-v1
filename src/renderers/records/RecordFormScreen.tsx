@@ -1,3 +1,5 @@
+import { needsIntegerReplacementReview } from "@/lib/integer-replacement-resolution";
+import { RecordQuantityResolution } from "./RecordQuantityResolution";
 import { ExperienceHeading } from "../../components/shell-experience-heading";
 import {useExtraRelations} from "../workflows/state-update/use-extra-relations";
 import { type ThemeColors } from "../../theme/tokens";
@@ -366,6 +368,8 @@ export function RecordFormScreen({ appView, mode, recordId }: Props) {
       if(current())setIsSubmitting(false);
     }
   }
+
+  if (definition && record && record.syncStatus === "failed" && needsIntegerReplacementReview(record,definition)) return <RecordQuantityResolution definition={definition} appView={appView} recordId={recordId!} />;
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
