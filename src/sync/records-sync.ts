@@ -1,5 +1,6 @@
-import { CachedEntityRecord, PendingOperation, PreparedRecordUpdate } from "../lib/offline-records";
+import { CachedEntityRecord, PendingOperation, PreparedRecordUpdate, RecordLocalIdentityConflictError } from "../lib/offline-records";
 import { isLocalDatabaseUnavailableError } from "../lib/local-db-recovery";
+import { operationForCreateCommand, RecordCreateCommandError } from "../lib/record-create-command";
 import { EntityRecord, EntityRecordValue, OpcoApi, OpcoApiError, OpcoAuthSessionChangedError, OpcoNetworkError } from "../lib/opco-api";
 import { classifySyncTelemetryError, SyncErrorCode, SyncErrorPhase, SyncPhase, SyncTelemetryStore } from "../lib/sync-telemetry";
 
@@ -90,13 +91,14 @@ async function runSync({
     }
     let attemptedOperation = operation;
     try {
+      if (operation.operation === "CREATE") attemptedOperation = operationForCreateCommand(operation);
       if (await store.markPendingOperationSyncing(operation.id,operation) === false) continue;
 
       const response =
         operation.operation === "CREATE"
           ? await api.createEntityRecord(token, operation.contractId, operation.entityTypeId, {
-              clientRequestId: operation.clientRequestId,
-              values: (operation.payload as { values: Record<string, EntityRecordValue> }).values,
+              clientRequestId: attemptedOperation.clientRequestId,
+              values: (attemptedOperation.payload as { values: Record<string, EntityRecordValue> }).values,
             })
           : await prepareAndSyncUpdate({
               api,
@@ -327,6 +329,8 @@ export class RecordConflictDetected extends Error {
 }
 
 function classifySyncError(error: unknown): { action: "failed" | "retry"; code: string; message: string } {
+  if (error instanceof RecordLocalIdentityConflictError) return { action: "failed", code: error.code, message: error.message };
+  if (error instanceof RecordCreateCommandError) return { action: "failed", code: error.code, message: error.message };
   if (error instanceof OpcoAuthSessionChangedError) return { action: "retry", code: error.code, message: error.message };
   if (isLocalDatabaseUnavailableError(error)) {
     return { action: "retry", code: "SQLITE_UNAVAILABLE", message: "No fue posible acceder a SQLite local." };

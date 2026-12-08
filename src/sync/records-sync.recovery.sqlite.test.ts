@@ -14,7 +14,7 @@ type Snapshot = {
   count: number;
   selected: PendingOperation[];
   stateSelected: PendingOperation[];
-  operations: { id: string; client_request_id: string; payload_json: string; local_record_id: string; attempts: number }[];
+  operations: { id: string; operation: "CREATE" | "UPDATE" | "STATE_UPDATE"; client_request_id: string; payload_json: string; local_record_id: string; attempts: number }[];
   records: { local_id: string; server_id: string | null; sync_status: string; values_json: string; remote_updated_at: string | null }[];
 };
 type Command = { clientRequestId: string; expectedUpdatedAt?: string; values: Record<string, unknown> };
@@ -47,6 +47,8 @@ class Runtime {
   private stderr = "";
   readonly ready: Promise<void>;
   readonly exited: Promise<unknown>;
+  private promotion = deferred<void>();
+  readonly promotionPaused = this.promotion.promise;
 
   constructor() {
     const ready = deferred<void>();
@@ -59,8 +61,9 @@ class Runtime {
       resolve({ code, signal });
     }));
     this.child.stderr.on("data", (chunk: string) => { this.stderr += chunk; });
-    this.child.on("message", (message: { ready?: boolean; id: number; value: unknown; error?: string }) => {
+    this.child.on("message", (message: { ready?: boolean; createPromotionPaused?: boolean; id: number; value: unknown; error?: string }) => {
       if (message.ready) { ready.resolve(); return; }
+      if (message.createPromotionPaused) { this.promotion.resolve(); return; }
       const task = this.tasks.get(message.id);
       this.tasks.delete(message.id);
       if (message.error) task?.reject(new Error(message.error));
@@ -153,6 +156,62 @@ afterAll(async () => {
 });
 
 describe("C-01 RECORDS durable syncing recovery", () => {
+  it("keeps an undispatched edited CREATE across SIGKILL without adding an UPDATE", async () => {
+    let runtime = new Runtime();
+    const first = await seed(runtime, "CREATE");
+    const edited = await runtime.call("editCreate", "Edited before sending");
+    expect(edited.operations[0].client_request_id).toBe(first.operations[0].client_request_id);
+    expect(edited.operations[0].attempts).toBe(0);
+    expect(requests).toHaveLength(0);
+    await runtime.crash();
+    runtime = new Runtime();
+    expect((await runtime.call("read")).operations).toEqual(edited.operations);
+    await runtime.call("sync");
+    expect(requests).toHaveLength(1);
+    expect(requests[0].values.ubicacion).toBe("Edited before sending");
+    expect(writes).toBe(1);
+    expect((await runtime.call("read")).operations).toEqual([]);
+  });
+
+  it("rolls back a SIGKILL inside CREATE acknowledgement promotion and resumes the final edit", async () => {
+    let runtime = new Runtime();
+    const initial = await seed(runtime, "CREATE");
+    hold = "after-commit";
+    const firstSend = runtime.call("sync").then(() => null, error => error);
+    const originalCommand = await arrived.promise;
+    await runtime.crash();
+    expect(await firstSend).toMatchObject({ message: expect.stringContaining("Isolated runtime stopped: SIGKILL") });
+    hold = null;
+    runtime = new Runtime();
+    await runtime.call("editCreate", "B");
+    const finalEdit = await runtime.call("editCreate", "C");
+    await runtime.call("pauseCreatePromotion");
+    const replay = runtime.call("sync").then(() => null, error => error);
+    await runtime.promotionPaused;
+    await runtime.crash();
+    expect(await replay).toMatchObject({ message: expect.stringContaining("Isolated runtime stopped: SIGKILL") });
+    runtime = new Runtime();
+    const reopened = await runtime.call("read");
+    expect(reopened.operations[0].operation).toBe("CREATE");
+    expect(reopened.operations[0].client_request_id).toBe(initial.operations[0].client_request_id);
+    expect(JSON.parse(reopened.operations[0].payload_json).values).toEqual(JSON.parse(finalEdit.operations[0].payload_json).values);
+    expect(reopened.records[0]).toMatchObject({ local_id: initial.records[0].local_id, server_id: null, values_json: finalEdit.records[0].values_json });
+    await runtime.call("sync");
+    const promoted = await runtime.call("read");
+    expect(promoted.operations[0].operation).toBe("UPDATE");
+    expect(JSON.parse(promoted.operations[0].payload_json)).not.toHaveProperty("sentCreateCommand");
+    await runtime.call("sync");
+    expect(requests.slice(0, 3)).toEqual([originalCommand, originalCommand, originalCommand]);
+    expect(requests).toHaveLength(4);
+    expect(requests[3].clientRequestId).not.toBe(originalCommand.clientRequestId);
+    expect(requests[3].values.ubicacion).toBe("C");
+    expect(writes).toBe(2); // One CREATE and one UPDATE, despite both process kills.
+    const done = await runtime.call("read");
+    expect(done.operations).toEqual([]);
+    expect(done.records).toHaveLength(1);
+    expect(done.records[0]).toMatchObject({ local_id: initial.records[0].local_id, server_id: "c01_server", sync_status: "synced" });
+  });
+
   it.each(["CREATE", "UPDATE"] as const)("recovers %s after SIGKILL before the remote commit", async operation => {
     await crashAndResume(operation, "before-commit");
   });

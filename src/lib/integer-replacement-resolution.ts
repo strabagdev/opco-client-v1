@@ -2,6 +2,7 @@ import type { EntityDefinition, EntityField, EntityRecordValue } from './opco-ap
 import type { CachedEntityRecord, OfflineRecordPayload, PendingOperation } from './offline-records';
 import { revisionCanonical } from './revision-receipts';
 import { getWritableFields } from './record-form';
+import { recordCreateCommand } from './record-create-command';
 
 export type IntegerReplacementField = { target: EntityField; source: { id: string; key: string; name: string } };
 export type IntegerResolutionSnapshot = { operation: PendingOperation; record: CachedEntityRecord };
@@ -28,7 +29,10 @@ export function needsIntegerReplacementReview(record: CachedEntityRecord, defini
 export const integerResolutionFingerprint = (value: unknown) => revisionCanonical(value);
 export function originalIntegerResolutionCommand(snapshot: IntegerResolutionSnapshot) {
   const op=snapshot.operation,payload=op.payload as OfflineRecordPayload;
-  if(op.operation==='CREATE')return {clientRequestId:op.clientRequestId,values:payload.values};
+  if(op.operation==='CREATE'){
+    const command=recordCreateCommand(op);
+    return {clientRequestId:command.clientRequestId,values:command.values};
+  }
   const sent=payload.sentCommand??payload.rejectedCommand;
   if(!sent || typeof sent.clientRequestId!=='string' || !sent.clientRequestId || typeof sent.expectedUpdatedAt!=='string' || !object(sent.values))throw new Error('No se conserva la confirmación del envío original. El pendiente no se modificó; revisa su sincronización antes de sustituirlo.');
   return {clientRequestId:sent.clientRequestId,expectedUpdatedAt:sent.expectedUpdatedAt,values:sent.values};

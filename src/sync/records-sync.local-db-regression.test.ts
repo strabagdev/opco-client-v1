@@ -1148,6 +1148,15 @@ class StatefulSqliteHarness {
   }
 
   async getFirstAsync<T>(sql: string, ...params: unknown[]): Promise<T | null> {
+    if (sql.includes("SELECT r.local_id FROM entity_records r")) {
+      const [ownerKey, contractId, entityTypeId, serverId, exceptLocalId] = params;
+      const alias = [...this.entityRecords.values()].find(row =>
+        row.owner_key === ownerKey && row.contract_id === contractId && row.entity_type_id === entityTypeId &&
+        row.server_id === serverId && row.local_id !== exceptLocalId &&
+        (row.sync_status !== "synced" || [...this.pendingOperations.values()].some(operation => operation.local_record_id === row.local_id)));
+      return (alias ? { local_id: alias.local_id } : null) as T | null;
+    }
+
     if (sql.includes("FROM entity_records") && sql.includes("server_id = ?") && !sql.includes("local_id = ? OR server_id = ?")) {
       const [ownerKey, contractId, entityTypeId, serverId] = params;
       return (this.findRecord({
@@ -1334,10 +1343,12 @@ class StatefulSqliteHarness {
       const hasUpdatedAt = sql.includes("updated_at = ?");
       const payloadJson = params[0];
       const updatedAt = hasUpdatedAt ? params[1] : null;
-      const operationId = hasUpdatedAt ? params[2] : params[1];
+      const hasAttempts = sql.includes("attempts = ?");
+      const operationId = hasUpdatedAt ? params[hasAttempts ? 3 : 2] : params[1];
       const operation = this.pendingOperations.get(String(operationId));
       if (operation) {
         operation.payload_json = String(payloadJson);
+        if (hasAttempts) operation.attempts = Number(params[2]);
         if (updatedAt !== null) operation.updated_at = String(updatedAt);
         if (sql.includes("last_error_code = NULL")) {
           operation.last_error_code = null;
@@ -1459,6 +1470,7 @@ class StatefulSqliteHarness {
         operation.last_error_message = null;
         const payload = JSON.parse(operation.payload_json) as Record<string, unknown>;
         delete payload.sentCommand;
+        delete payload.sentCreateCommand;
         operation.payload_json = JSON.stringify(payload);
         this.pendingOperations.set(operation.id, operation);
       }
@@ -1527,6 +1539,8 @@ class StatefulSqliteHarness {
       const [ownerKey, contractId, entityTypeId, serverId, exceptLocalId] = params;
       for (const row of [...this.entityRecords.values()]) {
         if (row.owner_key === ownerKey && row.contract_id === contractId && row.entity_type_id === entityTypeId && row.server_id === serverId && row.local_id !== exceptLocalId) {
+          if (sql.includes("AND sync_status = 'synced'") && (row.sync_status !== "synced" ||
+              [...this.pendingOperations.values()].some(operation => operation.local_record_id === row.local_id))) continue;
           this.entityRecords.delete(row.local_id);
         }
       }

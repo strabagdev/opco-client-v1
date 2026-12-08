@@ -23,6 +23,8 @@ import { stateUpdateV10Scope, stateUpdateRows, stateUpdateSnapshots, stateUpdate
 } from "./state-update-v10-storage";
 import { buildSyncAttentionProblems, type AttentionRow, type SyncAttentionProblem } from "./sync-attention";
 import * as SQLite from "expo-sqlite";
+import { isRejectedCreateInput, recordCreateCommand, sameCreateCommand, sameRecordOperation } from "./record-create-command";
+import { revisionCanonical } from "./revision-receipts";
 import { migrateLegacyAppViewsTable, migrateLegacySyncTelemetryTable } from "./sqlite-legacy-conversion";
 import { getSQLiteStatementErrorDiagnostic, preserveSQLiteStatementErrors, type SQLiteStatementErrorDiagnostic } from "./sqlite-statement-errors";
 
@@ -102,6 +104,7 @@ import {
   RecordOutboxConsistencyIssueCode,
   PreparedRecordUpdate,
   RecordUpdateCommand,
+  RecordLocalIdentityConflictError,
   fingerprintRecordsScope,
   normalizeRecordValuesForPersistence,
 } from "./offline-records";
@@ -2235,38 +2238,47 @@ async function updateLocalRecord({
   values: Record<string, EntityRecordValue>;
 }) {
   const db = await getDatabase();
-  const existing = await getCachedRecord({ contractId, entityTypeId, ownerKey, recordId });
-
-  if (!existing) {
-    throw new Error("No se encontro el registro local para editar.");
-  }
-
-  const now = new Date().toISOString();
-  const nextValues = {
-    ...existing.values,
-    ...values,
-  };
-  const payloadValues = normalizeRecordValuesForPersistence(fields, nextValues);
-  const createOperation = await db.getFirstAsync<PendingOperationRow>(
-    `
-      SELECT *
-      FROM pending_operations
-      WHERE owner_key = ? AND local_record_id = ? AND operation = 'CREATE'
-      LIMIT 1
-    `,
-    ownerKey,
-    existing.localId,
-  );
-  const replacements = integerReplacementFields({id:entityTypeId,fields} as EntityDefinition);
-  const rejectedPayload = createOperation ? JSON.parse(createOperation.payload_json) as OfflineRecordPayload : null;
-  const ordinaryValidationRejected = createOperation?.last_error_code === "INVALID_FIELD_VALUE" && rejectedPayload?.lastErrorHttpStatus === 400 &&
-    !replacements.some(p=>Object.hasOwn(rejectedPayload.values,p.source.key));
-  if (createOperation && (replacements.length || rejectedPayload?.replacementOf) && createOperation.attempts>0 && !ordinaryValidationRejected) {
-    throw new Error("Esta cantidad requiere revisar el resultado del envío original antes de cambiarla. Usa la revisión de cantidades; el pendiente se conserva.");
-  }
-  const nextStatus: RecordSyncStatus = createOperation ? "pending_create" : "pending_update";
-
   await db.withTransactionAsync(async (transaction) => {
+    const existing = await getCachedRecordFromDatabase(transaction, { contractId, entityTypeId, ownerKey, recordId });
+
+    if (!existing) {
+      throw new Error("No se encontro el registro local para editar.");
+    }
+
+    const now = new Date().toISOString();
+    const nextValues = {
+      ...existing.values,
+      ...values,
+    };
+    const payloadValues = normalizeRecordValuesForPersistence(fields, nextValues);
+    const createOperation = await transaction.getFirstAsync<PendingOperationRow>(
+      `
+        SELECT *
+        FROM pending_operations
+        WHERE owner_key = ? AND local_record_id = ? AND operation = 'CREATE'
+        AND contract_id = ? AND entity_type_id = ?
+        LIMIT 1
+      `,
+      ownerKey,
+      existing.localId,
+      contractId,
+      entityTypeId,
+    );
+    const replacements = integerReplacementFields({id:entityTypeId,fields} as EntityDefinition);
+    const rejectedPayload = createOperation ? JSON.parse(createOperation.payload_json) as OfflineRecordPayload : null;
+    const ordinaryValidationRejected = createOperation?.last_error_code === "INVALID_FIELD_VALUE" && rejectedPayload?.lastErrorHttpStatus === 400 &&
+      !replacements.some(p=>Object.hasOwn(rejectedPayload.values,p.source.key));
+    if (createOperation && (replacements.length || rejectedPayload?.replacementOf) && createOperation.attempts>0 && !ordinaryValidationRejected) {
+      throw new Error("Esta cantidad requiere revisar el resultado del envío original antes de cambiarla. Usa la revisión de cantidades; el pendiente se conserva.");
+    }
+    const currentCreate = createOperation ? mapPendingOperationRow(createOperation) : null;
+    const createPayload = currentCreate?.payload as OfflineRecordPayload | undefined;
+    if (currentCreate && createPayload && Object.hasOwn(createPayload, "sentCreateCommand")) recordCreateCommand(currentCreate);
+    if (currentCreate && currentCreate.attempts > 0 && !createPayload?.sentCreateCommand && !isRejectedCreateInput(currentCreate)) {
+      throw new Error("No se conserva el contenido del envío anterior. Revisa su sincronización antes de modificarlo; el pendiente no cambió.");
+    }
+    const nextStatus: RecordSyncStatus = createOperation ? "pending_create" : "pending_update";
+
     await transaction.runAsync(
       `
         UPDATE entity_records
@@ -2289,21 +2301,29 @@ async function updateLocalRecord({
     );
 
     if (createOperation) {
+      const nextPayload: OfflineRecordPayload = {
+        ...createPayload,
+        clientRequestId: createOperation.client_request_id,
+        intentId: createLocalRecordId(),
+        values: payloadValues,
+      };
+      delete nextPayload.lastErrorDetails;
+      delete nextPayload.lastErrorHttpStatus;
+      delete nextPayload.integerReplacementRejected;
+      if (currentCreate && isRejectedCreateInput(currentCreate)) delete nextPayload.sentCreateCommand;
       await transaction.runAsync(
         `
           UPDATE pending_operations
           SET payload_json = ?,
               updated_at = ?,
+              attempts = ?,
               last_error_code = NULL,
               last_error_message = NULL
           WHERE id = ?
         `,
-        JSON.stringify({
-          clientRequestId: createOperation.client_request_id,
-          intentId: createLocalRecordId(),
-          values: payloadValues,
-        }),
+        JSON.stringify(nextPayload),
         now,
+        currentCreate && isRejectedCreateInput(currentCreate) ? 0 : createOperation.attempts,
         createOperation.id,
       );
       return;
@@ -2329,7 +2349,7 @@ async function updateLocalRecord({
     });
   }, "transaction:records-update");
 
-  const record = await getCachedRecord({ contractId, entityTypeId, ownerKey, recordId: existing.localId });
+  const record = await getCachedRecord({ contractId, entityTypeId, ownerKey, recordId });
 
   if (!record) {
     throw new Error("No fue posible leer el registro local actualizado.");
@@ -3621,7 +3641,16 @@ async function markPendingOperationSyncing(operationId: string, expected?: Pendi
 
   let claimed=false;
   await db.withTransactionAsync(async (transaction) => {
-    if(expected){const current=await readPendingOperationInTransaction(transaction,operationId);if(!current || current.clientRequestId!==expected.clientRequestId || !isSameRecordIntent(current,expected))return;}
+    const current = await readPendingOperationInTransaction(transaction, operationId);
+    if (expected && (!current || !sameRecordOperation(current, expected) || !isSameRecordIntent(current, expected))) return;
+    if (current?.operation === "CREATE") {
+      const command = recordCreateCommand(current);
+      if (expected && !sameCreateCommand(current, expected)) return;
+      if (!Object.hasOwn(current.payload, "sentCreateCommand")) {
+        await transaction.runAsync("UPDATE pending_operations SET payload_json = ? WHERE id = ?",
+          JSON.stringify({ ...current.payload, sentCreateCommand: command }), current.id);
+      }
+    }
     claimed=true;
     await transaction.runAsync(
       `
@@ -3805,10 +3834,24 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
 
   await db.withTransactionAsync(async (transaction) => {
     const currentOperation = await readPendingOperationInTransaction(transaction, operation.id);
-    if (!currentOperation) {
+    if (!currentOperation || !sameRecordOperation(currentOperation, operation)) {
       return;
     }
+    if (operation.operation === "CREATE" && !sameCreateCommand(currentOperation, operation)) return;
     const wasSuperseded = !isSameRecordIntent(currentOperation, operation);
+
+    const protectedAlias = await transaction.getFirstAsync<{ local_id: string }>(
+      `SELECT r.local_id FROM entity_records r
+       WHERE r.owner_key = ? AND r.contract_id = ? AND r.entity_type_id = ?
+         AND r.server_id = ? AND r.local_id <> ?
+         AND (r.sync_status <> 'synced' OR EXISTS (
+           SELECT 1 FROM pending_operations p WHERE p.local_record_id = r.local_id
+         )) LIMIT 1`,
+      operation.ownerKey, operation.contractId, operation.entityTypeId, record.id, operation.localRecordId,
+    );
+    if (protectedAlias) {
+      throw new RecordLocalIdentityConflictError();
+    }
 
     await transaction.runAsync(
       `
@@ -3818,6 +3861,10 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
           AND entity_type_id = ?
           AND server_id = ?
           AND local_id <> ?
+          AND sync_status = 'synced'
+          AND NOT EXISTS (
+            SELECT 1 FROM pending_operations p WHERE p.local_record_id = entity_records.local_id
+          )
       `,
       operation.ownerKey,
       operation.contractId,
@@ -3834,7 +3881,7 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
             SET id = ?,
                 operation = 'UPDATE',
                 server_record_id = ?,
-                payload_json = json_remove(payload_json, '$.sentCommand'),
+                payload_json = json_remove(payload_json, '$.sentCommand', '$.sentCreateCommand'),
                 last_error_code = NULL,
                 last_error_message = NULL
             WHERE id = ?
@@ -4250,70 +4297,44 @@ async function retryFailedRecord({
   recordId: string;
 }) {
   const db = await getDatabase();
-  const existing = await getCachedRecord({ contractId, entityTypeId, ownerKey, recordId });
-
-  if (!existing || existing.syncStatus !== "failed") {
-    throw new Error("No se encontro un registro fallido para reintentar.");
-  }
-
-  const operation = await db.getFirstAsync<PendingOperationRow>(
-    `
-      SELECT *
-      FROM pending_operations
-      WHERE owner_key = ?
-        AND local_record_id = ?
-        AND operation IN ('CREATE', 'UPDATE')
-      LIMIT 1
-    `,
-    ownerKey,
-    existing.localId,
-  );
-
-  if (!operation) {
-    throw new Error("No se encontro una operacion pendiente para reintentar.");
-  }
-
   const cachedDefinition = await getEntityDefinition(contractId, entityTypeId);
-
   if (!cachedDefinition) {
     throw new Error("No se encontro una definicion local para reintentar el registro.");
   }
 
-  const now = new Date().toISOString();
-  const nextStatus: RecordSyncStatus = operation.operation === "CREATE" ? "pending_create" : "pending_update";
-  const payloadValues = normalizeRecordValuesForPersistence(cachedDefinition.definition.fields, existing.values);
-  const nextPayload = operation.operation === "CREATE"
-    ? { clientRequestId: operation.client_request_id, values: payloadValues }
-    : { values: payloadValues };
-
   await db.withTransactionAsync(async (transaction) => {
+    const existing = await getCachedRecordFromDatabase(transaction, { contractId, entityTypeId, ownerKey, recordId });
+    if (!existing || existing.syncStatus !== "failed") {
+      throw new Error("No se encontro un registro fallido para reintentar.");
+    }
+    const row = await transaction.getFirstAsync<PendingOperationRow>(
+      `SELECT * FROM pending_operations WHERE owner_key = ? AND local_record_id = ?
+       AND operation IN ('CREATE', 'UPDATE') AND contract_id = ? AND entity_type_id = ? LIMIT 1`,
+      ownerKey, existing.localId, contractId, entityTypeId);
+    if (!row) throw new Error("No se encontro una operacion pendiente para reintentar.");
+    const operation = mapPendingOperationRow(row);
+    const payload = operation.payload as OfflineRecordPayload;
+    if (operation.operation === "CREATE" && Object.hasOwn(payload, "sentCreateCommand")) recordCreateCommand(operation);
+    const preserveCreate = operation.operation === "CREATE" && operation.attempts > 0 && !isRejectedCreateInput(operation);
+    const payloadValues = normalizeRecordValuesForPersistence(cachedDefinition.definition.fields, existing.values);
+    const nextPayload: OfflineRecordPayload = operation.operation === "CREATE"
+      ? { ...payload, clientRequestId: operation.clientRequestId, values: preserveCreate ? payload.values : payloadValues }
+      : { values: payloadValues };
+    if (operation.operation === "CREATE" && isRejectedCreateInput(operation)) delete nextPayload.sentCreateCommand;
+    delete nextPayload.lastErrorDetails;
+    delete nextPayload.lastErrorHttpStatus;
+    const now = new Date().toISOString();
     await transaction.runAsync(
-      `
-        UPDATE pending_operations
-        SET payload_json = ?,
-            updated_at = ?,
-            last_error_code = NULL,
-            last_error_message = NULL
-        WHERE id = ?
-      `,
-      JSON.stringify(nextPayload),
-      now,
-      operation.id,
-    );
+      `UPDATE pending_operations SET payload_json = ?, updated_at = ?, attempts = ?,
+       last_error_code = NULL, last_error_message = NULL WHERE id = ?`,
+      JSON.stringify(nextPayload), now, isRejectedCreateInput(operation) ? 0 : operation.attempts, operation.id);
     await transaction.runAsync(
-      `
-        UPDATE entity_records
-        SET sync_status = ?,
-            sync_error_code = NULL,
-            sync_error_message = NULL
-        WHERE local_id = ?
-      `,
-      nextStatus,
-      existing.localId,
-    );
+      `UPDATE entity_records SET sync_status = ?, sync_error_code = NULL,
+       sync_error_message = NULL WHERE local_id = ?`,
+      operation.operation === "CREATE" ? "pending_create" : "pending_update", existing.localId);
   }, "transaction:records-retry-failed");
 
-  const record = await getCachedRecord({ contractId, entityTypeId, ownerKey, recordId: existing.localId });
+  const record = await getCachedRecord({ contractId, entityTypeId, ownerKey, recordId });
 
   if (!record) {
     throw new Error("No fue posible leer el registro reintentado.");
@@ -4349,15 +4370,19 @@ async function discardFailedRecord({
       SELECT *
       FROM pending_operations
       WHERE owner_key = ? AND local_record_id = ?
+        AND contract_id = ? AND entity_type_id = ? AND operation IN ('CREATE', 'UPDATE')
       LIMIT 1
     `,
     ownerKey,
     existing.localId,
+    contractId,
+    entityTypeId,
   );
 
   if (!operation) {
     throw new Error("No se encontro una operacion pendiente para descartar.");
   }
+  const selectedOperation = mapPendingOperationRow(operation);
 
   if (operation.operation === "CREATE") {
     if (existing.serverId || operation.server_record_id) {
@@ -4365,6 +4390,7 @@ async function discardFailedRecord({
     }
 
     await db.withTransactionAsync(async (transaction) => {
+      await assertRecordResolutionSelection(transaction, existing, selectedOperation, "failed");
       await transaction.runAsync(`DELETE FROM pending_operations WHERE id = ?`, operation.id);
       await transaction.runAsync(`DELETE FROM entity_records WHERE local_id = ?`, existing.localId);
     }, "transaction:records-discard-create");
@@ -4387,6 +4413,7 @@ async function discardFailedRecord({
   const now = new Date().toISOString();
 
   await db.withTransactionAsync(async (transaction) => {
+    await assertRecordResolutionSelection(transaction, existing, selectedOperation, "failed");
     await transaction.runAsync(`DELETE FROM pending_operations WHERE id = ?`, operation.id);
     await transaction.runAsync(
       `
@@ -4414,6 +4441,31 @@ async function discardFailedRecord({
   }, "transaction:records-discard-update");
 
   return getCachedRecord({ contractId, entityTypeId, ownerKey, recordId: existing.localId });
+}
+
+async function assertRecordResolutionSelection(
+  db: SQLite.SQLiteDatabase,
+  selectedRecord: CachedEntityRecord,
+  selectedOperation: PendingOperation,
+  expectedStatus: "failed" | "conflict",
+) {
+  const currentRecord = await getCachedRecordFromDatabase(db, {
+    ownerKey: selectedOperation.ownerKey, contractId: selectedOperation.contractId,
+    entityTypeId: selectedOperation.entityTypeId, recordId: selectedRecord.localId,
+  });
+  const currentOperation = await readPendingOperationInTransaction(db, selectedOperation.id);
+  if (!currentRecord || currentRecord.syncStatus !== expectedStatus || !currentOperation ||
+      !sameRecordOperation(currentOperation, selectedOperation) ||
+      revisionCanonical(currentRecord) !== revisionCanonical(selectedRecord) ||
+      revisionCanonical(currentOperation) !== revisionCanonical(selectedOperation)) {
+    throw new Error("El registro o su operación cambió. Vuelve a revisarlo; no se descartó ningún cambio local.");
+  }
+  const linkedOperations = await db.getAllAsync<{ id: string }>(
+    "SELECT id FROM pending_operations WHERE local_record_id = ?", selectedRecord.localId,
+  );
+  if (linkedOperations.length !== 1 || linkedOperations[0].id !== selectedOperation.id) {
+    throw new Error("El registro tiene varias operaciones vinculadas. No se descartó ningún cambio local; revisa sus operaciones pendientes.");
+  }
 }
 
 async function resolveRecordConflictWithLocal({
@@ -4675,17 +4727,27 @@ async function resolveRecordConflictWithRemote({
     throw new Error("No se puede resolver con Opco sin server_id.");
   }
 
+  const operation = await db.getFirstAsync<PendingOperationRow>(
+    `SELECT * FROM pending_operations
+     WHERE owner_key = ? AND local_record_id = ? AND contract_id = ? AND entity_type_id = ?
+       AND operation = 'UPDATE' LIMIT 1`,
+    ownerKey, existing.localId, contractId, entityTypeId,
+  );
+  if (!operation) {
+    throw new Error("No se encontró la operación del conflicto; se conservó el trabajo local.");
+  }
+  const selectedOperation = mapPendingOperationRow(operation);
   const remote = await api.getEntityRecord(token, contractId, entityTypeId, existing.serverId);
+  if (remote.record?.id !== existing.serverId) {
+    throw new Error("La respuesta remota no corresponde al registro que se intentaba resolver. Se conservó el trabajo local.");
+  }
   const now = new Date().toISOString();
 
   await db.withTransactionAsync(async (transaction) => {
+    await assertRecordResolutionSelection(transaction, existing, selectedOperation, "conflict");
     await transaction.runAsync(
-      `
-        DELETE FROM pending_operations
-        WHERE owner_key = ? AND local_record_id = ? AND operation = 'UPDATE'
-      `,
-      ownerKey,
-      existing.localId,
+      "DELETE FROM pending_operations WHERE id = ?",
+      selectedOperation.id,
     );
     await transaction.runAsync(
       `
@@ -4898,9 +4960,14 @@ async function setOperationError(
       db,
       operation.id,
     );
-    if (!currentOperation) return;
+    if (!currentOperation || !sameRecordOperation(currentOperation, operation)) return;
+    if (operation.operation === "CREATE" && code !== "CREATE_COMMAND_INVALID" && !sameCreateCommand(currentOperation, operation)) return;
 
-    if (syncStatus === "failed") {
+    if (operation.operation === "CREATE") {
+      payload = currentOperation.payload;
+      // Preserve both the submitted command and the latest edit on retry/failure.
+      // A terminal error on A must not silently advance B or create an auto-retry loop.
+    } else if (syncStatus === "failed") {
       payload = await clearPreparedRecordUpdateCommand(
         db,
         currentOperation,
@@ -4914,7 +4981,7 @@ async function setOperationError(
       payload = currentOperation.payload;
     }
 
-    if (!isSameRecordIntent(currentOperation, operation)) {
+    if (operation.operation !== "CREATE" && !isSameRecordIntent(currentOperation, operation)) {
       await markSupersededRecordIntentPending(db, operation.localRecordId);
       return;
     }

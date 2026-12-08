@@ -8,6 +8,7 @@ const ts = require('typescript');
 
 const [databasePath, apiUrl, cachePath] = process.argv.slice(2);
 let database;
+let pauseCreatePromotion = false;
 function sqliteFile() {
   const { PYTHON_SQLITE_SCRIPT_EXECUTOR } = require('./sqlite-script.ts');
   const worker = spawn('python3', ['-u', '-c', [
@@ -51,7 +52,15 @@ function sqliteFile() {
     execAsync: sql => query('exec', sql),
     getAllAsync: (sql, ...args) => query('read', sql, args),
     getFirstAsync: async (sql, ...args) => (await query('read', sql, args))[0] ?? null,
-    runAsync: (sql, ...args) => query('write', sql, args),
+    runAsync: async (sql, ...args) => {
+      const result = await query('write', sql, args);
+      if (pauseCreatePromotion && sql.includes('UPDATE pending_operations') && sql.includes("operation = 'UPDATE'")) {
+        process.send({ createPromotionPaused: true });
+        // Test-only barrier after the first promotion write, before COMMIT.
+        await new Promise(() => {});
+      }
+      return result;
+    },
     withTransactionAsync: async task => {
       await query('exec', 'BEGIN');
       try { await task(); await query('exec', 'COMMIT'); }
@@ -80,7 +89,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(output, filename);
 };
 
-const { getLocalDatabase } = require('../lib/local-db.ts');
+const { closeLocalDatabase, getLocalDatabase } = require('../lib/local-db.ts');
 const { createOpcoApi } = require('../lib/opco-api.ts');
 const { syncPendingRecordsOnce } = require('../sync/records-sync.ts');
 const store = getLocalDatabase();
@@ -115,6 +124,11 @@ async function seedMatrix() {
 }
 process.on('message', async ({ id, method, input }) => {
   try {
+    if (method === 'close') {
+      await closeLocalDatabase();
+      process.send({ id, value: true }, () => process.disconnect());
+      return;
+    }
     let value;
     if (method === 'seed') {
       if (input === 'CREATE') await store.createLocalRecord({ ...scope, localId: 'c01_local', clientRequestId: 'c01_create_request', values: { codigo: 'C01-SYNTHETIC', ubicacion: 'Destino' } });
@@ -123,13 +137,23 @@ process.on('message', async ({ id, method, input }) => {
         await store.updateLocalRecord({ ...scope, recordId: 'c01_server', values: { ubicacion: 'Destino' } });
       }
       value = await snapshot();
-    } else if (method === 'read') value = await snapshot(input);
+    } else if (method === 'editCreate') {
+      await store.updateLocalRecord({ ...scope, recordId: 'c01_local', values: { ubicacion: input } });
+      value = await snapshot();
+    } else if (method === 'cacheAndEditAlias') {
+      await store.upsertRemoteRecords({ ...scope, records: [input.record] });
+      const alias = (await store.listCachedRecords(scope)).records.find(record => record.serverId === input.record.id);
+      if (!alias || alias.localId === 'c01_local') throw new Error('Expected a separate cached representation');
+      await store.updateLocalRecord({ ...scope, recordId: alias.localId, values: { ubicacion: input.value } });
+      value = await snapshot();
+    } else if (method === 'pauseCreatePromotion') { pauseCreatePromotion = true; value = true; }
+    else if (method === 'read') value = await snapshot(input);
     else if (method === 'matrix') value = await seedMatrix();
     else if (method === 'markOnly') {
       const [operation] = await store.listPendingOperations(scope.ownerKey);
       await store.markPendingOperationSyncing(operation.id);
       value = await snapshot();
-    } else if (method === 'sync') value = await syncPendingRecordsOnce({ api, ownerKey: scope.ownerKey, store, token: 'isolated-c01-token' });
+    } else if (method === 'sync') value = await syncPendingRecordsOnce({ api, ownerKey: scope.ownerKey, store, token: input?.token ?? 'isolated-c01-token' });
     else throw new Error('Unknown isolated fixture command');
     process.send({ id, value });
   } catch (error) { process.send({ id, error: error.stack ?? String(error) }); }

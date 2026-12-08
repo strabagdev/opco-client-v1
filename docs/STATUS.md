@@ -1,3 +1,54 @@
+## RECORDS: identidad de respuesta al resolver — local 2026-12-06
+
+Quinto lote aislado sobre `a4a6e867`. La resolución con versión remota exige que
+el ID del GET coincida con el serverId seleccionado antes de copiar datos o borrar
+UPDATE. ID distinto/ausente/vacío/null produce error local y conserva fila/outbox;
+la guarda transaccional previa sigue rechazando una identidad local obsoleta.
+Sin cambios en lifecycle, consultas auxiliares, motor o esquema. Regresiones y
+límites: [RECORDS_REMOTE_RESOLUTION.md](RECORDS_REMOTE_RESOLUTION.md).
+Sin staging, commit, publicación o producción; cuatro candidatos previos intactos.
+
+## RECORDS: resolución remota y continuación lifecycle — local 2026-12-06
+
+Lote separado sobre el contenido P2/P3 `f8e693ad`. Resolver con la versión remota
+reutiliza la guarda transaccional del descarte: selección vigente de fila/UPDATE y
+una sola operación vinculada; combinaciones múltiples o selecciones obsoletas se
+conservan y rechazan. Sin cambio de motor/lifecycle. Una prueba nueva conecta el
+lifecycle y sincronizador reales con SQLite archivo y transporte/React simulados:
+startup confirma C/reconcilia A y el timer existente de 5s confirma B sin llamada
+manual al motor; offline, background, logout o contrato inactivo conservan B.
+Contrato, límites y reversión: [RECORDS_REMOTE_RESOLUTION.md](RECORDS_REMOTE_RESOLUTION.md).
+Sin publicación, nueva versión, esquema ni PostgreSQL repetido. Originales intactos.
+
+## Outbox P2/P3 — lote aislado local — 2026-12-06
+
+Base de contenido `3d994e497a05b91ff54b7555ed51d2dfe6e46436`, sin integrar los
+candidatos previos. Descarte failed exige una única operación vinculada dentro
+de la transacción; combinaciones múltiples se conservan y rechazan explícitamente.
+P3 acredita el orden exitoso UPDATE de la otra representación → replay CREATE A
+→ UPDATE B con Core/PostgreSQL locales y autenticación JWT real de identidad
+sintética, sin error de red inducido ni intervención manual. Sin OPFS/navegador.
+Alcance, auditoría de productores y límites: [RECORDS_OUTBOX_MULTIPLE.md](RECORDS_OUTBOX_MULTIPLE.md).
+Sin publicación. No reclasifica el fallo ni los timeouts históricos.
+
+## RECORDS: guardas de ACK y descarte — lote local separado, 2026-12-06
+
+Base de contenido CREATE 70e4eb2a, preservada en su checkout original. El ACK
+protege otras filas locales con trabajo pendiente; el descarte revalida su selección
+dentro de la transacción. Se añade el ensayo de edición detrás del COMMIT del ACK.
+Política de colisión, evidencia y límites: [RECORDS_OUTBOX_GUARDS.md](RECORDS_OUTBOX_GUARDS.md).
+Sin staging, commit, publicación, cambio de esquema ni acceso productivo.
+
+## CREATE incierto con edición posterior — local, 2026-12-06
+
+Sobre 659b0e8b, el claim existente congela cuerpo/clave CREATE antes de la red en el
+JSON de la outbox. Ediciones B/C conservan A; su ACK promociona la última intención
+mediante CREATE→UPDATE y la transacción existente. La edición/reintento releen su
+estado dentro del fence; errores y ACK antiguos respetan ámbito/clave. Sin nuevo
+motor, cola, schema, Core ni publicación. Contrato, compatibilidad histórica,
+rollback y límites: [RECORDS_CREATE_RECOVERY.md](RECORDS_CREATE_RECOVERY.md).
+El lote documental de auditoría anterior se conserva separado, sin incorporarlo.
+
 ## Revisión de cantidad sustituida — candidato local 2026-12-04
 
 La resolución explícita de un rechazo confirmado conserva la intención original y

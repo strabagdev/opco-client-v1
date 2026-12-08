@@ -284,7 +284,11 @@ describe("local database singleton", () => {
     db.withTransactionAsync.mockImplementationOnce(async (task: () => Promise<void>) => {
       order.push("transaction-start"); await task(); await active.promise; order.push("commit");
     });
-    db.getFirstAsync.mockImplementation(async () => { order.push("waiting-read"); return null; });
+    db.getFirstAsync.mockImplementation(async (sql: string) => {
+      // Claim reads belong to the active transaction; the metadata read is queued outside it.
+      order.push(sql.includes("FROM pending_operations") ? "transaction-read" : "waiting-read");
+      return null;
+    });
     db.closeAsync.mockImplementation(async () => { order.push("close-start"); await close.promise; order.push("close-end"); });
     nextDb.getFirstAsync.mockImplementation(async () => { order.push("reopened-read"); return null; });
     const transaction = store.markPendingOperationSyncing("synthetic-operation");
@@ -298,6 +302,7 @@ describe("local database singleton", () => {
     expect(db.closeAsync).not.toHaveBeenCalled();
     active.resolve();
     await vi.waitFor(() => expect(db.closeAsync).toHaveBeenCalledOnce());
+    expect(order.indexOf("transaction-read")).toBeLessThan(order.indexOf("commit"));
     expect(order.indexOf("commit")).toBeLessThan(order.indexOf("waiting-read"));
     expect(order.indexOf("waiting-read")).toBeLessThan(order.indexOf("close-start"));
     expect(sqliteMock.openDatabaseAsync).toHaveBeenCalledOnce();
@@ -2767,7 +2772,7 @@ describe("local database singleton", () => {
     )).toBe(false);
   });
 
-  it("preserves clientRequestId when retrying failed RECORDS CREATE operations with normalized relations", async () => {
+  it.each([true, false])("preserves CREATE identity; normalizes relations only after proven input rejection: %s", async (rejected) => {
     const enrichedValues = {
       cargo: {
         displayName: "Maestro Primera",
@@ -2796,7 +2801,8 @@ describe("local database singleton", () => {
           id: "create_local_1",
           local_record_id: "local_1",
           operation: "CREATE",
-          payload_json: JSON.stringify({ clientRequestId: "request_legacy_1", values: enrichedValues }),
+          last_error_code: rejected ? "INVALID_FIELD_VALUE" : null,
+          payload_json: JSON.stringify({ clientRequestId: "request_legacy_1", values: enrichedValues, ...(rejected ? { lastErrorHttpStatus: 400 } : {}) }),
           server_record_id: null,
         });
       }
@@ -2826,10 +2832,10 @@ describe("local database singleton", () => {
 
     expect(payload).toEqual({
       clientRequestId: "request_legacy_1",
-      values: {
+      values: rejected ? {
         cargo: "cargo_1",
         nombre: "Local",
-      },
+      } : enrichedValues,
     });
   });
 

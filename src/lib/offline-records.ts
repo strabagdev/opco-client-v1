@@ -15,6 +15,15 @@ import { classifySyncTelemetryError, SyncTelemetryStore } from "./sync-telemetry
 
 export type RecordSyncStatus = "synced" | "pending_create" | "pending_update" | "syncing" | "failed" | "conflict";
 
+export class RecordLocalIdentityConflictError extends Error {
+  readonly code = "LOCAL_RECORD_IDENTITY_CONFLICT";
+
+  constructor() {
+    super("El mismo registro tiene otra edición local pendiente. Revisa los cambios locales antes de reintentar; se conservó todo el trabajo local.");
+    this.name = "RecordLocalIdentityConflictError";
+  }
+}
+
 export type CachedEntityRecord = EntityRecord & {
   conflictRemoteDisplayName?: string | null;
   conflictRemoteUpdatedAt?: string | null;
@@ -53,6 +62,12 @@ export type RecordUpdateCommand = {
   values: Record<string, EntityRecordValue>;
 };
 
+export type RecordCreateCommand = {
+  clientRequestId: string;
+  intentId: string;
+  values: Record<string, EntityRecordValue>;
+};
+
 export type PreparedRecordUpdate = {
   command: RecordUpdateCommand | null;
   operation: PendingOperation;
@@ -65,6 +80,7 @@ export type OfflineRecordPayload = {
   lastErrorDetails?: StateUpdateSyncErrorDetails | null;
   lastErrorHttpStatus?: number | null;
   integerReplacementRejected?: boolean;
+  sentCreateCommand?: RecordCreateCommand;
   sentCommand?: RecordUpdateCommand;
   rejectedCommand?: RecordUpdateCommand;
   replacementOf?: string;

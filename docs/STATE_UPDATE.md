@@ -1,3 +1,10 @@
+## Outbox compartida: recuperación CREATE — local, 2026-12-06
+
+RECORDS conserva el comando CREATE enviado dentro de payload_json y mantiene una
+edición posterior hasta su promoción a UPDATE tras el ACK. No cambia STATE_UPDATE,
+su identidad/recibos ni el esquema compartido. Véase
+[RECORDS_CREATE_RECOVERY.md](RECORDS_CREATE_RECOVERY.md).
+
 ## Revisión de cantidad sustituida — candidato local 2026-12-04
 
 La resolución explícita de un rechazo confirmado conserva la intención original y
