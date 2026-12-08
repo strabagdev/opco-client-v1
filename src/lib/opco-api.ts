@@ -11,6 +11,7 @@ import { verifyWorkflowSearchComparison, SearchComparisonError, type WorkflowSea
 import { stateUpdateScheduleMetadata, stateUpdateScheduleRequest, type StateUpdateScheduleMetadata } from "./state-update-schedule";
 import { compositeIdentityKey } from "./state-update-identity";
 import { config, trimTrailingSlash } from "./config";
+import { readAccessIdentity, sameAccessIdentity } from "./session-identity";
 
 export type ApiEnvelope<T> =
   | {
@@ -1267,6 +1268,7 @@ const INVALID_REFRESH_CODES = new Set([
 
 type SessionTokenStore = {
   clearSession(): Promise<void>;
+  getAccessToken?(): Promise<string | null>;
   getRefreshToken(): Promise<string | null>;
   setSession(tokens: { accessToken: string; refreshToken?: string | null }): Promise<void>;
 };
@@ -1559,7 +1561,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
     assertAuthSessionCurrent(expected);
     if (expected !== 0 && sessionTokens.size === 0) throw new OpcoAuthSessionChangedError();
     if (!refreshFlight || refreshFlight.generation !== expected) {
-      const promise = performRefresh(expected, refreshOptions)
+      const promise = performIdentityBoundRefresh(expected, refreshOptions)
         .then(async tokens => {
           await commitAuthSession(expected, async () => { await tokenStore?.setSession(tokens); });
           assertAuthSessionCurrent(expected);
@@ -1581,6 +1583,28 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
       refreshFlight = { generation: expected, promise };
     }
     return refreshFlight.promise;
+  }
+
+  async function performIdentityBoundRefresh(expected: number, refreshOptions: { diagnosticSyncRunId?: string | null; timeoutMs?: number }) {
+    const identities = [...sessionTokens].filter(token => readAccessIdentity(token));
+    if (!identities.length && tokenStore?.getAccessToken) {
+      const stored = await tokenStore.getAccessToken();
+      assertAuthSessionCurrent(expected);
+      if (stored && readAccessIdentity(stored)) identities.push(stored);
+    }
+    const refreshed = await performRefresh(expected, refreshOptions);
+    assertAuthSessionCurrent(expected);
+    if (identities.some(token => !sameAccessIdentity(token, refreshed.accessToken))) {
+      // A cookie for another login must never replay the original owner's command.
+      // This is a local auth boundary, not an HTTP conflict or a business rejection.
+      await commitAuthSession(expected, async () => { await tokenStore?.clearSession(); });
+      assertAuthSessionCurrent(expected);
+      beginAuthSession();
+      options.onSessionInvalid?.({ errorCode: "AUTH_SESSION_CHANGED", reason: "refresh_invalid",
+        requestId: null, source: "AUTH_REFRESH", timestamp: new Date().toISOString() });
+      throw new OpcoAuthSessionChangedError();
+    }
+    return refreshed;
   }
 
   async function performRefresh(expected: number, refreshOptions: { diagnosticSyncRunId?: string | null; timeoutMs?: number } = {}) {

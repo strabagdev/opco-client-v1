@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { sameAccessIdentity } from "./session-identity";
 
 export const TOKEN_STORAGE_KEY = "opco.accessToken";
 export const REFRESH_TOKEN_STORAGE_KEY = "opco.refreshToken";
@@ -38,13 +39,35 @@ export function createTokenStorage({
   secureStore,
   webStorage,
 }: TokenStorageDependencies): TokenStorage {
+  async function writeAccessToken(token: string) {
+    const previous = platformOS === "web"
+      ? webStorage?.getItem(TOKEN_STORAGE_KEY) ?? null
+      : await secureStore.getItemAsync(TOKEN_STORAGE_KEY);
+    // Invalidate the old offline binding BEFORE changing credentials. An interrupted
+    // owner/context write may leave no prepared session, never B with A's scope.
+    if (previous !== token && !sameAccessIdentity(previous, token)) {
+      if (platformOS === "web") webStorage?.removeItem(SESSION_OWNER_KEY_STORAGE_KEY);
+      else await secureStore.deleteItemAsync(SESSION_OWNER_KEY_STORAGE_KEY);
+    }
+    if (platformOS === "web") webStorage?.setItem(TOKEN_STORAGE_KEY, token);
+    else await secureStore.setItemAsync(TOKEN_STORAGE_KEY, token);
+  }
+
+  async function clearCredentials() {
+    let failure: unknown;
+    // Attempt every removal and observe all writes, even if one fails.
+    for (const key of [SESSION_OWNER_KEY_STORAGE_KEY, TOKEN_STORAGE_KEY, REFRESH_TOKEN_STORAGE_KEY]) {
+      try {
+        if (platformOS === "web") webStorage?.removeItem(key);
+        else await secureStore.deleteItemAsync(key);
+      } catch (error) { failure ??= error; }
+    }
+    if (failure) throw failure;
+  }
+
   if (platformOS === "web") {
     return {
-      async clearSession() {
-        webStorage?.removeItem(TOKEN_STORAGE_KEY);
-        webStorage?.removeItem(REFRESH_TOKEN_STORAGE_KEY);
-        webStorage?.removeItem(SESSION_OWNER_KEY_STORAGE_KEY);
-      },
+      clearSession: clearCredentials,
       async deleteAccessToken() {
         webStorage?.removeItem(TOKEN_STORAGE_KEY);
       },
@@ -66,9 +89,7 @@ export function createTokenStorage({
       async getToken() {
         return webStorage?.getItem(TOKEN_STORAGE_KEY) ?? null;
       },
-      async setAccessToken(token: string) {
-        webStorage?.setItem(TOKEN_STORAGE_KEY, token);
-      },
+      setAccessToken: writeAccessToken,
       async setPreferredOrganizationId(organizationId: string) {
         webStorage?.setItem(PREFERRED_ORGANIZATION_ID_STORAGE_KEY, organizationId);
       },
@@ -77,26 +98,18 @@ export function createTokenStorage({
         webStorage?.removeItem(REFRESH_TOKEN_STORAGE_KEY);
       },
       async setSession({ accessToken }) {
-        webStorage?.setItem(TOKEN_STORAGE_KEY, accessToken);
+        await writeAccessToken(accessToken);
         webStorage?.removeItem(REFRESH_TOKEN_STORAGE_KEY);
       },
       async setSessionOwnerKey(ownerKey: string) {
         webStorage?.setItem(SESSION_OWNER_KEY_STORAGE_KEY, ownerKey);
       },
-      async setToken(token: string) {
-        webStorage?.setItem(TOKEN_STORAGE_KEY, token);
-      },
+      setToken: writeAccessToken,
     };
   }
 
   return {
-    async clearSession() {
-      await Promise.all([
-        secureStore.deleteItemAsync(TOKEN_STORAGE_KEY),
-        secureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY),
-        secureStore.deleteItemAsync(SESSION_OWNER_KEY_STORAGE_KEY),
-      ]);
-    },
+    clearSession: clearCredentials,
     deleteAccessToken() {
       return secureStore.deleteItemAsync(TOKEN_STORAGE_KEY);
     },
@@ -118,9 +131,7 @@ export function createTokenStorage({
     getToken() {
       return secureStore.getItemAsync(TOKEN_STORAGE_KEY);
     },
-    setAccessToken(token: string) {
-      return secureStore.setItemAsync(TOKEN_STORAGE_KEY, token);
-    },
+    setAccessToken: writeAccessToken,
     setPreferredOrganizationId(organizationId: string) {
       return secureStore.setItemAsync(PREFERRED_ORGANIZATION_ID_STORAGE_KEY, organizationId);
     },
@@ -128,7 +139,7 @@ export function createTokenStorage({
       return secureStore.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, token);
     },
     async setSession({ accessToken, refreshToken }) {
-      await secureStore.setItemAsync(TOKEN_STORAGE_KEY, accessToken);
+      await writeAccessToken(accessToken);
 
       if (refreshToken) {
         await secureStore.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
@@ -137,9 +148,7 @@ export function createTokenStorage({
     setSessionOwnerKey(ownerKey: string) {
       return secureStore.setItemAsync(SESSION_OWNER_KEY_STORAGE_KEY, ownerKey);
     },
-    setToken(token: string) {
-      return secureStore.setItemAsync(TOKEN_STORAGE_KEY, token);
-    },
+    setToken: writeAccessToken,
   };
 }
 

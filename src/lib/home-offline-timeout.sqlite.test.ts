@@ -194,7 +194,9 @@ describe("Home offline navigation and timed-out transport after SQLite reopen", 
     await prepareDefinitions();
     await reopen();
     expect(await store.getAppViewDefinition(ownerKey, contractId, views[0].id)).not.toBeNull();
-    const restored = await restoreSession({ getAccessToken: async () => token, getSessionOwnerKey: async () => ownerKey, clearSession: vi.fn() }, { getMe: async () => { throw new OpcoNetworkError(); } }, store);
+    // Model Core's real access identity; an opaque placeholder cannot bind cached scope.
+    const preparedToken = `${btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${btoa(JSON.stringify({ type: "access", sub: me.user.id, appId: me.app.id, clientId: me.app.clientId, exp: 1 }))}.synthetic`;
+    const restored = await restoreSession({ getAccessToken: async () => preparedToken, getSessionOwnerKey: async () => ownerKey, clearSession: vi.fn() }, { getMe: async () => { throw new OpcoNetworkError(); } }, store);
     expect(restored).toMatchObject({ status: "offline", snapshot: { ownerKey, context } });
     expect(await store.getAppViews(ownerKey, contractId)).toBeNull();
     await failRead();

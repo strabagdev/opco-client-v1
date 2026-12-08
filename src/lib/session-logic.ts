@@ -1,5 +1,6 @@
 import { AppNavigationCache, CachedContextSnapshot, isNetworkLikeError } from "./app-navigation-cache";
 import { OpcoApiError, OpcoAuthSessionChangedError, type OpcoApi, MeResponse } from "./opco-api";
+import { isCompatibleSessionSnapshot } from "./session-identity";
 
 const INVALID_SESSION_CODES = new Set([
   "REFRESH_APP_INACTIVE",
@@ -71,7 +72,7 @@ export async function restoreSession(
     }
 
     const snapshot = isNetworkLikeError(error) && storedOwnerKey
-      ? await readContextSnapshot(cache, storedOwnerKey)
+      ? await readCompatibleContextSnapshot(cache, storedOwnerKey, token)
       : null;
 
     assertCurrent();
@@ -89,9 +90,10 @@ function isConfirmedInvalidSessionError(error: unknown) {
     INVALID_SESSION_CODES.has(error.code);
 }
 
-async function readContextSnapshot(cache: Pick<AppNavigationCache, "getContextSnapshot"> | undefined, ownerKey: string) {
+export async function readCompatibleContextSnapshot(cache: Pick<AppNavigationCache, "getContextSnapshot"> | undefined, ownerKey: string, token: string) {
   try {
-    return (await cache?.getContextSnapshot(ownerKey)) ?? null;
+    const snapshot = (await cache?.getContextSnapshot(ownerKey)) ?? null;
+    return isCompatibleSessionSnapshot(token, ownerKey, snapshot) ? snapshot : null;
   } catch {
     return null;
   }

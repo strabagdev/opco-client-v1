@@ -1,3 +1,13 @@
+## Sesión offline: consistencia de credenciales y ámbito — local 2026-12-08
+
+Base publicada comprobada: 50d0b147 /2026.12.08.1. La escritura de una credencial
+incompatible invalida primero su propietario offline; las restauraciones contrastan
+JWT/usuario/aplicación/owner/contexto. Refresh no reproduce comandos con una cookie
+de otra cuenta. Logout conserva snapshots por propietario y outbox. Sin cifrado
+aparente, migración, cambio de Core, cola o motor nuevo. Contrato y límites:
+[OFFLINE_SESSION_PROTECTION.md](OFFLINE_SESSION_PROTECTION.md). Candidato aislado,
+sin staging, commit ni publicación; resultados externos incluyen intentos fallidos.
+
 ## RECORDS: identidad de respuesta al resolver — local 2026-12-06
 
 Quinto lote aislado sobre `a4a6e867`. La resolución con versión remota exige que

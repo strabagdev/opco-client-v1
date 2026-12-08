@@ -92,9 +92,12 @@ describe("restoreSession", () => {
   });
 
   it("returns the cached navigation snapshot when /me cannot be verified by network", async () => {
+    // Core issues access JWTs with this identity. An opaque placeholder cannot
+    // prove that a persisted token and cached owner belong to the same login.
+    const token = `${btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${btoa(JSON.stringify({ type: "access", sub: "user_1", appId: "app_1", clientId: "opco_app_123", exp: 1 }))}.synthetic`;
     const store = {
       clearSession: vi.fn(async () => undefined),
-      getAccessToken: vi.fn(async () => "token_123"),
+      getAccessToken: vi.fn(async () => token),
       getSessionOwnerKey: vi.fn(async () => "org_1:user_1"),
     };
 
@@ -123,7 +126,7 @@ describe("restoreSession", () => {
         syncedAt: "2026-08-19T12:00:00.000Z",
       },
       status: "offline",
-      token: "token_123",
+      token,
     });
     expect(store.clearSession).not.toHaveBeenCalled();
   });

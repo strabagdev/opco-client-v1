@@ -1,5 +1,11 @@
 # C-08 — authentication generation and durable intent
 
+Offline persistence follow-up (local 2026-12-08): credential/owner consistency,
+identity-bound refresh, preserved prepared snapshots on logout, and the explicit
+local-profile threat boundary are documented in
+[OFFLINE_SESSION_PROTECTION.md](OFFLINE_SESSION_PROTECTION.md). C-08 generation and
+durable-command semantics below remain; this adds no generation in SQLite or queue.
+
 Base: Client 6bd07023218e9d0bfcb561618b2631cd3c40c4c3. Local change only.
 
 ## Runtime authentication boundary

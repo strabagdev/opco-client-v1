@@ -1,3 +1,11 @@
+## Sesión offline — protección de ámbito — local, 2026-12-08
+
+La renovación de credenciales exige identidad compatible antes de reproducir un
+comando; AUTH_SESSION_CHANGED conserva la intención del propietario original.
+La restauración offline valida token/owner/snapshot, sin exigir renovar por mera
+expiración ni borrar preparación/outbox. Sin cambio de runtime, comandos o esquema.
+Véase [OFFLINE_SESSION_PROTECTION.md](OFFLINE_SESSION_PROTECTION.md).
+
 ## Outbox compartida: recuperación CREATE — local, 2026-12-06
 
 RECORDS conserva el comando CREATE enviado dentro de payload_json y mantiene una

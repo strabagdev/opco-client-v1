@@ -58,7 +58,7 @@ import {
   OpcoNetworkError,
 } from "@/lib/opco-api";
 import { getStateUpdateErrorDiagnosticRows } from "@/lib/pending-sync-errors";
-import { restoreSession } from "@/lib/session-logic";
+import { restoreSession, readCompatibleContextSnapshot } from "@/lib/session-logic";
 import { persistSelectedContractId, readPersistedContractId } from "@/lib/session-persistence";
 import {
   StateUpdateOutboxDiagnostics,
@@ -284,10 +284,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
         }
 
         const cachedOwnerKey = await tokenStorage.getSessionOwnerKey();
-        const cached = cachedOwnerKey ? await definitionCache.getContextSnapshot(cachedOwnerKey) : null;
+        const cached = cachedOwnerKey ? await readCompatibleContextSnapshot(definitionCache, cachedOwnerKey, accessToken) : null;
 
         if (!api.isAuthSessionCurrent(generation)) return;
-        if (cached && cached.me.user.id === currentMe.user.id) {
+        if (cached && cached.me.user.id === currentMe.user.id && cached.me.app.id === currentMe.app.id && cached.me.app.clientId === currentMe.app.clientId) {
           setMe(cached.me);
           setContext(cached.context);
         }
@@ -516,7 +516,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
         }
 
         if (restored.status === "offline") {
-          const selected = restored.snapshot ? await readPersistedContractId(definitionCache, restored.snapshot.ownerKey) : null;
+          const selected = restored.snapshot ? selectContractId(restored.snapshot.context.contracts,
+            await readPersistedContractId(definitionCache, restored.snapshot.ownerKey)) : null;
           if (!isMounted || !api.isAuthSessionCurrent(generation)) return;
           setToken(restored.token);
           if (restored.snapshot) {
@@ -670,7 +671,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
         await tokenStorage.clearSession();
         clearRecordsOpeningHistorySnapshot(manualSignOutOwnerKey);
         await persistSelectedContractId(definitionCache, null);
-        await definitionCache.clearNavigationCache().catch(() => undefined);
+        // Credentials retire access. Keep owner-scoped prepared snapshots and
+        // durable work; another account cannot adopt them during offline restore.
       });
     } catch (error) {
       if (error instanceof OpcoAuthSessionChangedError) return;
