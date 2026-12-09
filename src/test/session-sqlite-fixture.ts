@@ -63,4 +63,3 @@ c.close()
     closeAsync: async () => { if (!closing) { closing = true; worker.stdin.end(); } await stopped; if (failure) throw failure; },
   };
 }
-
