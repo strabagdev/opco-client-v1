@@ -1,4 +1,5 @@
 import { isAnalysisExperience } from "./consultation-purpose";
+import {prepareAttendanceCatalog,type AttendanceCatalogStore} from "./attendance-catalog";
 import {completeAttendanceDay} from "./attendance-day-pages";
 import { createPreparationRevisionRun, type PreparationRevisionApi } from "./preparation-revision-receipts";
 import { homePreparationDay, homePreparationProof, preparationSignature } from "./home-preparation-policy";
@@ -120,7 +121,7 @@ export type OfflinePreparationDiagnostics = {
   trigger?: OfflinePreparationTrigger | null;
 };
 
-export type AppViewPrewarmStore = AppViewDefinitionCache & Pick<AppNavigationCache, "upsertAppViews"> & {
+export type AppViewPrewarmStore = Partial<AttendanceCatalogStore> & AppViewDefinitionCache & Pick<AppNavigationCache, "upsertAppViews"> & {
   getOfflinePreparationCoordinatorKey?(): object;
   getOfflinePreparationRunReceipt?(ownerKey: string, contractId: string): Promise<OfflinePreparationRunReceipt | null>;
   setOfflinePreparationRunReceipt?(ownerKey: string, contractId: string, receipt: OfflinePreparationRunReceipt): Promise<void>;
@@ -766,10 +767,20 @@ async function prewarmOneAppView({
         return { response: workflow, sourceDefinition: definition };
       });
 
-      await measurePrewarmStage(telemetry, "sqliteWrite", () =>
+      // Metadata and the complete catalog are committed together by the real store.
+      const catalogStore=Boolean(api.getAttendanceCatalog && api.getAuthSessionGeneration && store.getAttendanceCatalogState && store.applyAttendanceCatalog);
+      if(!catalogStore)await measurePrewarmStage(telemetry, "sqliteWrite", () =>
         store.upsertEntityDefinition(contractId, response.sourceEntityType.id, sourceDefinition.entity, lastPreparedAt),
       );
-      const { result: sourceRecords } = await measurePrewarmStage(telemetry, "sourceRecordsFetch", () => loadSourceRecords(response.sourceEntityType.id));
+      const { result: sourceRecords } = await measurePrewarmStage(telemetry, "sourceRecordsFetch", async () => {
+        if(api.getAttendanceCatalog && api.getAuthSessionGeneration && store.getAttendanceCatalogState && store.applyAttendanceCatalog){
+          const prepared=await prepareAttendanceCatalog({api:api as import("./attendance-catalog").AttendanceCatalogApi,store:store as AttendanceCatalogStore,token,
+            scope:{ownerKey,contractId,appViewId:appView.id,entityTypeId:response.sourceEntityType.id},revalidate:true,
+            preparation:{sourceDefinition:sourceDefinition.entity,viewDefinition:attendancePreparedDefinition(appView,attendanceConfig,response)}});
+          return {result:{pagination:{total:prepared.total}}};
+        }
+        return loadSourceRecords(response.sourceEntityType.id);
+      });
       telemetry.sourceRecordsFetch = {
         ...telemetry.sourceRecordsFetch!,
         sourceRecordsCount: sourceRecords.pagination.total,

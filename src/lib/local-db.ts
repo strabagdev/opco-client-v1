@@ -1,5 +1,7 @@
 import { integerReplacementFields, integerResolutionFingerprint, resolvedIntegerValues, requireIntegerResolution, originalIntegerResolutionCommand, type IntegerResolutionSnapshot } from "./integer-replacement-resolution";
 import { localScopeKey, localScopeKeyPrefix, fingerprintDiagnosticValue } from "./local-scope-key";
+import {revisionHash} from "./revision-receipts";
+import type {AttendanceCatalogScope,AttendanceCatalogState,AttendanceCatalogUpdate,AttendanceCatalogStore} from "./attendance-catalog";
 import {assertOperationalCommand,OperationalCalendarError,parseOperationalCalendar} from "./operational-calendar";
 import {assertCaptureAck,captureRead,asCaptureCommand,type CaptureTimeRead} from "./capture-time";
 import {createClientRequestId} from "./client-request-id";
@@ -200,7 +202,7 @@ type LocalDatabaseGlobal = typeof globalThis & {
   [GLOBAL_DATABASE_STATE_KEY]?: LocalDatabaseGlobalState;
 };
 
-export type LocalDatabase = RevisionReceiptStore & AppNavigationCache &
+export type LocalDatabase = AttendanceCatalogStore & RevisionReceiptStore & AppNavigationCache &
   AppViewDefinitionCache &
   EntityDefinitionCache &
   OfflineRecordStore &
@@ -267,6 +269,10 @@ export type CachedPanelSnapshot = {
 
 export function getLocalDatabase(): LocalDatabase {
   return {
+    getAttendanceCatalogState,
+    getAttendanceCatalogDataState,
+    getAttendanceCatalogLocalRevision,
+    applyAttendanceCatalog,
     ...createRevisionReceiptStorage(getDatabase,{panel:panelSnapshotQueryKey,report:reportSnapshotQueryKey,attendanceDay:attendanceDaySnapshotHydrationKey,stateSnapshot:stateUpdateSnapshotCoverageKey,stateCurrent:stateUpdateCurrentCoverageKey},listCachedRecordsFromDatabase),
     clearNavigationCache,
     clearRecordsOpeningHistory,
@@ -6792,4 +6798,110 @@ async function getStateUpdateScheduleReviewCandidate(input:StateUpdateScope & {s
   const record=await findStateUpdateRecordForSubject(input);
   if(!record || record.syncStatus!=="failed" || record.syncErrorCode!=="SCHEDULE_REVISION_CHANGED" || record.serverId || record.values.expectedUpdatedAt) return null;
   return stateUpdateRecordToItem(normalizeStateUpdateRecord(record));
+}
+
+
+function attendanceCatalogKey(scope:AttendanceCatalogScope){return "attendance-catalog-v1:"+JSON.stringify([scope.ownerKey,scope.contractId,scope.appViewId,scope.entityTypeId]);}
+// The row collection is shared by owner/contract/entity. View proofs remain separate.
+function attendanceCatalogDataKey(scope:AttendanceCatalogScope){return "attendance-catalog-data-v2:"+JSON.stringify([scope.ownerKey,scope.contractId,scope.entityTypeId]);}
+async function readAttendanceCatalogState(tx:SQLite.SQLiteDatabase,scope:AttendanceCatalogScope,requireView:boolean):Promise<AttendanceCatalogState|null>{
+  const canonical=await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",attendanceCatalogDataKey(scope));
+  const metadata=await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",attendanceCatalogKey(scope));
+  if(requireView&&!metadata)return null;
+  if(!canonical&&!metadata)return null;
+  const data=JSON.parse((canonical??metadata)!.value) as AttendanceCatalogState;
+  const view=metadata?JSON.parse(metadata.value) as AttendanceCatalogState:null;
+  if(requireView&&canonical&&(view?.revision!==data.revision||view.contentHash!==data.contentHash||view.total!==data.total))return null;
+  const rows=await tx.getAllAsync<{server_id:string;display_name:string;values_json:string;remote_updated_at:string;sync_status:string}>("SELECT server_id,display_name,values_json,remote_updated_at,sync_status FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? ORDER BY server_id",scope.ownerKey,scope.contractId,scope.entityTypeId);
+  if(rows.some(row=>row.sync_status!=="synced")||rows.length!==data.total||await revisionHash(rows)!==data.contentHash)return null;
+  if(!requireView){const {preparationHash:_,...base}=data;return base;}
+  const state=view!;
+  if(state.preparationHash){
+    const source=await tx.getFirstAsync<{definition_json:string}>("SELECT definition_json FROM entity_definitions WHERE entity_type_id=? AND contract_id=?",scope.entityTypeId,scope.contractId);
+    const definition=await tx.getFirstAsync<{definition_json:string;status:string}>("SELECT definition_json,status FROM app_view_definitions WHERE owner_key=? AND contract_id=? AND app_view_id=?",scope.ownerKey,scope.contractId,scope.appViewId);
+    const hash=source&&definition?.status==="ready"?await revisionHash({sourceDefinition:JSON.parse(source.definition_json),viewDefinition:JSON.parse(definition.definition_json)}):undefined;
+    return hash===state.preparationHash?state:{...state,preparationHash:undefined};
+  }
+  return state;
+}
+async function getAttendanceCatalogState(scope:AttendanceCatalogScope):Promise<AttendanceCatalogState|null>{
+  const db=await getDatabase();let result:AttendanceCatalogState|null=null;
+  await db.withTransactionAsync(async tx=>{result=await readAttendanceCatalogState(tx,scope,true);},"transaction:attendance-catalog-read");return result;
+}
+async function getAttendanceCatalogDataState(scope:AttendanceCatalogScope):Promise<AttendanceCatalogState|null>{
+  const db=await getDatabase();let result:AttendanceCatalogState|null=null;
+  await db.withTransactionAsync(async tx=>{result=await readAttendanceCatalogState(tx,scope,false);},"transaction:attendance-catalog-base-read");return result;
+}
+// A checkpoint binds a full repair to the metadata observed before HTTP; it is
+// not a completeness proof and is never sent as a valid remote delta base.
+async function getAttendanceCatalogLocalRevision(scope:AttendanceCatalogScope):Promise<string|null>{
+  const db=await getDatabase();let revision:string|null=null;
+  await db.withTransactionAsync(async tx=>{
+    const canonical=await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",attendanceCatalogDataKey(scope));
+    const row=canonical??await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",attendanceCatalogKey(scope));
+    if(row){const state=JSON.parse(row.value);if(typeof state.revision==="string")revision=state.revision;}
+  },"transaction:attendance-catalog-checkpoint-read");return revision;
+}
+async function applyAttendanceCatalog(update:AttendanceCatalogUpdate):Promise<AttendanceCatalogState>{
+  const db=await getDatabase(),{scope}=update;
+  let result:AttendanceCatalogState|undefined;
+  await db.withTransactionAsync(async tx=>{
+    update.assertCurrent();
+    const canonical=await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",attendanceCatalogDataKey(scope));
+    // Legacy metadata can seed a canonical base, but cannot bypass an existing one.
+    const previous=canonical??await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",attendanceCatalogKey(scope));
+    const prior=previous?JSON.parse(previous.value) as AttendanceCatalogState:null;
+    const pending=await tx.getFirstAsync<{total:number}>("SELECT COUNT(*) AS total FROM pending_operations WHERE owner_key=? AND contract_id=? AND entity_type_id=?",scope.ownerKey,scope.contractId,scope.entityTypeId);
+    if(pending?.total)throw Error("CATALOG_LOCAL_INTENT_OR_RECEIPT");
+    const existing=await tx.getAllAsync<{local_id:string;server_id:string;values_json:string;sync_status:string}>("SELECT local_id,server_id,values_json,sync_status FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?",scope.ownerKey,scope.contractId,scope.entityTypeId);
+    if(existing.some(row=>row.sync_status!=="synced" || JSON.parse(row.values_json).__opcoStateUpdateRemote))throw Error("CATALOG_LOCAL_INTENT_OR_RECEIPT");
+    const before=await tx.getAllAsync<{server_id:string;display_name:string;values_json:string;remote_updated_at:string;sync_status:string}>("SELECT server_id,display_name,values_json,remote_updated_at,sync_status FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? ORDER BY server_id",scope.ownerKey,scope.contractId,scope.entityTypeId);
+    const baseValid=!!prior&&before.length===prior.total&&await revisionHash(before)===prior.contentHash;
+    const alreadyApplied=baseValid&&prior!.revision===update.revision;
+    if(alreadyApplied){
+      // Matching revision alone is insufficient: validate the received projection too.
+      if(update.mode==="full"&&update.records.length!==before.length)throw Error("CATALOG_CONTENT_MISMATCH");
+      for(const record of update.records){
+        const row=before.find(item=>item.server_id===record.id);
+        if(!row||row.display_name!==record.displayName||row.remote_updated_at!==record.updatedAt||await revisionHash(JSON.parse(row.values_json))!==await revisionHash(record.values))throw Error("CATALOG_CONTENT_MISMATCH");
+      }
+      if(update.tombstones.some(id=>before.some(row=>row.server_id===id)))throw Error("CATALOG_CONTENT_MISMATCH");
+    }else{
+      // Even full responses cannot roll back a newer canonical commit.
+      const expected=update.expectedLocalRevision===undefined?update.baseRevision:update.expectedLocalRevision;
+      if(prior?prior.revision!==expected:expected!==null)throw Error("CATALOG_BASE_CHANGED");
+      if(update.mode!=="full"&&(!baseValid||prior!.revision!==update.baseRevision))throw Error("CATALOG_BASE_CHANGED");
+    }
+    const keep=new Set(update.records.map(row=>row.id));
+    for(const row of alreadyApplied?[]:existing){
+      if(update.mode==="full" ? !keep.has(row.server_id) : update.tombstones.includes(row.server_id))await tx.runAsync("DELETE FROM entity_records WHERE local_id=? AND owner_key=? AND contract_id=? AND entity_type_id=? AND sync_status='synced'",row.local_id,scope.ownerKey,scope.contractId,scope.entityTypeId);
+    }
+    const at=new Date().toISOString();
+    for(const record of alreadyApplied?[]:update.records){
+      const localId=existing.find(row=>row.server_id===record.id)?.local_id??createRemoteRecordLocalId({...scope,serverId:record.id});
+      await tx.runAsync("INSERT INTO entity_records(local_id,server_id,owner_key,contract_id,entity_type_id,display_name,values_json,remote_updated_at,cached_at,sync_status) VALUES(?,?,?,?,?,?,?,?,?,'synced') ON CONFLICT(local_id) DO UPDATE SET display_name=excluded.display_name,values_json=excluded.values_json,remote_updated_at=excluded.remote_updated_at,cached_at=excluded.cached_at",localId,record.id,scope.ownerKey,scope.contractId,scope.entityTypeId,record.displayName,JSON.stringify(record.values),record.updatedAt,at);
+    }
+    update.assertCurrent();
+    const rows=await tx.getAllAsync<{server_id:string;display_name:string;values_json:string;remote_updated_at:string;sync_status:string}>("SELECT server_id,display_name,values_json,remote_updated_at,sync_status FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? ORDER BY server_id",scope.ownerKey,scope.contractId,scope.entityTypeId);
+    let preparationHash:string|undefined;
+    if(update.preparation){
+      const {sourceDefinition}=update.preparation,viewDefinition=normalizePreparedAppViewDefinition(update.preparation.viewDefinition);
+      if(sourceDefinition.id!==scope.entityTypeId || viewDefinition.kind!=="state-update" || viewDefinition.sourceEntityTypeId!==scope.entityTypeId || viewDefinition.appView.id!==scope.appViewId || viewDefinition.appView.type!=="WORKFLOW" || viewDefinition.appView.config.workflowKey!=="attendance")throw Error("CATALOG_PREPARATION_SCOPE_MISMATCH");
+      await tx.runAsync("INSERT INTO entity_definitions(entity_type_id,contract_id,definition_json,synced_at) VALUES(?,?,?,?) ON CONFLICT(entity_type_id,contract_id) DO UPDATE SET definition_json=excluded.definition_json,synced_at=excluded.synced_at",scope.entityTypeId,scope.contractId,JSON.stringify(sourceDefinition),at);
+      await tx.runAsync("INSERT INTO app_view_definitions(owner_key,contract_id,app_view_id,app_view_type,workflow_key,definition_json,last_prepared_at,status) VALUES(?,?,?,'WORKFLOW','attendance',?,?,'ready') ON CONFLICT(owner_key,contract_id,app_view_id) DO UPDATE SET app_view_type=excluded.app_view_type,workflow_key=excluded.workflow_key,definition_json=excluded.definition_json,last_prepared_at=excluded.last_prepared_at,status=excluded.status",scope.ownerKey,scope.contractId,scope.appViewId,JSON.stringify(viewDefinition),at);
+      preparationHash=await revisionHash({sourceDefinition,viewDefinition});
+    }
+    await ensureSyncTelemetryRow(tx,scope.ownerKey,scope.contractId,scope.entityTypeId,at);
+    await tx.runAsync("UPDATE sync_telemetry SET last_full_refresh_completed_at=?,last_reconcile_completed_at=?,last_successful_sync_at=?,sync_phase='idle',last_sync_error_at=NULL,last_sync_error_code=NULL,last_sync_error_phase=NULL,updated_at=? WHERE owner_key=? AND contract_id=? AND entity_type_id=?",at,at,at,at,scope.ownerKey,scope.contractId,scope.entityTypeId);
+    const state={revision:update.revision,total:rows.length,validatedAt:at,contentHash:await revisionHash(rows),...(preparationHash?{preparationHash}: {})};
+    update.assertCurrent();
+    const {preparationHash:_,...dataState}=state;
+    await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",attendanceCatalogDataKey(scope),JSON.stringify(dataState));
+    await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",attendanceCatalogKey(scope),JSON.stringify(state));
+    update.assertCurrent();
+    result=state;
+  },"transaction:attendance-catalog-apply");
+  if(!result)throw Error("CATALOG_COMMIT_UNAVAILABLE");
+  notifyLocalDatabaseCacheChangeListeners({kind:"coverage",ownerKey:scope.ownerKey,contractId:scope.contractId});
+  return result;
 }

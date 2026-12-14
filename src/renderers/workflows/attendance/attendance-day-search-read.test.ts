@@ -21,6 +21,7 @@ function cacheHarness() {
     api: { isAuthSessionCurrent: vi.fn(() => true), getRevisionRead: vi.fn(async () => ({})), getEntityDefinition: vi.fn(async () => ({ entity: { id: "people" } })) },
     definitionCache: { upsertEntityDefinition: vi.fn(), getAppViewDefinition: vi.fn(async () => null), upsertAppViewDefinition: vi.fn() },
     attendancePreparedDefinition: vi.fn(() => ({ kind: "state-update", fixture: true })),
+    prepareAttendanceCatalog: vi.fn(),
     refreshEntityRecordsCache: vi.fn(), cacheAttendanceRemoteSnapshot: vi.fn(), attendanceHistoryMode: vi.fn(),
     completeAttendanceDay: vi.fn<(input: unknown) => Promise<{ response: typeof complete; pages: unknown[] }>>(async () => ({ response: complete, pages: [] })),
   };
@@ -57,5 +58,6 @@ describe("day-list reads reuse full-day verification before persistence", () => 
     const h = cacheHarness(); const error = new Error("REVISION_PAGES_MIXED");
     h.context.completeAttendanceDay.mockRejectedValueOnce(error); await expect(h.cache(h.seed, { completeDay: true })).rejects.toBe(error);
     expect(h.context.cacheAttendanceRemoteSnapshot).not.toHaveBeenCalled(); expect(h.context.refreshEntityRecordsCache).not.toHaveBeenCalled();
+    expect(h.context.prepareAttendanceCatalog).not.toHaveBeenCalled();
   });
 });
