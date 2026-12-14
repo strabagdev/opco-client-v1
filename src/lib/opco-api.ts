@@ -1783,6 +1783,12 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
         diagnostics ? { headers: { "X-Opco-Request-Id": diagnostics.diagnosticRequestId } } : undefined,
       );
     },
+    getAttendanceCatalog(token:string,contractId:string,appViewId:string,query:{since?:string;expected?:string;page:number}) {
+      const params=new URLSearchParams({page:String(query.page)});
+      if(query.since)params.set("since",query.since);
+      if(query.expected)params.set("expected",query.expected);
+      return authenticatedRequest<import("./attendance-catalog").AttendanceCatalogPage>(`/api/v1/contracts/${encodeURIComponent(contractId)}/views/${encodeURIComponent(appViewId)}/workflow/attendance/catalog?${params}`,token);
+    },
     getEntityDefinition(token: string, contractId: string, entityTypeId: string) {
       return authenticatedRequest<EntityDefinitionResponse>(
         `/api/v1/contracts/${encodeURIComponent(contractId)}/entities/${encodeURIComponent(entityTypeId)}`,

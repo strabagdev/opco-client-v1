@@ -19,7 +19,7 @@ import type { PreparationCoverage, PreparationMarker, PreparationPart, Preparati
 import { assertRevisionMatches, assertRevisionScope, revisionCanonical, revisionHash, validateRevisionDownload, RevisionReceiptError, type RevisionDownload, type RevisionResource } from "./revision-receipts";
 
 type BusinessApi = Pick<OpcoApi, "getAttendanceWorkflow" | "getStateUpdateWorkflow" | "getEntityDefinition" | "getEntityRecords">;
-export type PreparationRevisionApi = BusinessApi & Partial<Pick<OpcoApi, "getOfflineRevisionManifest" | "getRevisionRead" | "selectiveReuseEnabled" | "genericReuseEnabled">>;
+export type PreparationRevisionApi = BusinessApi & Partial<Pick<OpcoApi, "getOfflineRevisionManifest" | "getRevisionRead" | "selectiveReuseEnabled" | "genericReuseEnabled" | "getAttendanceCatalog" | "getAuthSessionGeneration">>;
 type Store = AppViewPrewarmStore & Partial<RevisionReceiptStore>;
 type Input = { api: PreparationRevisionApi; store: Store; token: string; ownerKey: string; contractId: string; appViews: AppView[]; runId: string; signal?: AbortSignal; contextScope?:StateUpdateCurrentCoverageScope; contextPrepared?:PreparedAppViewDefinition };
 const generations = new WeakMap<object, Map<string,object>>();
@@ -129,7 +129,9 @@ export async function createPreparationRevisionRun(input: Input) {
     downloads.push(result);
     return result.normalized;
   }
-  const api: BusinessApi = {
+  const api: PreparationRevisionApi = {
+    ...(input.api.getAttendanceCatalog ? {getAttendanceCatalog:input.api.getAttendanceCatalog} : {}),
+    ...(input.api.getAuthSessionGeneration ? {getAuthSessionGeneration:input.api.getAuthSessionGeneration} : {}),
     getEntityDefinition: async (_token, contract, entityTypeId) => {requireProof(contract === input.contractId, "REVISION_SCOPE_MISMATCH"); return await read({kind: "definition", entityTypeId}) as EntityDefinitionResponse;},
     getEntityRecords: async (_token, contract, entityTypeId, query = {}) => {requireProof(contract === input.contractId, "REVISION_SCOPE_MISMATCH"); const q = scalarQuery(query); delete q.searchComparisonVersion; return await read({kind: "records", entityTypeId, query: q}) as EntityRecordsResponse;},
     getAttendanceWorkflow: async (_token, contract, appViewId, query, diagnosticOperation, diagnosticSyncRunId) => {
@@ -294,6 +296,10 @@ export async function createPreparationRevisionRun(input: Input) {
       collection(id);
     })();catalogCollections.set(id,promise);return promise;
   };
+  // The delta catalog has its own complete, persisted proof. Never invent a
+  // revision-bound full-page receipt from local rows or redownload that source
+  // merely to emit the older, diagnostic-only preparation receipt.
+  const separateAttendanceCatalogProofs=new Set<string>();
   async function prepareCatalogs(){
     if(!store.commitCatalogRevisionReceipt)return;
     for(const view of input.appViews){
@@ -306,7 +312,22 @@ export async function createPreparationRevisionRun(input: Input) {
         const entities=new Map(downloads.filter(d=>d.resource.kind==="definition").map(d=>[d.resource.entityTypeId!, (d.normalized as EntityDefinitionResponse).entity]));
         const dependencies=catalogDependencies(view,prepared,entities);
         const targets=[...new Set(dependencies.flatMap(d=>d.targetEntityTypeId?[d.targetEntityTypeId]:[]))];
-        for(const id of targets){await loadCatalogDefinition(id);await loadCatalogCollection(id);}
+        const deltaScope=view.type==="WORKFLOW"&&view.config.workflowKey==="attendance"&&typeof view.config.sourceEntityTypeId==="string"&&input.api.getAttendanceCatalog&&input.api.getAuthSessionGeneration&&store.getAttendanceCatalogState
+          ? {ownerKey:input.ownerKey,contractId:input.contractId,appViewId:view.id,entityTypeId:view.config.sourceEntityTypeId}:null;
+        let separateSource=false;
+        for(const id of targets){
+          await loadCatalogDefinition(id);
+          if(deltaScope && id===deltaScope.entityTypeId){
+            const complete=await store.getAttendanceCatalogState!(deltaScope);
+            requireProof(complete?.preparationHash,"ATTENDANCE_CATALOG_PREPARATION_UNAVAILABLE");
+            separateSource=true;
+          }else await loadCatalogCollection(id);
+        }
+        if(separateSource){
+          separateAttendanceCatalogProofs.add(view.id);
+          await status("unavailable","ATTENDANCE_CATALOG_DELTA_SEPARATE_PROOF",view.id);
+          continue; // Other relation catalogs above still use their existing writers/proofs.
+        }
         const parts:PreparationPart[]=[{resource:views.resource,artifact:{kind:"views"},expected:{json:(views.normalized as AppViewsResponse).views},reads:[views.readRevision]}];
         for(const id of new Set([...roots,...targets]))parts.push(definitionPart(id));
         for(const id of targets)parts.push(collection(id));
@@ -335,6 +356,7 @@ export async function createPreparationRevisionRun(input: Input) {
       }
       for (const appView of input.appViews) {
         if (reused.has(appView.id) || !outcomes.has(appView.id)) continue; // Local reuse did not download or recertify it.
+        if(separateAttendanceCatalogProofs.has(appView.id)){await status("unavailable","ATTENDANCE_CATALOG_DELTA_SEPARATE_PROOF",appView.id);continue;}
         try {await store.commitPreparationRevisionReceipt!(context, plan(appView)); await status("emitted", "MANIFEST_MATCH_SHADOW", appView.id);}
         catch (error) {await status("rejected", errorCode(error), appView.id);}
       }

@@ -4,6 +4,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { attendanceWorkspaceLayout } from "./attendance-workspace-layout";
 import { AttendanceDaySection } from "./attendance-day-section";
 import { ExperienceHeading } from "../../../components/shell-experience-heading";
+import {prepareAttendanceCatalog} from "@/lib/attendance-catalog";
 import { readAttendancePresentedSubject, readAttendancePresentedSubjects } from "./attendance-record-presentation";
 import { subjectPresentationDiagnostic } from "../../../lib/subject-presentation-display";
 import {attendanceRegistrationBand, finalizeAttendanceDay, savedAttendanceBandNotice} from "../../../lib/attendance-operational-day";
@@ -64,7 +65,6 @@ import {
 } from "@/lib/attendance-offline";
 import { createClientRequestId } from "@/lib/client-request-id";
 import { watchAttendanceLocalDay } from "@/lib/attendance-local-day";
-import { refreshEntityRecordsCache } from "@/lib/offline-records";
 import {
   AttendanceBatchEntry,
   AttendanceBatchResult,
@@ -625,15 +625,8 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     const syncedAt = new Date().toISOString();
     const sourceDefinition = await api.getEntityDefinition(token!, selectedContractId, response.sourceEntityType.id);
 
-    await definitionCache.upsertEntityDefinition(selectedContractId, response.sourceEntityType.id, sourceDefinition.entity, syncedAt);
-    await refreshEntityRecordsCache({
-      api,
-      contractId: selectedContractId,
-      entityTypeId: response.sourceEntityType.id,
-      ownerKey,
-      store: definitionCache,
-      token: token!,
-    });
+    await prepareAttendanceCatalog({api,store:definitionCache,token:token!,scope:{ownerKey,contractId:selectedContractId,appViewId:appView.id,entityTypeId:response.sourceEntityType.id},
+      preparation:{sourceDefinition:sourceDefinition.entity,viewDefinition:attendancePreparedDefinition(appView,appView.config,dayResponse)}});
     if (response.codeSearchField || response.searchComparison || response.subjectPresentation) {
       const prepared = await definitionCache.getAppViewDefinition(ownerKey, selectedContractId, appView.id);
       if (!prepared && options.completeDay) {
