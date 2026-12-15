@@ -1,3 +1,13 @@
+import { copyAttendanceEntry, attendanceAttemptKey } from "../renderers/workflows/attendance/attendance-edit-command";
+import { attendanceEntryToStateUpdateEntry, attendanceEntryExtraValues } from "../renderers/workflows/attendance/attendance-workflow-logic";
+import { attendanceStateFields } from "./attendance-offline";
+import { workflowWriteMetadata } from "./workflow-write-contract";
+import { OpcoApiError } from "./opco-api";
+// @ts-expect-error Node types are intentionally absent from the Expo application config.
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import { awaitAttendanceDelivery } from "../renderers/workflows/attendance/attendance-delivery";
+import { syncPendingStateUpdatesOnce } from "../sync/state-update-sync";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // Runtime regression against real SQLite v10 storage and the shared functions.
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
@@ -5,7 +15,7 @@ import { spawn } from "node:child_process";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { mkdtempSync, rmSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
+import { getLocalDatabase, __resetLocalDatabaseForTests, subscribeLocalDatabaseCacheChanges } from "./local-db";
 import { cacheAttendanceRemoteSnapshot } from "./attendance-snapshot-cache";
 const sqlite = vi.hoisted(() => ({
   openDatabaseAsync: vi.fn()
@@ -383,4 +393,125 @@ it("an exact current snapshot does not silently resolve an update-current confli
  const beforeRow=await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",saved.localRecordId),beforeOp=await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",op.id);
  await snapshot(attendanceScope,"absent");await reopenFile();
  expect(await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",saved.localRecordId)).toEqual(beforeRow);expect(await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",op.id)).toEqual(beforeOp);expect((await store.listStateUpdateConflicts(attendanceScope)).length).toBe(1);
+});
+
+it("observes the durable SQLite ACK before the real provider callback's blocked diagnostics", async () => {
+ await fileDatabase();await seedSubject();await snapshot(attendanceScope);
+ const saved=await store.saveStateUpdateLocally(inputFor());
+ const original=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];
+ let release!:()=>void,entered!:()=>void;
+ const held=new Promise<void>(resolve=>{release=resolve;});const started=new Promise<void>(resolve=>{entered=resolve;});
+ const refreshPendingRecordsCount=vi.fn(async()=>{});
+ const source=ts.createSourceFile("lifecycle.ts",readFileSync("src/state/use-pending-work-lifecycle.ts","utf8"),ts.ScriptTarget.Latest,true);
+ let callback="";const visit=(node:ts.Node)=>{if(ts.isVariableDeclaration(node)&&node.name.getText(source)==="syncPendingRecords"&&node.initializer&&ts.isCallExpression(node.initializer))callback=node.initializer.arguments[0].getText(source);ts.forEachChild(node,visit);};visit(source);expect(callback).not.toBe("");
+ const result={result:"UPDATED" as const,recordId:event.recordId,subjectRecordId:subject.id,updatedAt:"2026-10-12T13:00:00Z"};
+ const api={saveStateUpdateWorkflow:vi.fn(async (..._args:unknown[])=>({appView:{id:attendanceScope.appViewId,name:"Synthetic",slug:"synthetic"},results:[result]}))};
+ const context={token:"synthetic",ownerKey:scope.ownerKey,authGeneration:1,selectedContractIdState:scope.contractId,createSyncRunId:()=>"synthetic-run",
+  runPendingWorkAfterReadiness:async()=>{await syncPendingStateUpdatesOnce({api,store,ownerKey:scope.ownerKey,token:"synthetic"});return "completed";},
+  isSessionLifecycleScopeCurrent:()=>true,readCurrentScope:()=>({}),setRecordsReconnectRefreshKeyRef:{current:vi.fn()},shouldShowStateUpdateDiagnostics:true,
+  refreshStateUpdateDiagnostics:()=>{entered();return held;},refreshPendingRecordsCount};
+ const sync=new Function(...Object.keys(context),ts.transpileModule("return "+callback,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(context));
+ const delivery=await awaitAttendanceDelivery({sync,readOutcome:()=>store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:saved.localRecordId,clientRequestId:saved.clientRequestId!}),
+  subscribe:listener=>subscribeLocalDatabaseCacheChanges(listener,{ownerKey:scope.ownerKey,contractId:scope.contractId,kinds:["sync"]})});
+ await started;expect(delivery.delivery).toBe("confirmed");expect(refreshPendingRecordsCount).not.toHaveBeenCalled();
+ expect(api.saveStateUpdateWorkflow).toHaveBeenCalledExactlyOnceWith("synthetic",scope.contractId,attendanceScope.appViewId,expect.objectContaining({clientRequestId:original.clientRequestId,date:scope.date,subjectRecordId:subject.id,stateValues:[expect.objectContaining({fieldId:"status",optionId:"absent"})]}),expect.any(Object));
+ expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toHaveLength(0);
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:saved.localRecordId,clientRequestId:original.clientRequestId!})).toBe("confirmed");
+ release();await Promise.resolve();await Promise.resolve();await reopenFile();
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:saved.localRecordId,clientRequestId:original.clientRequestId!})).toBe("confirmed");
+ expect((await store.listStateUpdateLatest(attendanceScope)).items).toEqual([expect.objectContaining({recordId:saved.localRecordId,subject,stateValues:[{fieldId:"status",optionId:"absent",label:null}],updatedAt:result.updatedAt})]);
+ const receipt=await harness.db.getFirstAsync("SELECT server_id,sync_status,values_json FROM entity_records WHERE local_id=?",saved.localRecordId);
+ expect(receipt).toMatchObject({server_id:null,sync_status:"synced"});
+ expect(JSON.parse(receipt.values_json)).toMatchObject({clientRequestId:original.clientRequestId,__opcoStateUpdateRemote:{format:1,recordId:event.recordId}});
+});
+
+
+it("P2: A releases the real save handler after its durable receipt while B remains in HTTP", async () => {
+ await fileDatabase();
+ const b=await store.saveStateUpdateLocally({...inputFor(),subjectRecordId:"synthetic-B",subjectDisplayName:"Synthetic B",historyMode:"append",repetitionPolicy:"MULTIPLE"});
+ let releaseB!:()=>void,enteredB!:()=>void;const heldB=new Promise<void>(resolve=>{releaseB=resolve;});const startedB=new Promise<void>(resolve=>{enteredB=resolve;});
+ const api:any={getAuthSessionGeneration:()=>0,isAuthSessionCurrent:(g:number)=>g===0,
+  getStateUpdateWorkflow:vi.fn(async()=>({appView:{id:attendanceScope.appViewId},date:scope.date,repetitionPolicy:"MULTIPLE",historyMode:"append",uniqueness:"subject-date"})),
+  saveStateUpdateWorkflow:vi.fn(async(_t:unknown,_c:unknown,_v:unknown,body:any)=>{if(body.subjectRecordId==="synthetic-B"){enteredB();await heldB;}return {appView:{id:attendanceScope.appViewId,name:"Synthetic",slug:"synthetic"},results:[{result:"CREATED",recordId:body.subjectRecordId===subject.id?"remote-A":"remote-B",subjectRecordId:body.subjectRecordId,updatedAt:"2026-10-12T13:00:00Z"}]};})};
+ let engine!:Promise<unknown>;const queued:any[]=[];
+ const c:Record<string,any>={api,authGeneration:0,resolutionScope:"A-scope",resolutionScopeRef:{current:"A-scope"},resolutionMountedRef:{current:true},deliveryAbortRef:{current:null},
+  selectedContractId:scope.contractId,ownerKey:scope.ownerKey,token:"synthetic",date:scope.date,isOnline:true,isSaving:false,selectedItem:{person:subject,attendance:null},
+  saveInFlightRef:{current:null},draftRevisionRef:{current:0},confirmationSequenceRef:{current:0},onlineAttemptsRef:{current:new Map()},contextFields:[],conflict:null,calendar:undefined,
+  statuses:[{optionId:"absent",label:"Synthetic status",isDefaultCheckIn:true}],appView:{id:attendanceScope.appViewId,name:"Synthetic",config:{statusFieldId:"status",targetEntityTypeId:scope.targetEntityTypeId}},
+  copyAttendanceEntry,attendanceAttemptKey,attendanceEntryToStateUpdateEntry,attendanceEntryExtraValues,attendanceStateFields,workflowWriteMetadata,OpcoApiError,awaitAttendanceDelivery,
+  subscribeLocalDatabaseCacheChanges,definitionCache:store,
+  syncPendingRecords:()=>{engine=syncPendingStateUpdatesOnce({api,ownerKey:scope.ownerKey,token:"synthetic",store:{...store,listPendingStateUpdateOperations:async owner=>{
+   const operations=await store.listPendingStateUpdateOperations(owner);operations.sort((one,two)=>Number(("subjectRecordId" in one.payload ? one.payload.subjectRecordId : null)!==subject.id)-Number(("subjectRecordId" in two.payload ? two.payload.subjectRecordId : null)!==subject.id));queued.push(...operations);return operations;
+  }}});return engine;},
+  busy:false,setIsSaving:(busy:boolean)=>{c.busy=busy;},setError:vi.fn(),setRefreshError:vi.fn(),setSuccessMessage:vi.fn(),setTemporalNotice:vi.fn(),clearVisibleError:vi.fn(),recordVisibleError:vi.fn(),reportWriteFeedback:vi.fn(),
+  refreshLocalDayState:async()=>{},refreshRecordsSyncSummary:async()=>{},clearPersonFlow:()=>{c.draftRevisionRef.current++;c.selectedItem=null;}};
+ const source=ts.createSourceFile("AttendanceWorkflow.tsx",readFileSync("src/renderers/workflows/attendance/AttendanceWorkflow.tsx","utf8"),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ let handler="";const visit=(node:ts.Node)=>{if(ts.isFunctionDeclaration(node)&&node.name?.text==="saveEntry")handler=node.getText(source);ts.forEachChild(node,visit);};visit(source);expect(handler).not.toBe("");
+ const save=new Function(...Object.keys(c),ts.transpileModule(handler+";return saveEntry;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));
+ const work=save({personRecordId:subject.id,statusOptionId:"absent",repetitionPolicy:"MULTIPLE"});
+ try {
+  await startedB;const a=queued.find(op=>op.payload.subjectRecordId===subject.id)!;expect(a).toBeDefined();
+  const resultScope={...attendanceScope,localRecordId:a.localRecordId,clientRequestId:a.clientRequestId};
+  expect(await store.getStateUpdateResolutionOutcome(resultScope)).toBe("confirmed");
+  const receipt=await harness.db.getFirstAsync("SELECT values_json,sync_status FROM entity_records WHERE local_id=?",a.localRecordId);
+  expect(receipt.sync_status).toBe("synced");expect(JSON.parse(receipt.values_json)).toMatchObject({clientRequestId:a.clientRequestId,__opcoStateUpdateRemote:{format:1,recordId:"remote-A"},subjectRecordId:subject.id,date:scope.date});
+  const sent=api.saveStateUpdateWorkflow.mock.calls.find((call:any[])=>call[3].subjectRecordId===subject.id)[3];
+  expect(sent).toEqual({clientRequestId:a.clientRequestId,date:a.payload.date,subjectRecordId:a.payload.subjectRecordId,extraValues:a.payload.extraValues,stateValues:a.payload.stateValues.map((v:any)=>({fieldId:v.fieldId,label:v.label,optionId:v.optionId,value:v.value})),repetitionPolicy:"MULTIPLE",identity:a.payload.identity,expectedUpdatedAt:a.payload.expectedUpdatedAt??undefined,overwrite:a.payload.overwrite});
+  expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:b.localRecordId,clientRequestId:b.clientRequestId!})).toBe("pending");
+  // SQLite reads above are deterministic barriers, not a timer or latency assertion.
+  expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"server-confirmed"}));
+  expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBeNull();
+ } finally {releaseB();await work;await engine;}
+ const a=queued.find(op=>op.payload.subjectRecordId===subject.id)!;await reopenFile();
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:a.localRecordId,clientRequestId:a.clientRequestId})).toBe("confirmed");
+ expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toEqual([]);expect(api.saveStateUpdateWorkflow).toHaveBeenCalledTimes(2);
+});
+
+
+it.each(["commit","rollback"] as const)("P2: individual receipt notification follows %s and never precedes it",async outcome=>{
+ await fileDatabase();const saved=await store.saveStateUpdateLocally(inputFor());const operation=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];
+ const before=await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",saved.localRecordId);
+ const beforeOutbox=await harness.db.getAllAsync("SELECT * FROM pending_operations");
+ let entered!:()=>void,release!:()=>void;const ready=new Promise<void>(resolve=>{entered=resolve;}),gate=new Promise<void>(resolve=>{release=resolve;});
+ const transaction=harness.db.withTransactionAsync;
+ vi.spyOn(harness.db,"withTransactionAsync").mockImplementationOnce(task=>transaction(async()=>{await task();entered();await gate;if(outcome==="rollback")throw Error("synthetic rollback before commit");}));
+ const own=vi.fn(),foreign=vi.fn();const stop=subscribeLocalDatabaseCacheChanges(own,{ownerKey:scope.ownerKey,contractId:scope.contractId,kinds:["sync"]});
+ const stopOther=subscribeLocalDatabaseCacheChanges(foreign,{ownerKey:"other-owner",contractId:scope.contractId,kinds:["sync"]});
+ const stopContract=subscribeLocalDatabaseCacheChanges(foreign,{ownerKey:scope.ownerKey,contractId:"other-contract",kinds:["sync"]});
+ let done=false;const read=vi.fn(()=>store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:saved.localRecordId,clientRequestId:saved.clientRequestId!}));
+ const waiting=awaitAttendanceDelivery({sync:()=>store.completeStateUpdateOperation(operation,{result:"CREATED",recordId:"receipt-A",subjectRecordId:subject.id,updatedAt:"2026-10-12T13:00:00Z"}),readOutcome:read,
+  subscribe:listener=>subscribeLocalDatabaseCacheChanges(listener,{ownerKey:scope.ownerKey,contractId:scope.contractId,kinds:["sync"]})}).then(result=>{done=true;return result;});
+ try {
+  await ready;expect(own).not.toHaveBeenCalled();expect(read).not.toHaveBeenCalled();expect(done).toBe(false);
+  release();const result=await waiting;expect(foreign).not.toHaveBeenCalled();
+  if(outcome==="commit"){
+   expect(result.delivery).toBe("confirmed");expect(own).toHaveBeenCalledOnce();
+  }else{
+   expect(result.delivery).toBe("pending");expect(result.syncFailure).toEqual(Error("synthetic rollback before commit"));expect(own).not.toHaveBeenCalled();
+   expect(await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",saved.localRecordId)).toEqual(before);
+   expect(await harness.db.getAllAsync("SELECT * FROM pending_operations")).toEqual(beforeOutbox);
+  }
+ }finally{release();await waiting;stop();stopOther();stopContract();}
+});
+
+it("overlays only the exact pending creation, persists the remote projection and preserves two legitimate same-person/date intentions", async () => {
+ await fileDatabase(); await seedSubject();
+ const view={...attendanceScope,historyMode:"append" as const};
+ const a=await store.saveStateUpdateLocally({...inputFor(),...view});
+ const b=await store.saveStateUpdateLocally({...inputFor(),...view});
+ expect(a.clientRequestId).not.toBe(b.clientRequestId);
+ const before=await harness.db.getAllAsync("SELECT * FROM entity_records ORDER BY local_id");
+ const outbox=await harness.db.getAllAsync("SELECT * FROM pending_operations ORDER BY id");
+ const origin={version:1 as const,clientRequestId:b.clientRequestId!,recordId:"remote-B",subjectRecordId:subject.id,
+   contractId:scope.contractId,appViewId:view.appViewId,targetEntityTypeId:scope.targetEntityTypeId,date:scope.date};
+ const remote={...event,recordId:"remote-B",attendanceCreationCommand:origin,stateValues:[{fieldId:"status",optionId:"absent",label:null}]};
+ await store.upsertStateUpdateSnapshot({...view,items:[{subject,current:remote}],latest:[remote]});
+ const read=()=>store.getAttendanceDailyRecords({...view,subjectRecordId:subject.id});
+ const rows=await read();expect(rows).toHaveLength(2);
+ expect(rows.map(r=>r.clientRequestId).sort()).toEqual([a.clientRequestId,b.clientRequestId].sort());
+ expect(rows.every(r=>r.syncStatus!=="synced")).toBe(true);
+ expect(await harness.db.getAllAsync("SELECT * FROM entity_records ORDER BY local_id")).toEqual(before);
+ expect(await harness.db.getAllAsync("SELECT * FROM pending_operations ORDER BY id")).toEqual(outbox);
+ await reopenFile();expect((await read()).map(r=>r.clientRequestId).sort()).toEqual([a.clientRequestId,b.clientRequestId].sort());
+ expect(await harness.db.getAllAsync("SELECT * FROM pending_operations ORDER BY id")).toEqual(outbox);
 });

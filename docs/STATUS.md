@@ -1,3 +1,22 @@
+## P2: una presentación por comando — laboratorio local
+
+La lectura de grupo combinaba la intención local sin `serverId` con el registro ya creado en Core mientras su respuesta HTTP seguía retenida. Se añadió procedencia opcional `creationCommand` al GET del Core local, derivada por lote de idempotencia CREATED completada de la misma aplicación/contrato/AppView/entidad. Client compara la clave exacta, ID remoto, persona y fecha; conserva la representación pendiente hasta su ACK durable. La procedencia de lectura no es recibo ni modifica outbox, cuerpo o claves. El overlay SQLite sigue la misma regla y conserva los snapshots subyacentes. No se agrupa por persona/fecha; dos comandos distintos permanecen distintos. Requiere Core compatible; sin procedencia no se adivina identidad. Validación y límites en el informe nuevo, sin publicación.
+
+## Attendance P2: recibo individual — candidato local 2026-12-15
+
+Reproducido: A confirmada en SQLite no liberaba el formulario mientras B esperaba
+HTTP. Invalidación post-commit por el canal existente y retirada explícita del
+observador, sin cancelar envíos. Alcance y límites en
+[ATTENDANCE_LOCAL_READ.md](ATTENDANCE_LOCAL_READ.md). Sin publicación ni KPI.
+
+## Attendance: actualización no bloqueante — candidato local 2026-12-15
+
+Parche revisado sobre `9bd029db33fb7ff7a245580ab5ac6d045f415104`.
+Catálogo separado del snapshot; ACK directo y resolución durable liberan el
+formulario antes de las recargas/diagnósticos. Conserva guardas de sesión y ticket
+de carga. Contrato y límites: [ATTENDANCE_LOCAL_READ.md](ATTENDANCE_LOCAL_READ.md).
+Sin cambios de Core ni publicación. Los handoffs anteriores siguen como historia.
+
 ## Revisión de catálogo — correcciones locales en validación — 2026-12-13
 
 Época al retirar/reincorporar fuentes y propiedad por ejecución de known; migración de metadatos sin poda. Resultados nuevos en runs/catalog-review-fixes-20261213, pendientes de controles del build nuevo. No KPI ni publicación. El estado anterior se conserva como histórico.

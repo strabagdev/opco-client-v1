@@ -21,7 +21,7 @@ function cacheHarness() {
     api: { isAuthSessionCurrent: vi.fn(() => true), getRevisionRead: vi.fn(async () => ({})), getEntityDefinition: vi.fn(async () => ({ entity: { id: "people" } })) },
     definitionCache: { upsertEntityDefinition: vi.fn(), getAppViewDefinition: vi.fn(async () => null), upsertAppViewDefinition: vi.fn() },
     attendancePreparedDefinition: vi.fn(() => ({ kind: "state-update", fixture: true })),
-    prepareAttendanceCatalog: vi.fn(),
+    prepareAttendanceCatalog: vi.fn(), setRefreshError: vi.fn(),
     refreshEntityRecordsCache: vi.fn(), cacheAttendanceRemoteSnapshot: vi.fn(), attendanceHistoryMode: vi.fn(),
     completeAttendanceDay: vi.fn<(input: unknown) => Promise<{ response: typeof complete; pages: unknown[] }>>(async () => ({ response: complete, pages: [] })),
   };
@@ -60,4 +60,28 @@ describe("day-list reads reuse full-day verification before persistence", () => 
     expect(h.context.cacheAttendanceRemoteSnapshot).not.toHaveBeenCalled(); expect(h.context.refreshEntityRecordsCache).not.toHaveBeenCalled();
     expect(h.context.prepareAttendanceCatalog).not.toHaveBeenCalled();
   });
+});
+
+function held<T>() { let resolve!: (value:T)=>void, reject!: (error:Error)=>void; const promise=new Promise<T>((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject}; }
+async function drain() { for(let i=0;i<12;i++)await Promise.resolve(); }
+describe("catalog work is outside the day-cache critical path",()=>{
+ it("finishes day persistence while catalog revalidation remains held",async()=>{
+  const h=cacheHarness(),catalog=held<void>();h.context.prepareAttendanceCatalog.mockReturnValue(catalog.promise);
+  await h.cache(h.seed,{completeDay:true});await drain();
+  expect(h.context.cacheAttendanceRemoteSnapshot).toHaveBeenCalledOnce();expect(h.context.prepareAttendanceCatalog).toHaveBeenCalledOnce();
+  expect(h.context.cacheAttendanceRemoteSnapshot.mock.invocationCallOrder[0]).toBeLessThan(h.context.prepareAttendanceCatalog.mock.invocationCallOrder[0]);catalog.resolve();
+ });
+ it.each(["session","contract","unmount"])("retires a held source-definition result on %s change",async retirement=>{
+  const h=cacheHarness(),definition=held<any>();h.context.api.getEntityDefinition.mockImplementation(()=>definition.promise);
+  await h.cache(h.seed,{completeDay:true});
+  if(retirement==="session")h.context.api.isAuthSessionCurrent.mockReturnValue(false);
+  if(retirement==="contract")h.context.resolutionScopeRef.current="other-contract";
+  if(retirement==="unmount")h.context.resolutionMountedRef.current=false;
+  definition.resolve({entity:{id:"people"}});await drain();expect(h.context.prepareAttendanceCatalog).not.toHaveBeenCalled();expect(h.context.setRefreshError).not.toHaveBeenCalled();
+ });
+ it("captures background failure without undoing the persisted day",async()=>{
+  const h=cacheHarness();h.context.prepareAttendanceCatalog.mockRejectedValue(Error("synthetic network failure"));
+  await h.cache(h.seed,{completeDay:true});await drain();expect(h.context.cacheAttendanceRemoteSnapshot).toHaveBeenCalledOnce();
+  expect(h.context.setRefreshError).toHaveBeenCalledWith("No se pudo actualizar el catálogo. Se conserva la copia local disponible.");
+ });
 });

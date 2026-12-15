@@ -1,3 +1,4 @@
+import type { AttendanceCreationCommand } from "./attendance-command-origin";
 import {type OperationalCalendar,type OperationalDayCommand,type OperationalDayContract} from "./operational-calendar";
 import {asCaptureCommand,type CaptureTimeConfig,type CaptureTimeCommand,type CaptureTimeRead} from "./capture-time";
 import { PANEL_ACCEPT, assertPanelResponseCompatibility, type PanelCompatibility } from "./panel-compatibility";
@@ -657,6 +658,7 @@ export type AttendanceContextValues = Record<string, { label: string; optionId: 
 export type AttendanceItem = {
   dailyRecordCount?: number;
   attendance: {
+    creationCommand?: AttendanceCreationCommand;
     captureTime?: CaptureTimeRead;
   operationalDayContract?: OperationalDayContract;
     eventOccurredAt?: string;
@@ -675,6 +677,7 @@ export type AttendanceItem = {
 };
 
 export type AttendanceLatestItem = {
+  creationCommand?: AttendanceCreationCommand;
   captureTime?: CaptureTimeRead;
   operationalDayContract?: OperationalDayContract;
   eventOccurredAt?: string;
@@ -853,6 +856,7 @@ export type StateUpdateConflictExtraValue = {
 };
 
 export type StateUpdateCurrent = StateUpdateScheduleMetadata & {
+  attendanceCreationCommand?: AttendanceCreationCommand;
   captureTime?: CaptureTimeRead;
   operationalDayContract?: OperationalDayContract;
   eventOccurredAt?:string;
@@ -872,6 +876,7 @@ export type StateUpdateItem = {
 };
 
 export type StateUpdateLatestItem = StateUpdateScheduleMetadata & {
+  attendanceCreationCommand?: AttendanceCreationCommand;
   captureTime?: CaptureTimeRead;
   operationalDayContract?: OperationalDayContract;
   eventOccurredAt?:string;

@@ -3384,7 +3384,8 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
       const localId = receipt?.local_id ?? before?.row.local_id ??
         `state_update_snapshot_${JSON.stringify([input.ownerKey, input.contractId, input.targetEntityTypeId, input.appViewId, scope.configuration, id])}`;
       const inheritedEventTime=knownSchedule ? JSON.parse(knownSchedule.values_json).eventOccurredAt : undefined;
-      const values: OfflineStateUpdateValues = { ...(typeof inheritedEventTime==="string"?{eventOccurredAt:inheritedEventTime}:{}), ...attendanceRepetitionMetadata(current), ...stateUpdateScheduleMetadata(current), appViewId: input.appViewId, date: receivedDate,
+      const values: OfflineStateUpdateValues = { ...(typeof inheritedEventTime==="string"?{eventOccurredAt:inheritedEventTime}:{}), ...attendanceRepetitionMetadata(current), ...stateUpdateScheduleMetadata(current),
+        ...(current.attendanceCreationCommand ? {attendanceCreationCommand:current.attendanceCreationCommand} : {}), appViewId: input.appViewId, date: receivedDate,
         identity: input.identity, snapshotConfiguration: scope.configuration, snapshotDateFieldId: input.dateFieldId, snapshotEventDate: eventDate ?? null,
         expectedUpdatedAt: current.updatedAt, extraValues: current.extraValues, extraValuesFormat: current.extraValuesFormat, stateValues: current.stateValues,
         subjectDisplayName: item.subject.displayName, subjectRecordId: item.subject.id };
@@ -3973,6 +3974,10 @@ async function completeStateUpdateOperation(
   await db.withTransactionAsync(async (transaction) => {
     await completeStateUpdateOperationInTransaction(transaction, operation, result);
   }, "transaction:state-update-complete");
+  // Invalidate observers only after this individual receipt has committed. A
+  // different queued operation may keep the batch/provider running indefinitely.
+  // The notification is not ACK proof: readers must check their exact intention.
+  notifyLocalDatabaseCacheChangeListeners({ kind: "sync", ownerKey: operation.ownerKey, contractId: operation.contractId });
 }
 
 async function completeStateUpdateOperationInTransaction(

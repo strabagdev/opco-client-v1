@@ -1,3 +1,7 @@
+## P2: una presentación por comando — laboratorio local
+
+La lectura de grupo combinaba la intención local sin `serverId` con el registro ya creado en Core mientras su respuesta HTTP seguía retenida. Se añadió procedencia opcional `creationCommand` al GET del Core local, derivada por lote de idempotencia CREATED completada de la misma aplicación/contrato/AppView/entidad. Client compara la clave exacta, ID remoto, persona y fecha; conserva la representación pendiente hasta su ACK durable. La procedencia de lectura no es recibo ni modifica outbox, cuerpo o claves. El overlay SQLite sigue la misma regla y conserva los snapshots subyacentes. No se agrupa por persona/fecha; dos comandos distintos permanecen distintos. Requiere Core compatible; sin procedencia no se adivina identidad. Validación y límites en el informe nuevo, sin publicación.
+
 # Revisar un pendiente Attendance sin modificarlo
 
 En la cabecera, abre Diagnóstico → Problemas → **Revisar cambio**. El detalle consulta la
@@ -80,3 +84,41 @@ la propagación del aviso. Este punto no explica por sí mismo la omisión del g
 El aviso de actualización fallida y el alcance offline sin cobertura se presentan también en
 el mismo notice, en lugar de repetirlos bajo el resumen del día. Se prioriza el motivo preciso
 y se conserva el alcance local disponible; las acciones y los estados de sync no cambian.
+
+## Actualización independiente del registro
+
+En este cambio local, el catálogo se prepara en segundo plano después de guardar el snapshot del día. La confirmación online directa libera el formulario tras la respuesta exitosa de Core y refresca el día y el resumen sin esperarlos. Con un día local compatible, su refresco no activa el aviso global de lectura. La primera carga, los errores explícitos y las comprobaciones necesarias para confirmar una persona conservan sus controles. La sincronización durable mantiene sus garantías existentes.
+
+La ruta durable sigue persistiendo la intención antes del envío. El adaptador observa
+el canal existente de cambios de sincronización y consulta el resultado durable de
+la misma intención (fecha, localRecordId y clientRequestId). Una notificación por sí
+sola no confirma nada. Un resultado terminal permite terminar el guardado sin
+esperar los diagnósticos del proveedor; la sincronización continúa con manejo de
+rechazos. Offline sólo se informa guardado local después del commit. Recarga de
+lista y resumen quedan fuera de ambas confirmaciones; sus fallos no revierten un
+ACK. La presentación tardía conserva guardas de sesión, ámbito y borrador. No se
+cambian el proveedor, motor, comandos, esquema ni política de reintentos.
+
+Validación local: callbacks reales del adaptador con promesas retenidas, callback
+real del proveedor con diagnósticos bloqueados y motor compartido contra SQLite
+archivo; regresiones existentes del catálogo full/unchanged/delta y reapertura.
+Estas pruebas no acreditan pintura ni interacción de navegador ni una mejora de
+latencia productiva. No se realizaron operaciones productivas.
+
+
+## P2: recibo individual y retirada del observador — local 2026-12-15
+
+La notificación de fin de lote no bastaba: A podía tener recibo durable mientras B
+seguía esperando HTTP, sin liberar el formulario de A. completeStateUpdateOperation
+ahora invalida el canal sync existente después de terminar su transacción individual;
+rollback no notifica. El observador sigue consultando el resultado de su misma
+intención y nunca interpreta un aviso como ACK. No se modifica el contenido del
+recibo, outbox, clientRequestId, comando, conflictos ni reintentos.
+
+Cambio de generación/ámbito o desmontaje aborta sólo el observador y libera su
+suscripción inmediatamente, incluso si una lectura está en curso. No aborta ni
+reescribe el HTTP del proveedor; se conserva su manejo de errores tardíos. Offline
+sigue anunciando sólo guardado local después del commit. Prueba determinista con
+handler real, motor compartido y SQLite archivo: A confirma/libera mientras B está
+retenida; otra barrera comprueba commit frente a rollback. No acredita pintura de
+navegador ni latencia productiva.

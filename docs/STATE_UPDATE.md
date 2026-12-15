@@ -1,3 +1,22 @@
+## P2: una presentación por comando — laboratorio local
+
+La lectura de grupo combinaba la intención local sin `serverId` con el registro ya creado en Core mientras su respuesta HTTP seguía retenida. Se añadió procedencia opcional `creationCommand` al GET del Core local, derivada por lote de idempotencia CREATED completada de la misma aplicación/contrato/AppView/entidad. Client compara la clave exacta, ID remoto, persona y fecha; conserva la representación pendiente hasta su ACK durable. La procedencia de lectura no es recibo ni modifica outbox, cuerpo o claves. El overlay SQLite sigue la misma regla y conserva los snapshots subyacentes. No se agrupa por persona/fecha; dos comandos distintos permanecen distintos. Requiere Core compatible; sin procedencia no se adivina identidad. Validación y límites en el informe nuevo, sin publicación.
+
+## Attendance P2: invalidación de recibo individual — local 2026-12-15
+
+El canal sync existente se invalida después del commit de cada recibo STATE_UPDATE,
+además del final de lote. No se cambian la transacción ni sus datos. Attendance
+consulta su resultado exacto; retirada de sesión/ámbito desmonta sólo el observador,
+sin cancelar envíos ni crear sondeo. Véase [ATTENDANCE_LOCAL_READ.md](ATTENDANCE_LOCAL_READ.md).
+
+## Attendance: confirmación separada de diagnósticos — local 2026-12-15
+
+El adaptador consulta la resolución durable después de invalidaciones del canal
+existente de sincronización, sin cambiar el proveedor ni el motor. Sólo un resultado
+confirmed de la intención permite anunciar Core; offline requiere commit y anuncia
+local pendiente. Recargas de lista/resumen quedan en segundo plano. Alcance y
+límites: [ATTENDANCE_LOCAL_READ.md](ATTENDANCE_LOCAL_READ.md).
+
 ## Sesión offline — protección de ámbito — local, 2026-12-08
 
 La renovación de credenciales exige identidad compatible antes de reproducir un

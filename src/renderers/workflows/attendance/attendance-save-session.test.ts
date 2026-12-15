@@ -1,6 +1,7 @@
 // @ts-expect-error Node types are not part of the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { awaitAttendanceDelivery } from "./attendance-delivery";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { finalizeAttendanceDay, savedAttendanceBandNotice } from "../../../lib/attendance-operational-day";
 import { operationalCalendarKey, resolveOperationalDay } from "../../../lib/operational-calendar";
@@ -14,7 +15,7 @@ import { workflowWriteMetadata } from "../../../lib/workflow-write-contract";
 
 const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function actual(name: string, context: Record<string, unknown>) {
-  context = {personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),...context};
+  context = {awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),...context};
   let body: string | undefined;
   function visit(node: ts.Node) {
     if (ts.isFunctionDeclaration(node) && node.name?.text === name) body = `${node.getText(source)};return ${name};`;
@@ -30,7 +31,7 @@ const calendar = { version: 1 as const, timeZone: "America/Santiago", dayStart: 
 const mismatch = finalizeAttendanceDay({ statusOptionId: "a" }, { calendar, contract: { version: 1, calendarKey: operationalCalendarKey(calendar) }, date: "2026-11-23", mode: "AUTO", editing: false, instant }).notice!;
 function fixture(online = false) {
   vi.useFakeTimers(); vi.setSystemTime(new Date(instant));
-  const c: Record<string, any> = {personReadRef:{current:null},personReadPending:false,setPersonReadPending:vi.fn(),
+  const c: Record<string, any> = {deliveryAbortRef:{current:null},personReadRef:{current:null},personReadPending:false,setPersonReadPending:vi.fn(),
     calendar, operationalContract: { version: 1, calendarKey: operationalCalendarKey(calendar) },
     date: "2026-11-23", registrationReadDateRef: { current: "2026-11-23" }, editingDateRef: { current: null }, eventCapturedAtRef: { current: null },
     selectedItem: { person: { id: "person", displayName: "Synthetic" }, attendance: null }, editingTarget: null,
@@ -143,4 +144,67 @@ describe("Attendance save publication across its dependent reads",()=>{
   c.setIsSaving.mockClear();c.setError.mockClear();await c.api.logout();reply.resolve({results:[{result:"CREATED",recordId:"owned-A-row"}]});await save;
   expect(c.api.saveStateUpdateWorkflow).toHaveBeenCalledOnce();expect(c.definitionCache.saveStateUpdateLocally).not.toHaveBeenCalled();noPublication(c);expect(c.onlineAttemptsRef.current.size).toBe(0);expect(c.saveInFlightRef.current).toBeNull();
  });
+});
+
+
+describe("Attendance confirmation is independent of follow-up reads", () => {
+ it("releases the direct ACK while the day and summary remain held", async () => {
+  const c=sessionFixture(),ack=deferred<any>(),day=deferred<void>(),summary=deferred<void>();
+  c.calendar=undefined;c.createClientRequestId=()=>"stable-direct-key";
+  c.api.saveStateUpdateWorkflow=vi.fn(()=>ack.promise);
+  c.stateUpdateResultToAttendanceResult=(result:unknown)=>result;c.firstBlockingAttendanceResult=()=>null;c.hasSuccessfulAttendanceResult=()=>true;
+  c.loadDay=vi.fn(()=>day.promise);c.refreshRecordsSyncSummary.mockImplementation(()=>summary.promise);
+  const save=actual("saveEntry",c)({personRecordId:"person",statusOptionId:"a"});
+  expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.busy).toBe(true);
+  ack.resolve({results:[{result:"CREATED",recordId:"remote-synthetic"}]});await save;
+  expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"server-confirmed"}));
+  expect(c.busy).toBe(false);expect(c.selectedItem).toBeNull();
+  const guard=c.loadDay.mock.calls[0][0].isCurrent;expect(guard()).toBe(true);
+  c.draftRevisionRef.current++;expect(guard()).toBe(false);
+  day.resolve();summary.resolve();
+ });
+ it("releases a durable ACK before provider diagnostics and local refresh resolve", async () => {
+  const c=sessionFixture(),diagnostics=deferred<void>(),day=deferred<void>(),summary=deferred<void>(),started=deferred<void>();
+  let notify=()=>{};let outcome="pending";
+  c.subscribeLocalDatabaseCacheChanges=(listener:()=>void)=>{notify=listener;return vi.fn();};
+  c.definitionCache.getStateUpdateResolutionOutcome.mockImplementation(async()=>outcome);
+  c.syncPendingRecords.mockImplementation(()=>{started.resolve();return diagnostics.promise;});
+  c.refreshLocalDayState.mockImplementation(()=>day.promise);c.refreshRecordsSyncSummary.mockImplementation(()=>summary.promise);
+  const save=actual("saveEntry",c)(...entry(c));await started.promise;
+  notify();await Promise.resolve();expect(c.reportWriteFeedback).not.toHaveBeenCalled();
+  outcome="confirmed";notify();await save;
+  expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
+  expect(c.definitionCache.getStateUpdateResolutionOutcome).toHaveBeenCalledWith(expect.objectContaining({localRecordId:"local",clientRequestId:"request",date:c.date}));
+  expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"server-confirmed"}));expect(c.busy).toBe(false);
+  diagnostics.reject(Error("late diagnostic failure"));day.resolve();summary.resolve();await Promise.resolve();
+ });
+ it("reports only durable local persistence when offline without awaiting the list", async () => {
+  const c=sessionFixture(),commit=deferred<any>(),day=deferred<void>();c.isOnline=false;
+  c.definitionCache.saveStateUpdateLocally.mockImplementation(()=>commit.promise);c.refreshLocalDayState.mockImplementation(()=>day.promise);
+  const save=actual("saveEntry",c)(...entry(c));await Promise.resolve();expect(c.reportWriteFeedback).not.toHaveBeenCalled();
+  commit.resolve({localRecordId:"local",clientRequestId:"request"});await save;
+  expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"local-saved"}));expect(c.syncPendingRecords).not.toHaveBeenCalled();expect(c.busy).toBe(false);day.resolve();
+ });
+ it("releases a retired draft's loading ticket without publishing its response", async () => {
+  const c=sessionFixture(),response=deferred<any>();let current=true;
+  c.api.getAttendanceWorkflow=vi.fn(()=>response.promise);c.beginLoadingRequest=()=>1;c.finishLoadingRequest=vi.fn();c.isAttendanceRequestCurrent=()=>true;
+  c.cacheAttendanceOnlineResponse=vi.fn();c.applyAttendanceResponse=vi.fn();
+  const read=actual("loadDay",c)({isCurrent:()=>current});current=false;response.resolve({latest:[],summary:{totalRegistered:0}});await read;
+  expect(c.applyAttendanceResponse).not.toHaveBeenCalled();expect(c.cacheAttendanceOnlineResponse).not.toHaveBeenCalled();expect(c.finishLoadingRequest).toHaveBeenCalledExactlyOnceWith(1);
+ });
+});
+
+
+it.each(["generation","contract"])("P2: real retirement effect releases the %s observer without cancelling HTTP",async change=>{
+ const c=sessionFixture(),sender=deferred<void>(),started=deferred<void>(),stop=vi.fn();
+ c.syncPendingRecords.mockImplementation(()=>{started.resolve();return sender.promise;});c.definitionCache.getStateUpdateResolutionOutcome.mockResolvedValue("pending");
+ c.subscribeLocalDatabaseCacheChanges=()=>stop;
+ const work=actual("saveEntry",c)(...entry(c));await started.promise;expect(c.deliveryAbortRef.current).toBeInstanceOf(AbortController);
+ const next={...c};
+ if(change==="generation"){await c.api.logout();await c.api.login("synthetic@example.invalid","synthetic");next.authGeneration=c.api.getAuthSessionGeneration();}
+ else next.resolutionScope="different-contract/view/day";
+ scopeEffect(next);expect(stop).toHaveBeenCalledOnce();expect(c.deliveryAbortRef.current).toBeNull();
+ c.reportWriteFeedback.mockClear();c.setError.mockClear();c.setIsSaving.mockClear();await work;
+ expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.setError).not.toHaveBeenCalled();expect(c.setIsSaving).not.toHaveBeenCalled();expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
+ sender.reject(Error("late synthetic HTTP outcome"));await Promise.resolve();
 });

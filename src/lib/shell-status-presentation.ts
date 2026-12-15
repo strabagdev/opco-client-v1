@@ -73,7 +73,7 @@ export function resolveShellOperationalStatus(input: AppShellFeedbackInput & {
               : input.offlinePreparationStatus === "failed" ? "Preparación offline incompleta"
               : input.offlinePreparationStatus === "running" ? "Preparación offline interrumpida"
                 : input.writeFeedback?.kind === "local-saved" ? "Guardado en este dispositivo"
-                  : (input.experienceActivity?.activeRuns.length ?? 0) > 0
+                  : (input.experienceActivity?.readCount ?? input.experienceActivity?.activeRuns.length ?? 0) > 0
                     ? input.experienceActivity?.readMode === "initial" ? "Cargando datos" : "Actualizando datos"
                     : input.isAuthSessionRestoring ? "Restaurando sesión" : null;
   return { connection, sync, notice };
