@@ -173,3 +173,15 @@ it("never implies prior data for an initial or unknown failed read",()=>{
  }
  expect(continuousShellActivity(baseInput({hasReadConnectivityIssue:true})).attention).toBe("No se pudieron cargar los datos");
 });
+
+it("keeps a compatible local view free of blocking read notices during refresh", () => {
+  const experienceActivity = {
+    activeRuns: [{ id: "background", startedAt: epoch }],
+    readCount: 0, readMode: "refresh" as const, errorCode: null,
+    appViewId: "view", appViewTitle: "Retiros", appViewType: "WORKFLOW" as const,
+    result: "running" as const, scopeKey: "scope", updatedAt: epoch,
+  };
+  expect(resolveShellOperationalStatus(baseInput({ experienceActivity })).notice).toBeNull();
+  expect(resolveShellOperationalStatus(baseInput({ experienceActivity: { ...experienceActivity, readCount: 1, readMode: "initial" } })).notice).toBe("Cargando datos");
+  expect(resolveShellOperationalStatus(baseInput({ experienceActivity: { ...experienceActivity, errorCode: "READ_FAILED" } })).notice).toBe("No se pudo actualizar la experiencia");
+});

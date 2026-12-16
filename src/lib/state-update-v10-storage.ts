@@ -1,3 +1,4 @@
+import { attendanceCreationMatchesPending } from "./attendance-command-origin";
 import { localScopeKeyPrefix, parseLocalScopeKey } from "./local-scope-key";
 import { compositeIdentityKey } from "./state-update-identity";
 import type * as SQLite from "expo-sqlite";
@@ -193,6 +194,12 @@ export async function stateUpdateRows(db: SQLite.SQLiteDatabase, input: StateUpd
     if (id && (!scope.date || normalizeStateUpdateLogicalDate(JSON.parse(row.values_json).date) === normalizeStateUpdateLogicalDate(scope.date))) {
       remote.delete(id); // Display only this query's scoped overlay, never consume it from hydration.
     }
+  }
+  // Presentation overlay only. Never bind/confirm a physical command from a GET.
+  for (const [remoteId, row] of remote) {
+    const values = JSON.parse(row.values_json);
+    if (pending.some(p => attendanceCreationMatchesPending(values.attendanceCreationCommand,
+      JSON.parse(p.values_json), scope, remoteId))) remote.delete(remoteId);
   }
   return [...remote.values(), ...pending];
 }

@@ -1,3 +1,5 @@
+import { attendanceCreationMatchesPending } from "../../../lib/attendance-command-origin";
+import { awaitAttendanceDelivery } from "./attendance-delivery";
 import {attendanceRegistrationBand,finalizeAttendanceDay} from "../../../lib/attendance-operational-day";
 import {operationalCalendarKey,resolveOperationalDay,type OperationalCalendar} from "../../../lib/operational-calendar";
 // @ts-expect-error Node types intentionally absent from Expo application config.
@@ -8,7 +10,7 @@ import { attendanceDailyCount, attendanceHistoryMode } from "../../../lib/attend
 import { recordAttendanceLocalRead } from "./attendance-local-read-trace";
 const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function actual<T = void>(name: string, c: Record<string, unknown>) {
-  c={personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),calendar:undefined,recordAttendanceLocalRead,setTemporalNotice:vi.fn(),authGeneration:0,...c,api:{isAuthSessionCurrent:(generation:number)=>generation===0,...(c.api as object??{})}};
+  c={attendanceCreationMatchesPending,awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},deliveryAbortRef:{current:null},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),calendar:undefined,recordAttendanceLocalRead,setTemporalNotice:vi.fn(),authGeneration:0,...c,api:{isAuthSessionCurrent:(generation:number)=>generation===0,...(c.api as object??{})}};
     let node: ts.FunctionDeclaration | undefined;
     const visit = (n: ts.Node) => {
         if (ts.isFunctionDeclaration(n) && n.name?.text === name)
@@ -291,4 +293,28 @@ describe("operational calendar in actual warning handlers",()=>{
  it("cancelling an operational warning persists nothing",async()=>{
   const c=configured();await actual("saveRepeatedStatus",c)({optionId:"a",label:"A"});await actual("cancelRepeatedRecord",c)();expect(c.saveEntry).not.toHaveBeenCalled();expect(c.eventCapturedAtRef.current).toBeNull();
  });
+});
+
+it("keeps exactly one pending presentation for the same creation command without hiding legitimate repeated events", async () => {
+  const { stateUpdateItemToAttendanceItem } = await import("../../../lib/attendance-offline");
+  const { c, remote } = editFixture();
+  Object.assign(c, {latest:[{person:remote.person}],contextFields:[],stateUpdateItemToAttendanceItem});
+  const pending = {localRecordId:"pending-B",serverRecordId:null,clientRequestId:"command-B",syncStatus:"syncing",
+    date:c.date,subjectRecordId:"person",subject:remote.person,stateValues:[{fieldId:"state",optionId:"a",label:"Pending"}],extraValues:{},updatedAt:remote.attendance.updatedAt};
+  c.definitionCache.getAttendanceDailyRecords.mockResolvedValue([pending]);
+  const response=await c.api.getAttendanceWorkflow();
+  const origin={version:1,clientRequestId:"command-B",recordId:"remote-selected",subjectRecordId:"person",
+    contractId:"contract",appViewId:"view",targetEntityTypeId:"target",date:c.date};
+  response.dailyRecords[1].attendance.creationCommand=origin;
+  c.api.getAttendanceWorkflow.mockResolvedValue(response);
+  const result=await actual<import("./attendance-record-list").AttendanceGroupRead>("readRecordGroup",c)("person");
+  expect(result.records.map(r=>r.recordId)).toEqual(["another-record","pending-B"]);
+  expect(result.records[1].statusLabel).toBe("Pending");
+  expect(pending).toMatchObject({syncStatus:"syncing",serverRecordId:null,clientRequestId:"command-B"});
+  for (const mismatch of [{clientRequestId:"another-command"},{contractId:"another-contract"},{appViewId:"another-view"},
+    {targetEntityTypeId:"another-target"},{date:"2026-11-17"},{subjectRecordId:"another-person"},{recordId:"another-record"}]) {
+    response.dailyRecords[1].attendance.creationCommand={...origin,...mismatch};
+    const other=await actual<import("./attendance-record-list").AttendanceGroupRead>("readRecordGroup",c)("person");
+    expect(other.records.map(r=>r.recordId)).toEqual(["another-record","remote-selected","pending-B"]);
+  }
 });

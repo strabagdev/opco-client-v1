@@ -256,6 +256,7 @@ export function attendanceResponseToStateUpdateItems(
               config.observationFieldId,
               item.attendance.observation,
             ),
+            ...(item.attendance.creationCommand ? {attendanceCreationCommand:item.attendance.creationCommand} : {}),
             ...(item.attendance.captureTime?{captureTime:item.attendance.captureTime}:{}),
             ...(item.attendance.eventOccurredAt?{eventOccurredAt:item.attendance.eventOccurredAt}:{}),
             recordId: item.attendance.recordId,
@@ -278,6 +279,7 @@ export function attendanceResponseToStateUpdateItems(
     items.set(item.person.id, {
       current: {
         extraValues,
+        ...(item.creationCommand ? {attendanceCreationCommand:item.creationCommand} : {}),
         ...(item.captureTime?{captureTime:item.captureTime}:{}),
     ...(item.eventOccurredAt?{eventOccurredAt:item.eventOccurredAt}:{}),
         recordId: item.attendanceRecordId,

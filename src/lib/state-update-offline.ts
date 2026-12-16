@@ -82,6 +82,7 @@ export type StateUpdateSyncErrorDetails = {
 };
 
 export type OfflineStateUpdateValues = AttendanceRepetitionCommand & WorkflowWriteMetadata & StateUpdateScheduleMetadata & {
+  attendanceCreationCommand?: import("./attendance-command-origin").AttendanceCreationCommand;
   extraValuesFormat?: "field-value";
   identity?: CompositeStateIdentity;
   __opcoStateUpdateRemote?: { format: 1; recordId: string };

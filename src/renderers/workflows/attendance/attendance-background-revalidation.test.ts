@@ -14,8 +14,8 @@ function handler(env: Record<string, unknown>) {
 }
 function fixture() {
   const response = { latest: [], summary: { totalRegistered: 3 } };
-  const e: any = { token: "synthetic", selectedContractId: "contract", status: "authenticated", isContractBootstrapPending: false,
-    api: { getAttendanceWorkflow: vi.fn(async () => response) }, appView: { id: "view" }, date: "2026-11-26", requestSequenceRef: { current: 1 },
+  const e: any = { authGeneration:0,resolutionScope:"scope",resolutionScopeRef:{current:"scope"},resolutionMountedRef:{current:true},token: "synthetic", selectedContractId: "contract", status: "authenticated", isContractBootstrapPending: false,
+    api: { isAuthSessionCurrent:(generation:number)=>generation===0, getAttendanceWorkflow: vi.fn(async () => response) }, appView: { id: "view" }, date: "2026-11-26", requestSequenceRef: { current: 1 },
     beginLoadingRequest: vi.fn(() => 1), finishLoadingRequest: vi.fn(), isAttendanceRequestCurrent,
     cacheAttendanceOnlineResponse: vi.fn(async () => {}), applyAttendanceResponse: vi.fn(), refreshLocalDayState: vi.fn(async () => {}),
     setError: vi.fn(), setRefreshError: vi.fn(), setSuccessMessage: vi.fn(), setIsLoading: vi.fn(), setItems: vi.fn(),
@@ -34,7 +34,7 @@ describe("background day refresh does not own a compatible person search", () =>
   });
   it("ignores a retired scope response without updating its successor", async () => {
     const e = fixture(); let resolve!: (x: unknown) => void; e.api.getAttendanceWorkflow.mockImplementation(() => new Promise(r => { resolve = r; }));
-    let current = true; const pending = handler(e)({ operation: "refresh", isCurrent: () => current }); current = false; resolve({}); await pending;
+    let current = true; const pending = handler(e)({ operation: "refresh", isCurrent: () => current }); current = false; e.resolutionScopeRef.current="other-scope"; resolve({}); await pending;
     expect(e.applyAttendanceResponse).not.toHaveBeenCalled(); expect(e.setItems).not.toHaveBeenCalled(); expect(e.finishLoadingRequest).not.toHaveBeenCalled();
   });
 });
