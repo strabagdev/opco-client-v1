@@ -1,3 +1,16 @@
+## Captura siguiente tras commit durable — local, 2026-12-17
+
+Attendance libera la captura tras persistir intención/outbox. Un observador por
+comando usa el canal sync existente y sólo anuncia Core tras leer su recibo durable.
+No modifica borradores posteriores; sesión/ámbito desmontan todos los observadores
+sin cancelar HTTP. MULTIPLE conserva intenciones independientes; WITH_WARNING
+conserva comprobación/aviso antes del commit. ONE_PER_DAY nuevo usa la transacción
+y unicidad existentes; un envío directo incierto no se migra a la outbox. Las
+ediciones directas existentes esperan su ACK porque no tienen comando durable
+previo. Resolver conflictos libera tras persistir resolución/descarte y refresca
+en fondo. No cambia Core, cuerpo, idempotencia, recibos ni motor. Validación y
+límites en el informe de la evidencia next-capture-20261217.
+
 ## P2: una presentación por comando — laboratorio local
 
 La lectura de grupo combinaba la intención local sin `serverId` con el registro ya creado en Core mientras su respuesta HTTP seguía retenida. Se añadió procedencia opcional `creationCommand` al GET del Core local, derivada por lote de idempotencia CREATED completada de la misma aplicación/contrato/AppView/entidad. Client compara la clave exacta, ID remoto, persona y fecha; conserva la representación pendiente hasta su ACK durable. La procedencia de lectura no es recibo ni modifica outbox, cuerpo o claves. El overlay SQLite sigue la misma regla y conserva los snapshots subyacentes. No se agrupa por persona/fecha; dos comandos distintos permanecen distintos. Requiere Core compatible; sin procedencia no se adivina identidad. Validación y límites en el informe nuevo, sin publicación.

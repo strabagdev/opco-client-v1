@@ -16,6 +16,7 @@ import { workflowWriteMetadata } from "../../../lib/workflow-write-contract";
 const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function actual(name: string, context: Record<string, unknown>) {
   context = {awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),...context};
+  if(name!=="observeAttendanceIntentDelivery")context.observeAttendanceIntentDelivery=(...args:unknown[])=>{const r=actual("observeAttendanceIntentDelivery",context)(...args);if(r)(context.deliveries as Promise<void>[]).push(r);return r;};
   let body: string | undefined;
   function visit(node: ts.Node) {
     if (ts.isFunctionDeclaration(node) && node.name?.text === name) body = `${node.getText(source)};return ${name};`;
@@ -31,7 +32,7 @@ const calendar = { version: 1 as const, timeZone: "America/Santiago", dayStart: 
 const mismatch = finalizeAttendanceDay({ statusOptionId: "a" }, { calendar, contract: { version: 1, calendarKey: operationalCalendarKey(calendar) }, date: "2026-11-23", mode: "AUTO", editing: false, instant }).notice!;
 function fixture(online = false) {
   vi.useFakeTimers(); vi.setSystemTime(new Date(instant));
-  const c: Record<string, any> = {deliveryAbortRef:{current:null},personReadRef:{current:null},personReadPending:false,setPersonReadPending:vi.fn(),
+  const c: Record<string, any> = {deliveryAbortRef:{current:null},deliveryObserversRef:{current:new Map()},personReadRef:{current:null},personReadPending:false,setPersonReadPending:vi.fn(),
     calendar, operationalContract: { version: 1, calendarKey: operationalCalendarKey(calendar) },
     date: "2026-11-23", registrationReadDateRef: { current: "2026-11-23" }, editingDateRef: { current: null }, eventCapturedAtRef: { current: null },
     selectedItem: { person: { id: "person", displayName: "Synthetic" }, attendance: null }, editingTarget: null,
@@ -57,6 +58,7 @@ function fixture(online = false) {
   c.finalizeTemporalEntry = (...args: unknown[]) => actual("finalizeTemporalEntry", c)(...args);
   c.clearPersonFlow = () => actual("clearPersonFlow", c)();
   c.saveEntry = vi.fn(async () => {});
+  c.deliveries=[];c.observeAttendanceIntentDelivery=(...args:unknown[])=>{const result=actual("observeAttendanceIntentDelivery",c)(...args);if(result)c.deliveries.push(result);return result;};
   return c;
 }
 afterEach(() => vi.useRealTimers());
@@ -81,19 +83,19 @@ function scopeEffect(c:Record<string,any>) {
 }
 async function savedWaiting(c:Record<string,any>) {
  const ack=deferred<void>();const entered=deferred<void>();c.syncPendingRecords.mockImplementation(()=>{entered.resolve();return ack.promise;});
- const save=actual("saveEntry",c)(...entry(c));await entered.promise;
- c.setIsSaving.mockClear();c.setError.mockClear();c.setTemporalNotice.mockClear();c.reportWriteFeedback.mockClear();return {ack,save};
+ const save=actual("saveEntry",c)(...entry(c));await entered.promise;await save;
+ c.setIsSaving.mockClear();c.setError.mockClear();c.setTemporalNotice.mockClear();c.reportWriteFeedback.mockClear();return {ack,save,delivery:c.deliveries.at(-1)};
 }
 function noPublication(c:Record<string,any>) {expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.setTemporalNotice).not.toHaveBeenCalled();expect(c.setError).not.toHaveBeenCalled();expect(c.setIsSaving).not.toHaveBeenCalled();expect(c.recordVisibleError).not.toHaveBeenCalled();}
 
 describe("Attendance save action belongs to its C-08 generation",()=>{
  it.each(["ack","error"] as const)("logout during save suppresses a late %s and its finally indicators",async outcome=>{
   const c=sessionFixture(),old=await savedWaiting(c);await c.api.logout();if(outcome==="ack")old.ack.resolve();else old.ack.reject(Error("Controlled late transport failure"));
-  await old.save;noPublication(c);expect(c.saveInFlightRef.current).toBeNull();expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
+  await old.save;await old.delivery;noPublication(c);expect(c.saveInFlightRef.current).toBeNull();expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
  });
  it.each(["B","A"])("a completed A action cannot publish into a new %s generation even with reused scope",async next=>{
   const c=sessionFixture(),old=await savedWaiting(c);await c.api.logout();await c.api.login(`${next}@example.invalid`,"synthetic");
-  if(next==="B")c.resolutionScopeRef.current="owner-B/view/day";old.ack.resolve();await old.save;noPublication(c);
+  if(next==="B")c.resolutionScopeRef.current="owner-B/view/day";old.ack.resolve();await old.save;await old.delivery;noPublication(c);
  });
  it("an obsolete callback cannot create a new local intent in a later login",async()=>{
   const c=sessionFixture(),save=actual("saveEntry",c);await c.api.logout();await save(...entry(c));expect(c.definitionCache.saveStateUpdateLocally).not.toHaveBeenCalled();expect(c.setIsSaving).not.toHaveBeenCalled();expect(c.setError).not.toHaveBeenCalled();
@@ -101,18 +103,18 @@ describe("Attendance save action belongs to its C-08 generation",()=>{
  it.each(["ack","error"] as const)("old %s/finally does not clear a current B save, and B completes",async outcome=>{
   const c=sessionFixture(),old=await savedWaiting(c);await c.api.logout();await c.api.login("B@example.invalid","synthetic");
   const next:Record<string,any>={...c,authGeneration:c.api.getAuthSessionGeneration(),resolutionScope:"owner-B/view/day",ownerKey:"owner-B",selectedItem:{person:{id:"person",displayName:"Synthetic B"},attendance:null},isSaving:false};
-  next.resolutionScopeRef.current=next.resolutionScope;scopeEffect(next);const current=await savedWaiting(next);expect(c.busy).toBe(true);const slot=c.saveInFlightRef.current;
-  if(outcome==="ack")old.ack.resolve();else old.ack.reject(Error("Controlled old failure"));await old.save;noPublication(c);expect(c.saveInFlightRef.current).toBe(slot);expect(c.busy).toBe(true);
-  current.ack.resolve();await current.save;expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBeNull();expect(c.reportWriteFeedback).toHaveBeenCalledOnce();
+  next.resolutionScopeRef.current=next.resolutionScope;scopeEffect(next);next.definitionCache={...next.definitionCache,saveStateUpdateLocally:vi.fn(async()=>({localRecordId:"local-next",clientRequestId:"request-next"}))};const current=await savedWaiting(next);expect(c.busy).toBe(false);const slot=c.saveInFlightRef.current;
+  if(outcome==="ack")old.ack.resolve();else old.ack.reject(Error("Controlled old failure"));await old.save;await old.delivery;noPublication(c);expect(c.saveInFlightRef.current).toBe(slot);expect(c.busy).toBe(false);
+  current.ack.resolve();await current.save;await current.delivery;expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBeNull();expect(c.reportWriteFeedback).toHaveBeenCalledOnce();
  });
  it("changing person blocks old messages; finally releases only the old action's busy slot",async()=>{
-  const c=sessionFixture(),old=await savedWaiting(c);actual("changeSearchText",c)("another person");c.setError.mockClear();c.setTemporalNotice.mockClear();old.ack.resolve();await old.save;
+  const c=sessionFixture(),old=await savedWaiting(c);actual("changeSearchText",c)("another person");c.setError.mockClear();c.setTemporalNotice.mockClear();old.ack.resolve();await old.save;await Promise.all(c.deliveries);
   expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.setTemporalNotice).not.toHaveBeenCalled();expect(c.setError).not.toHaveBeenCalled();expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBeNull();
  });
  it("a replaced operation in the same session owns its own indicators",async()=>{
   const c=sessionFixture(),old=await savedWaiting(c);const next:Record<string,any>={...c,isSaving:false,selectedItem:{person:{id:"person",displayName:"Next"},attendance:null}};next.draftRevisionRef.current++;next.saveInFlightRef.current=null;
-  const current=await savedWaiting(next),slot=c.saveInFlightRef.current;old.ack.resolve();await old.save;noPublication(c);expect(c.busy).toBe(true);expect(c.saveInFlightRef.current).toBe(slot);
-  current.ack.resolve();await current.save;expect(c.busy).toBe(false);expect(c.reportWriteFeedback).toHaveBeenCalledOnce();
+  next.definitionCache={...next.definitionCache,saveStateUpdateLocally:vi.fn(async()=>({localRecordId:"local-next",clientRequestId:"request-next"}))};const current=await savedWaiting(next),slot=c.saveInFlightRef.current;old.ack.resolve();await old.save;await old.delivery;noPublication(c);expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBe(slot);
+  current.ack.resolve();await current.save;await current.delivery;expect(c.busy).toBe(false);expect(c.reportWriteFeedback).toHaveBeenCalledOnce();
  });
  it("a current local commit still reports local success without claiming a remote ACK",async()=>{
   const c=sessionFixture();c.isOnline=false;await actual("saveEntry",c)(...entry(c));expect(c.reportWriteFeedback).toHaveBeenCalledWith(expect.objectContaining({kind:"local-saved"}));expect(c.busy).toBe(false);
@@ -137,7 +139,7 @@ describe("Attendance save publication across its dependent reads",()=>{
   for(const key of ["setLatest","setTotalRegistered","setPendingCount","setLocalConflicts","setDaySnapshotHydrated","setLoadedDate"])expect(c[key]).not.toHaveBeenCalled();
  });
  it("keeps a valid direct-write ACK but publishes no old-session result",async()=>{
-  const c=sessionFixture(),reply=deferred<any>(),entered=deferred<void>();c.calendar=undefined;
+  const c=sessionFixture(),reply=deferred<any>(),entered=deferred<void>();c.calendar=undefined;c.selectedItem.attendance={recordId:"direct-existing",updatedAt:"base"};
   c.api.saveStateUpdateWorkflow=vi.fn(()=>{entered.resolve();return reply.promise;});c.createClientRequestId=()=>"direct-stable-key";
   c.stateUpdateResultToAttendanceResult=(result:unknown)=>result;c.firstBlockingAttendanceResult=()=>null;c.hasSuccessfulAttendanceResult=()=>true;
   const save=actual("saveEntry",c)({personRecordId:"person",statusOptionId:"a"});await entered.promise;
@@ -150,7 +152,7 @@ describe("Attendance save publication across its dependent reads",()=>{
 describe("Attendance confirmation is independent of follow-up reads", () => {
  it("releases the direct ACK while the day and summary remain held", async () => {
   const c=sessionFixture(),ack=deferred<any>(),day=deferred<void>(),summary=deferred<void>();
-  c.calendar=undefined;c.createClientRequestId=()=>"stable-direct-key";
+  c.calendar=undefined;c.selectedItem.attendance={recordId:"direct-existing",updatedAt:"base"};c.createClientRequestId=()=>"stable-direct-key";
   c.api.saveStateUpdateWorkflow=vi.fn(()=>ack.promise);
   c.stateUpdateResultToAttendanceResult=(result:unknown)=>result;c.firstBlockingAttendanceResult=()=>null;c.hasSuccessfulAttendanceResult=()=>true;
   c.loadDay=vi.fn(()=>day.promise);c.refreshRecordsSyncSummary.mockImplementation(()=>summary.promise);
@@ -171,11 +173,12 @@ describe("Attendance confirmation is independent of follow-up reads", () => {
   c.syncPendingRecords.mockImplementation(()=>{started.resolve();return diagnostics.promise;});
   c.refreshLocalDayState.mockImplementation(()=>day.promise);c.refreshRecordsSyncSummary.mockImplementation(()=>summary.promise);
   const save=actual("saveEntry",c)(...entry(c));await started.promise;
-  notify();await Promise.resolve();expect(c.reportWriteFeedback).not.toHaveBeenCalled();
-  outcome="confirmed";notify();await save;
+  await save;expect(c.busy).toBe(false);expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"local-saved"}));
+  notify();await Promise.resolve();expect(c.reportWriteFeedback.mock.calls.some(([f]:any[])=>f.kind==="server-confirmed")).toBe(false);
+  outcome="confirmed";notify();await Promise.all(c.deliveries);
   expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
   expect(c.definitionCache.getStateUpdateResolutionOutcome).toHaveBeenCalledWith(expect.objectContaining({localRecordId:"local",clientRequestId:"request",date:c.date}));
-  expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"server-confirmed"}));expect(c.busy).toBe(false);
+  expect(c.reportWriteFeedback).toHaveBeenLastCalledWith(expect.objectContaining({kind:"server-confirmed"}));expect(c.busy).toBe(false);
   diagnostics.reject(Error("late diagnostic failure"));day.resolve();summary.resolve();await Promise.resolve();
  });
  it("reports only durable local persistence when offline without awaiting the list", async () => {
@@ -207,4 +210,27 @@ it.each(["generation","contract"])("P2: real retirement effect releases the %s o
  c.reportWriteFeedback.mockClear();c.setError.mockClear();c.setIsSaving.mockClear();await work;
  expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.setError).not.toHaveBeenCalled();expect(c.setIsSaving).not.toHaveBeenCalled();expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
  sender.reject(Error("late synthetic HTTP outcome"));await Promise.resolve();
+});
+
+it.each(['ONE_PER_DAY','MULTIPLE','MULTIPLE_WITH_WARNING'])("%s: commit gates capture; own ACK does not gate next command",async policy=>{
+ const c=sessionFixture(),commit=deferred<any>(),sender=deferred<void>(),started=deferred<void>();
+ c.calendar=undefined;c.appView.config.repetitionPolicy=policy;let next=0;c.api.saveStateUpdateWorkflow=vi.fn();
+ c.definitionCache.saveStateUpdateLocally.mockImplementation(()=>++next===1?commit.promise:Promise.resolve({localRecordId:'local-B',clientRequestId:'key-B'}));
+ c.definitionCache.getStateUpdateResolutionOutcome.mockResolvedValue('pending');c.syncPendingRecords.mockImplementation(()=>{started.resolve();return sender.promise;});
+ const first=actual('saveEntry',c)({personRecordId:'person',statusOptionId:'a',repetitionPolicy:policy,...(policy==='MULTIPLE_WITH_WARNING'?{repetitionAcknowledged:true}:{})});
+ await Promise.resolve();expect(c.busy).toBe(true);expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.selectedItem).not.toBeNull();
+ commit.resolve({localRecordId:'local-A',clientRequestId:'key-A'});await first;await started.promise;
+ expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBeNull();expect(c.selectedItem).toBeNull();expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:'local-saved'}));
+ c.selectedItem={person:{id:'person-B',displayName:'Synthetic B'},attendance:null};c.draftRevisionRef.current++;
+ await actual('saveEntry',c)({personRecordId:'person-B',statusOptionId:'a',repetitionPolicy:policy,...(policy==='MULTIPLE_WITH_WARNING'?{repetitionAcknowledged:true}:{})});
+ expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledTimes(2);expect(c.definitionCache.saveStateUpdateLocally.mock.calls[1][0]).toMatchObject({subjectRecordId:'person-B',historyMode:policy==='ONE_PER_DAY'?'update-current':'append'});
+ expect(c.busy).toBe(false);expect(c.deliveryObserversRef.current.size).toBe(2);expect(c.api.saveStateUpdateWorkflow).not.toHaveBeenCalled();
+ sender.resolve();await Promise.all(c.deliveries);expect(c.deliveryObserversRef.current.size).toBe(0);expect(c.reportWriteFeedback.mock.calls.some(([f]:any[])=>f.kind==='server-confirmed')).toBe(false);
+});
+
+it("ONE_PER_DAY: pending same person/date blocks a second command without touching its body/key",async()=>{
+ const c=sessionFixture();c.calendar=undefined;c.definitionCache.getAttendanceDailyRecords.mockResolvedValue([{localRecordId:'original',syncStatus:'syncing'}]);
+ await actual('saveEntry',c)({personRecordId:'person',statusOptionId:'a',repetitionPolicy:'ONE_PER_DAY'});
+ expect(c.definitionCache.getAttendanceDailyRecords).toHaveBeenCalledWith(expect.objectContaining({subjectRecordId:'person',date:c.date,ownerKey:c.ownerKey,contractId:c.selectedContractId,appViewId:c.appView.id}));
+ expect(c.definitionCache.saveStateUpdateLocally).not.toHaveBeenCalled();expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.setError).toHaveBeenCalledWith(expect.stringContaining('intención pendiente'));expect(c.busy).toBe(false);
 });
