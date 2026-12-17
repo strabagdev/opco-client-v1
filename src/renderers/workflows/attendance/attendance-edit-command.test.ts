@@ -23,7 +23,7 @@ function fixture(){
  refreshLocalDayState:vi.fn(),refreshRecordsSyncSummary:vi.fn(),loadDay:vi.fn(),reportWriteFeedback:vi.fn(),createClientRequestId:vi.fn(()=> 'request-'+crypto.randomUUID()),
  stateUpdateResultToAttendanceResult:(r:unknown)=>actual('stateUpdateResultToAttendanceResult',{getAttendanceStatusLabel})(r,config.statusFieldId,statuses),
  firstBlockingAttendanceResult:(rs:{result:string}[])=>rs.find(r=>r.result==='CONFLICT'||r.result==='ERROR'),hasSuccessfulAttendanceResult:(rs:{result:string}[])=>rs.some(r=>['UPDATED','CREATED','UNCHANGED'].includes(r.result)),
- api:{getAttendanceWorkflow:vi.fn(),saveStateUpdateWorkflow:vi.fn()},definitionCache:{saveStateUpdateLocally:vi.fn(),getCachedRecord:vi.fn(),listPendingStateUpdateOperations:vi.fn(async()=>[])} };
+ api:{getAttendanceWorkflow:vi.fn(),saveStateUpdateWorkflow:vi.fn()},definitionCache:{getAttendanceDailyRecords:vi.fn(async()=>[]),saveStateUpdateLocally:vi.fn(),getCachedRecord:vi.fn(),listPendingStateUpdateOperations:vi.fn(async()=>[])} };
  return c;
 }
 function bind(c:ReturnType<typeof fixture>,entry={personRecordId:'person',statusOptionId:'present',observation:'Edited',contextValues:{shift:'a'}}){return{personRecordId:'person',personName:'Synthetic',result:'CONFLICT',existing:{recordId:'remote',updatedAt:base,statusOptionId:'present',statusLabel:'Primario'},requested:{statusOptionId:entry.statusOptionId,statusLabel:'Primario'},confirmedEntry:copyAttendanceEntry(entry),confirmationScope:c.resolutionScope,confirmationAttemptId:c.confirmationSequenceRef.current,confirmationRevision:c.draftRevisionRef.current,confirmationDraftKey:attendanceCommandKey(c.resolutionScope,config,fields,entry)};}

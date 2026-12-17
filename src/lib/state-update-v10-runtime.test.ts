@@ -434,7 +434,7 @@ it("P2: A releases the real save handler after its durable receipt while B remai
   getStateUpdateWorkflow:vi.fn(async()=>({appView:{id:attendanceScope.appViewId},date:scope.date,repetitionPolicy:"MULTIPLE",historyMode:"append",uniqueness:"subject-date"})),
   saveStateUpdateWorkflow:vi.fn(async(_t:unknown,_c:unknown,_v:unknown,body:any)=>{if(body.subjectRecordId==="synthetic-B"){enteredB();await heldB;}return {appView:{id:attendanceScope.appViewId,name:"Synthetic",slug:"synthetic"},results:[{result:"CREATED",recordId:body.subjectRecordId===subject.id?"remote-A":"remote-B",subjectRecordId:body.subjectRecordId,updatedAt:"2026-10-12T13:00:00Z"}]};})};
  let engine!:Promise<unknown>;const queued:any[]=[];
- const c:Record<string,any>={api,authGeneration:0,resolutionScope:"A-scope",resolutionScopeRef:{current:"A-scope"},resolutionMountedRef:{current:true},deliveryAbortRef:{current:null},
+ const c:Record<string,any>={api,authGeneration:0,resolutionScope:"A-scope",resolutionScopeRef:{current:"A-scope"},resolutionMountedRef:{current:true},deliveryAbortRef:{current:null},deliveryObserversRef:{current:new Map()},
   selectedContractId:scope.contractId,ownerKey:scope.ownerKey,token:"synthetic",date:scope.date,isOnline:true,isSaving:false,selectedItem:{person:subject,attendance:null},
   saveInFlightRef:{current:null},draftRevisionRef:{current:0},confirmationSequenceRef:{current:0},onlineAttemptsRef:{current:new Map()},contextFields:[],conflict:null,calendar:undefined,
   statuses:[{optionId:"absent",label:"Synthetic status",isDefaultCheckIn:true}],appView:{id:attendanceScope.appViewId,name:"Synthetic",config:{statusFieldId:"status",targetEntityTypeId:scope.targetEntityTypeId}},
@@ -446,8 +446,8 @@ it("P2: A releases the real save handler after its durable receipt while B remai
   busy:false,setIsSaving:(busy:boolean)=>{c.busy=busy;},setError:vi.fn(),setRefreshError:vi.fn(),setSuccessMessage:vi.fn(),setTemporalNotice:vi.fn(),clearVisibleError:vi.fn(),recordVisibleError:vi.fn(),reportWriteFeedback:vi.fn(),
   refreshLocalDayState:async()=>{},refreshRecordsSyncSummary:async()=>{},clearPersonFlow:()=>{c.draftRevisionRef.current++;c.selectedItem=null;}};
  const source=ts.createSourceFile("AttendanceWorkflow.tsx",readFileSync("src/renderers/workflows/attendance/AttendanceWorkflow.tsx","utf8"),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
- let handler="";const visit=(node:ts.Node)=>{if(ts.isFunctionDeclaration(node)&&node.name?.text==="saveEntry")handler=node.getText(source);ts.forEachChild(node,visit);};visit(source);expect(handler).not.toBe("");
- const save=new Function(...Object.keys(c),ts.transpileModule(handler+";return saveEntry;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));
+ let handler="",observer="";const visit=(node:ts.Node)=>{if(ts.isFunctionDeclaration(node)&&node.name?.text==="observeAttendanceIntentDelivery")observer=node.getText(source);if(ts.isFunctionDeclaration(node)&&node.name?.text==="saveEntry")handler=node.getText(source);ts.forEachChild(node,visit);};visit(source);expect(handler).not.toBe("");
+ const save=new Function(...Object.keys(c),ts.transpileModule(observer+";"+handler+";return saveEntry;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));
  const work=save({personRecordId:subject.id,statusOptionId:"absent",repetitionPolicy:"MULTIPLE"});
  try {
   await startedB;const a=queued.find(op=>op.payload.subjectRecordId===subject.id)!;expect(a).toBeDefined();
@@ -459,7 +459,7 @@ it("P2: A releases the real save handler after its durable receipt while B remai
   expect(sent).toEqual({clientRequestId:a.clientRequestId,date:a.payload.date,subjectRecordId:a.payload.subjectRecordId,extraValues:a.payload.extraValues,stateValues:a.payload.stateValues.map((v:any)=>({fieldId:v.fieldId,label:v.label,optionId:v.optionId,value:v.value})),repetitionPolicy:"MULTIPLE",identity:a.payload.identity,expectedUpdatedAt:a.payload.expectedUpdatedAt??undefined,overwrite:a.payload.overwrite});
   expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:b.localRecordId,clientRequestId:b.clientRequestId!})).toBe("pending");
   // SQLite reads above are deterministic barriers, not a timer or latency assertion.
-  expect(c.reportWriteFeedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({kind:"server-confirmed"}));
+  expect(c.reportWriteFeedback).toHaveBeenCalledWith(expect.objectContaining({kind:"local-saved"}));expect(c.reportWriteFeedback).toHaveBeenLastCalledWith(expect.objectContaining({kind:"server-confirmed"}));
   expect(c.busy).toBe(false);expect(c.saveInFlightRef.current).toBeNull();
  } finally {releaseB();await work;await engine;}
  const a=queued.find(op=>op.payload.subjectRecordId===subject.id)!;await reopenFile();

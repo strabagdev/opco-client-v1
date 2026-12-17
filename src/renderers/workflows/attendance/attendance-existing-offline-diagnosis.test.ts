@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 const sourcePath = process.env.ATTENDANCE_CONFLICT_HANDLER_SOURCE ?? `${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`;
 const source = ts.createSourceFile(sourcePath, readFileSync(sourcePath, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function handler(name: string, context: Record<string, unknown>) {
+  if(name!=="observeAttendanceIntentDelivery")context.observeAttendanceIntentDelivery=(...args:unknown[])=>(handler("observeAttendanceIntentDelivery",context) as (...args:unknown[])=>unknown)(...args);
   context={personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),calendar:undefined,setTemporalNotice:vi.fn(),authGeneration:0,...context,api:{isAuthSessionCurrent:(generation:number)=>generation===0,...(context.api as object??{})}};
   let declaration: ts.FunctionDeclaration | undefined;
   const visit = (node: ts.Node) => {
@@ -34,7 +35,7 @@ function context(online: boolean) {
 describe("Attendance existing change authorization characterization",()=>{
  it("offline ordinary save retains base version but does not authorize overwrite",async()=>{
   const c=context(false);await handler("saveEntry",c)({personRecordId:"person",statusOptionId:"present"});
-  expect(c.setError).toHaveBeenCalledTimes(1);
+  expect(c.setError).toHaveBeenCalledTimes(1);expect(c.setError).toHaveBeenLastCalledWith(null);
   expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledWith(expect.objectContaining({expectedUpdatedAt:"2026-10-09T10:00:00.000Z",overwrite:undefined,uniqueness:"subject-date",historyMode:"update-current"}));
   expect(c.api.saveStateUpdateWorkflow).not.toHaveBeenCalled();
  });

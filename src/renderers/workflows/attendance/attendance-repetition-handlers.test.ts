@@ -11,6 +11,8 @@ import { recordAttendanceLocalRead } from "./attendance-local-read-trace";
 const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function actual<T = void>(name: string, c: Record<string, unknown>) {
   c={attendanceCreationMatchesPending,awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},deliveryAbortRef:{current:null},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),calendar:undefined,recordAttendanceLocalRead,setTemporalNotice:vi.fn(),authGeneration:0,...c,api:{isAuthSessionCurrent:(generation:number)=>generation===0,...(c.api as object??{})}};
+    c.deliveryObserversRef??={current:new Map()};
+    if(name!=="observeAttendanceIntentDelivery")c.observeAttendanceIntentDelivery=(...args:unknown[])=>actual("observeAttendanceIntentDelivery",c)(...args);
     let node: ts.FunctionDeclaration | undefined;
     const visit = (n: ts.Node) => {
         if (ts.isFunctionDeclaration(n) && n.name?.text === name)
@@ -73,8 +75,8 @@ it("commits and clears a multi-record draft before attempting delivery, retainin
     expect(events.slice(0, 3)).toEqual(["persist", "clear", "sync"]);
     expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
     expect(c.api.saveStateUpdateWorkflow).not.toHaveBeenCalled();
-    expect(c.reportWriteFeedback).not.toHaveBeenCalled();
-    expect(c.setError).toHaveBeenCalledWith(expect.stringContaining("guardado localmente"));
+    expect(c.reportWriteFeedback).toHaveBeenCalledWith(expect.objectContaining({kind:"local-saved"}));
+    expect(c.reportWriteFeedback.mock.calls.some(([f])=>f.kind==="server-confirmed")).toBe(false);
     expect(c.saveInFlightRef.current).toBeNull();
 });
 it("resolves exact daily edits through the AppView/date projection, including after ACK", async () => {

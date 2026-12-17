@@ -15,7 +15,8 @@ import { workflowWriteMetadata } from "../../../lib/workflow-write-contract";
 
 const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function actual(name: string, context: Record<string, unknown>) {
-  context = {awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},deliveryAbortRef:{current:null},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),...context};
+  context = {awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},deliveryAbortRef:{current:null},deliveryObserversRef:{current:new Map()},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),...context};
+  if(name!=="observeAttendanceIntentDelivery")context.observeAttendanceIntentDelivery=(...args:unknown[])=>{const r=actual("observeAttendanceIntentDelivery",context)(...args);if(r)(context.deliveries as Promise<void>[]).push(r);return r;};
   let body: string | undefined;
   function visit(node: ts.Node) {
     if (ts.isFunctionDeclaration(node) && node.name?.text === name) body = `${node.getText(source)};return ${name};`;
@@ -59,6 +60,7 @@ function fixture(online = false) {
   c.finalizeTemporalEntry = (...args: unknown[]) => actual("finalizeTemporalEntry", c)(...args);
   c.clearPersonFlow = () => actual("clearPersonFlow", c)();
   c.saveEntry = vi.fn(async () => {});
+  c.deliveries=[];
   return c;
 }
 afterEach(() => vi.useRealTimers());
@@ -93,7 +95,7 @@ describe("Band notice belongs to one Attendance confirmation", () => {
   });
   it.each([false, true])("labels a legacy notice separately from the saved result, online=%s", async online => {
     const c = fixture(online); const entry = c.finalizeTemporalEntry({ personRecordId: "person", statusOptionId: "a", repetitionPolicy: "MULTIPLE_WITH_WARNING", repetitionAcknowledged: true, contextValues: {} }, false);
-    await actual("saveEntry", c)(entry.entry, entry.date, mismatch);
+    await actual("saveEntry", c)(entry.entry, entry.date, mismatch);await Promise.all(c.deliveries);
     expect(c.notice).toBe(savedAttendanceBandNotice(mismatch, online ? "server-confirmed" : "local-saved"));
     expect(c.reportWriteFeedback).toHaveBeenCalledWith(expect.objectContaining({ kind: online ? "server-confirmed" : "local-saved" }));
     if (!online) { expect(c.notice).not.toContain("confirmado por Opco"); expect(c.syncPendingRecords).not.toHaveBeenCalled(); }
@@ -101,7 +103,7 @@ describe("Band notice belongs to one Attendance confirmation", () => {
   it("an online attempt without a confirmed resolution still reports only the local commit", async () => {
     const c = fixture(true); c.definitionCache.getStateUpdateResolutionOutcome.mockResolvedValue("pending");
     const entry = c.finalizeTemporalEntry({ personRecordId: "person", statusOptionId: "a", repetitionPolicy: "MULTIPLE_WITH_WARNING", contextValues: {} }, false);
-    await actual("saveEntry", c)(entry.entry, entry.date, mismatch);
+    await actual("saveEntry", c)(entry.entry, entry.date, mismatch);await Promise.all(c.deliveries);
     expect(c.notice).toBe(savedAttendanceBandNotice(mismatch, "local-saved"));
     expect(c.reportWriteFeedback).toHaveBeenCalledWith(expect.objectContaining({ kind: "local-saved" }));
     expect(JSON.stringify(c.definitionCache.saveStateUpdateLocally.mock.calls)).not.toContain("franja");
@@ -120,7 +122,8 @@ describe("Band notice belongs to one Attendance confirmation", () => {
     const entry = c.finalizeTemporalEntry({ personRecordId: "person", statusOptionId: "a", repetitionPolicy: "MULTIPLE_WITH_WARNING", contextValues: {} }, false);
     const save = actual("saveEntry", c)(entry.entry, entry.date, mismatch);
     await vi.waitFor(() => expect(c.syncPendingRecords).toHaveBeenCalledOnce());
-    actual("changeSearchText", c)("next"); expect(c.notice).toBeNull(); finish(); await save;
+    expect(c.reportWriteFeedback).toHaveBeenCalledWith(expect.objectContaining({kind:"local-saved"}));c.reportWriteFeedback.mockClear();
+    actual("changeSearchText", c)("next"); expect(c.notice).toBeNull(); finish(); await save;await Promise.all(c.deliveries);
     expect(c.notice).toBeNull(); expect(c.reportWriteFeedback).not.toHaveBeenCalled();
   });
 });

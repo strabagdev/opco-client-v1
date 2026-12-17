@@ -271,9 +271,12 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const resolutionInFlightRef = useRef(false);
   const resolutionMountedRef = useRef(false);
   const deliveryAbortRef = useRef<AbortController | null>(null);
+  const deliveryObserversRef = useRef(new Map<string, AbortController>());
   useLayoutEffect(() => {
     if (!api.isAuthSessionCurrent(authGeneration)) return;
     if (resolutionScopeRef.current !== resolutionScope || resolutionSessionRef.current !== authGeneration) {
+      deliveryObserversRef.current.forEach(controller => controller.abort());
+      deliveryObserversRef.current.clear();
       deliveryAbortRef.current?.abort();
       deliveryAbortRef.current = null;
       // Retain a search only across compatible background reads, never across
@@ -301,7 +304,10 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   }, [api, authGeneration, resolutionScope, writePolicyConfigured, calendar]);
   useLayoutEffect(() => {
     resolutionMountedRef.current = true;
-    return () => { resolutionMountedRef.current = false; deliveryAbortRef.current?.abort(); deliveryAbortRef.current = null; };
+    const observers = deliveryObserversRef.current;
+    return () => { resolutionMountedRef.current = false; observers.forEach(controller => controller.abort());
+      observers.clear();
+      deliveryAbortRef.current?.abort(); deliveryAbortRef.current = null; };
   }, []);
   useLayoutEffect(() => {
     if (confirmationBasisRef.current !== confirmationBasis) {
@@ -860,6 +866,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     ownerKey,
     refreshLocalDayState,
     selectedContractId,
+    setError,
     token,
   ]);
 
@@ -1727,6 +1734,55 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     else await saveEntry(entry);
   }
 
+  function observeAttendanceIntentDelivery(
+    intent: { localRecordId: string; clientRequestId?: string | null },
+    writeDate: string,
+    committedRevision: number,
+    confirmationNotice?: string | null,
+  ) {
+    if (!isOnline || !ownerKey || !selectedContractId || !intent.clientRequestId) return;
+    const scope = resolutionScope;
+    const generation = authGeneration;
+    const current = () => resolutionMountedRef.current && api.isAuthSessionCurrent(generation) && resolutionScopeRef.current === scope;
+    if (!current()) return;
+    const key = JSON.stringify([ownerKey, selectedContractId, appView.id, writeDate, intent.localRecordId, intent.clientRequestId]);
+    if (deliveryObserversRef.current.has(key)) return;
+    const controller = new AbortController();
+    deliveryObserversRef.current.set(key, controller);
+    deliveryAbortRef.current = controller;
+    const draftCurrent = () => current() && draftRevisionRef.current === committedRevision;
+    return awaitAttendanceDelivery({
+      sync: () => syncPendingRecords(),
+      readOutcome: () => definitionCache.getStateUpdateResolutionOutcome({ ownerKey, contractId: selectedContractId, appViewId: appView.id,
+        targetEntityTypeId: appView.config.targetEntityTypeId, date: writeDate, localRecordId: intent.localRecordId, clientRequestId: intent.clientRequestId! }),
+      subscribe: listener => subscribeLocalDatabaseCacheChanges(listener, { ownerKey, contractId: selectedContractId, kinds: ["sync"] }),
+      signal: controller.signal,
+    }).then(({ delivery, syncFailure }) => {
+      if (!current()) return;
+      if (draftCurrent()) {
+        if (delivery === "confirmed") {
+          if (confirmationNotice) setTemporalNotice(savedAttendanceBandNotice(confirmationNotice, "server-confirmed"));
+          reportWriteFeedback({ appViewId: appView.id, appViewTitle: appView.name, contractId: selectedContractId, kind: "server-confirmed", ownerKey });
+        } else if (delivery !== "pending") {
+          setError(stateUpdateResolutionFeedback(delivery).message);
+        } else if (syncFailure) {
+          setRefreshError("El registro sigue guardado localmente y pendiente de sincronización.");
+        }
+      }
+      void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, current)).catch(() => {
+        if (current()) setRefreshError("No se pudo actualizar la lista. El retiro guardado se conserva.");
+      });
+    }).catch(error => {
+      if (draftCurrent() && !controller.signal.aborted) {
+        setRefreshError("No se pudo comprobar la confirmación. El registro local se conserva.");
+        recordVisibleError({ error, operation: "sync" });
+      }
+    }).finally(() => {
+      if (deliveryObserversRef.current.get(key) === controller) deliveryObserversRef.current.delete(key);
+      if (deliveryAbortRef.current === controller) deliveryAbortRef.current = null;
+    });
+  }
+
   async function saveEntry(entry: AttendanceBatchEntry, writeDate = date, confirmationNotice?: string | null) {
     if (!api.isAuthSessionCurrent(authGeneration) || !selectedContractId || !selectedItem || !ownerKey || isSaving || saveInFlightRef.current || entry.personRecordId !== selectedItem.person.id) {
       return;
@@ -1764,7 +1820,15 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
 
     let directAttempt: { clientRequestId: string; uncertain: boolean } | undefined;
     try {
-      if (entry.operationalDay || entry.captureTime || !isOnline || (entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY") || (entry.targetLocalRecordId && !entry.targetRecordId)) {
+      if (isOnline && (!entry.repetitionPolicy || entry.repetitionPolicy === "ONE_PER_DAY") && !entry.overwrite) {
+        const local = await definitionCache.getAttendanceDailyRecords({ ownerKey, contractId: selectedContractId, appViewId: appView.id,
+          targetEntityTypeId: appView.config.targetEntityTypeId, date: writeDate, subjectRecordId: entry.personRecordId });
+        if (!isCurrent()) return;
+        if (local.some(record => record.syncStatus !== "synced")) {
+          throw Error("Esta persona ya tiene una intención pendiente para ese día. Espera su resultado o resuelve su incidencia antes de cambiarla.");
+        }
+      }
+      if ((!selectedItem.attendance && !entry.targetRecordId && !onlineAttemptsRef.current.get(commandKey)?.uncertain) || entry.operationalDay || entry.captureTime || !isOnline || (entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY") || (entry.targetLocalRecordId && !entry.targetRecordId)) {
         const extraValues = attendanceEntryExtraValues(entry, appView.config, contextFields);
         let expectedUpdatedAt = entry.targetLocalRecordId && !entry.targetRecordId ? null : entry.expectedUpdatedAt ?? selectedItem.attendance?.updatedAt ?? null;
         if (calendar && (!entry.repetitionPolicy || entry.repetitionPolicy === "ONE_PER_DAY") && selectedItem.attendance) {
@@ -1804,48 +1868,17 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           targetEntityTypeId: appView.config.targetEntityTypeId,
           uniqueness: "subject-date",
         });
-        const durableRepeat = Boolean(entry.operationalDay || entry.captureTime || entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY");
-        if(durableRepeat){
-          if(!isCurrent())return;
-          clearPersonFlow();
-          if (confirmationNotice) setTemporalNotice(savedAttendanceBandNotice(confirmationNotice, "local-saved"));
-          const committedRevision=draftRevisionRef.current;
-          const mayPublish=()=>currentScope()&&ownsAction()&&draftRevisionRef.current===committedRevision;
-          const deliveryAbort = new AbortController();
-          deliveryAbortRef.current = deliveryAbort;
-          let observation: Awaited<ReturnType<typeof awaitAttendanceDelivery>>;
-          try {
-            observation = isOnline ? await awaitAttendanceDelivery({
-              sync: () => syncPendingRecords(),
-              readOutcome: () => definitionCache.getStateUpdateResolutionOutcome({ownerKey,contractId:selectedContractId,appViewId:appView.id,targetEntityTypeId:appView.config.targetEntityTypeId,date:writeDate,localRecordId:localIntent.localRecordId,clientRequestId:localIntent.clientRequestId!}),
-              subscribe: listener => subscribeLocalDatabaseCacheChanges(listener, {ownerKey,contractId:selectedContractId,kinds:["sync"]}),
-              signal: deliveryAbort.signal,
-            }) : { delivery: "pending", syncFailure: undefined };
-          } finally {
-            if (deliveryAbortRef.current === deliveryAbort) deliveryAbortRef.current = null;
-          }
-          const { delivery, syncFailure } = observation;
-          if(!mayPublish())return;
-          if(delivery==="failed"||delivery==="conflict"||delivery==="superseded"){setError(stateUpdateResolutionFeedback(delivery).message);return;}
-          if(syncFailure && delivery!=="confirmed"){setError("El registro quedó guardado localmente y su envío sigue pendiente. Revisa la sincronización antes de repetirlo.");return;}
-          clearVisibleError();
-          if (confirmationNotice) setTemporalNotice(savedAttendanceBandNotice(confirmationNotice, delivery === "confirmed" ? "server-confirmed" : "local-saved"));
-          reportWriteFeedback({appViewId:appView.id,appViewTitle:appView.name,contractId:selectedContractId,kind:delivery==="confirmed"?"server-confirmed":"local-saved",ownerKey});
-          const refreshCurrent = () => currentScope() && draftRevisionRef.current === committedRevision;
-          void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, refreshCurrent)).catch(() => {
-            if (refreshCurrent()) setRefreshError("No se pudo actualizar la lista. El retiro guardado se conserva.");
-          });
-          void Promise.resolve().then(() => refreshRecordsSyncSummary()).catch(() => undefined);
-          return;
-        }
         if (!isCurrent()) return;
         clearPersonFlow();
-        const clearedRevision = draftRevisionRef.current;
-        const mayPublish = () => currentScope() && draftRevisionRef.current === clearedRevision;
+        const committedRevision = draftRevisionRef.current;
         clearVisibleError();
+        if (confirmationNotice) setTemporalNotice(savedAttendanceBandNotice(confirmationNotice, "local-saved"));
         reportWriteFeedback({ appViewId: appView.id, appViewTitle: appView.name, contractId: selectedContractId, kind: "local-saved", ownerKey });
-        void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, mayPublish)).catch(() => {
-          if (mayPublish()) setRefreshError("No se pudo actualizar la lista. El retiro guardado se conserva.");
+        // The command is durable. Delivery owns neither this form nor its next draft.
+        observeAttendanceIntentDelivery(localIntent, writeDate, committedRevision, confirmationNotice);
+        const refreshCurrent = () => currentScope() && draftRevisionRef.current === committedRevision;
+        void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, refreshCurrent)).catch(() => {
+          if (refreshCurrent()) setRefreshError("No se pudo actualizar la lista. El retiro guardado se conserva.");
         });
         void Promise.resolve().then(() => refreshRecordsSyncSummary()).catch(() => undefined);
         return;
@@ -1979,32 +2012,17 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         uniqueness: "subject-date",
       });
 
-      let syncError: unknown;
-      if (isOnline) {
-        try { await syncPendingRecords(); } catch (error) { syncError = error; }
-      }
       if (!isCurrent()) return;
-      await refreshLocalDayState();
-      if (!isCurrent()) return;
-      await refreshRecordsSyncSummary();
-      if (!isCurrent()) return;
-      const outcome = await definitionCache.getStateUpdateResolutionOutcome({
-        appViewId: appView.id, contractId: selectedContractId, date, ownerKey,
-        targetEntityTypeId: appView.config.targetEntityTypeId,
-        localRecordId: saved.localRecordId, clientRequestId: saved.clientRequestId!,
-      });
-      if (!isCurrent()) return;
-      const feedback = stateUpdateResolutionFeedback(outcome);
+      clearPersonFlow();
+      const feedback = stateUpdateResolutionFeedback("pending");
       setResolutionFeedback({ ...feedback, scope: selectedScope });
-      if (outcome === "confirmed" || outcome === "pending") {
-        clearVisibleError();
-        setSuccessMessage(feedback.message);
-        reportWriteFeedback({ appViewId: appView.id, appViewTitle: appView.name, contractId: selectedContractId,
-          kind: outcome === "confirmed" ? "server-confirmed" : "local-saved", ownerKey });
-      } else {
-        setError(feedback.message);
-      }
-      if (syncError) recordVisibleError({ error: syncError, operation: "sync" });
+      setSuccessMessage(feedback.message);
+      reportWriteFeedback({ appViewId: appView.id, appViewTitle: appView.name, contractId: selectedContractId, kind: "local-saved", ownerKey });
+      observeAttendanceIntentDelivery(saved, date, draftRevisionRef.current);
+      void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, isCurrent)).catch(() => {
+        if (isCurrent()) setRefreshError("No se pudo actualizar la lista. El cambio local se conserva.");
+      });
+      void Promise.resolve().then(() => refreshRecordsSyncSummary()).catch(() => undefined);
     } catch (nextError) {
       if (!isCurrent()) return;
       setError(nextError instanceof Error ? nextError.message : "No fue posible resolver el conflicto.");
@@ -2014,7 +2032,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       });
     } finally {
       resolutionInFlightRef.current = false;
-      setIsSaving(false);
+      if (isCurrent()) setIsSaving(false);
     }
   }
 
@@ -2023,6 +2041,9 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       return;
     }
 
+    const scope = resolutionScope;
+    const generation = authGeneration;
+    const current = () => resolutionMountedRef.current && api.isAuthSessionCurrent(generation) && resolutionScopeRef.current === scope;
     setIsSaving(true);
     setError(null);
     setRefreshError(null);
@@ -2038,18 +2059,23 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         subjectRecordId: record.person.id,
         targetEntityTypeId: appView.config.targetEntityTypeId,
       });
-      await refreshLocalDayState();
-      await refreshRecordsSyncSummary();
+      if (!current()) return;
+      clearPersonFlow();
+      void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, current)).catch(() => {
+        if (current()) setRefreshError("No se pudo actualizar la lista. La resolución se conserva.");
+      });
+      void Promise.resolve().then(() => refreshRecordsSyncSummary()).catch(() => undefined);
       clearVisibleError();
       setSuccessMessage("Se uso el estado de Opco.");
     } catch (nextError) {
+      if (!current()) return;
       setError(nextError instanceof Error ? nextError.message : "No fue posible resolver el conflicto.");
       recordVisibleError({
         error: nextError,
         operation: "sync",
       });
     } finally {
-      setIsSaving(false);
+      if (current()) setIsSaving(false);
     }
   }
 
