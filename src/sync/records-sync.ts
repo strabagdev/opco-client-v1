@@ -1,11 +1,12 @@
+import type { RecordCreateAcknowledgement } from "../lib/record-create-evidence";
 import { CachedEntityRecord, PendingOperation, PreparedRecordUpdate, RecordLocalIdentityConflictError } from "../lib/offline-records";
 import { isLocalDatabaseUnavailableError } from "../lib/local-db-recovery";
-import { operationForCreateCommand, RecordCreateCommandError } from "../lib/record-create-command";
-import { EntityRecord, EntityRecordValue, OpcoApi, OpcoApiError, OpcoAuthSessionChangedError, OpcoNetworkError } from "../lib/opco-api";
+import { isRejectedCreateInput, operationForCreateCommand, RecordCreateCommandError } from "../lib/record-create-command";
+import { EntityRecordResponse, EntityRecord, EntityRecordValue, OpcoApi, OpcoApiError, OpcoAuthSessionChangedError, OpcoNetworkError } from "../lib/opco-api";
 import { classifySyncTelemetryError, SyncErrorCode, SyncErrorPhase, SyncPhase, SyncTelemetryStore } from "../lib/sync-telemetry";
 
 export type RecordsSyncStore = {
-  completePendingOperation(operation: PendingOperation, record: EntityRecord): Promise<void>;
+  completePendingOperation(operation: PendingOperation, record: EntityRecord, acknowledgement?: RecordCreateAcknowledgement): Promise<void>;
   failPendingOperation(operation: PendingOperation, code: string, message: string, details?: unknown, httpStatus?: number | null): Promise<void>;
   listPendingOperations(ownerKey: string): Promise<PendingOperation[]>;
   markPendingOperationConflict(operation: PendingOperation, remoteRecord: EntityRecord, code: string, message: string, replacementRejected?: boolean): Promise<void>;
@@ -26,7 +27,7 @@ let syncPromise: Promise<RecordsSyncResult> | null = null;
 let syncScope: { ownerKey: string; token: string; generation: number | undefined; store: RecordsSyncStore } | null = null;
 
 export function syncPendingRecordsOnce(params: {
-  api: Pick<OpcoApi, "createEntityRecord" | "getEntityRecord" | "updateEntityRecord"> & Partial<Pick<OpcoApi, "getAuthSessionGeneration">>;
+  api: Pick<OpcoApi, "createEntityRecord" | "getEntityRecord" | "updateEntityRecord"> & Partial<Pick<OpcoApi, "getAuthSessionGeneration" | "getSyncCapabilities">>;
   ownerKey: string;
   store: RecordsSyncStore;
   token: string;
@@ -57,7 +58,7 @@ async function runSync({
   store,
   token,
 }: {
-  api: Pick<OpcoApi, "createEntityRecord" | "getEntityRecord" | "updateEntityRecord"> & Partial<Pick<OpcoApi, "getAuthSessionGeneration">>;
+  api: Pick<OpcoApi, "createEntityRecord" | "getEntityRecord" | "updateEntityRecord"> & Partial<Pick<OpcoApi, "getAuthSessionGeneration" | "getSyncCapabilities">>;
   ownerKey: string;
   store: RecordsSyncStore;
   token: string;
@@ -84,6 +85,7 @@ async function runSync({
     ),
   );
 
+  const negotiated = new Set<string>();
   for (const operation of operations) {
     if (api.getAuthSessionGeneration?.() !== generation) {
       for (const scope of scopes) scopesWithErrors.add(operationScopeKey(scope));
@@ -91,7 +93,21 @@ async function runSync({
     }
     let attemptedOperation = operation;
     try {
-      if (operation.operation === "CREATE") attemptedOperation = operationForCreateCommand(operation);
+      const negotiationKey=operation.contractId+":"+operation.entityTypeId;
+      if(api.getSyncCapabilities && !negotiated.has(negotiationKey)){
+        await api.getSyncCapabilities(token,operation.contractId,operation.entityTypeId);
+        negotiated.add(negotiationKey);
+      }
+      if (operation.operation === "CREATE") {
+        const payload = operation.payload;
+        // Reading a legacy command for explicit quantity review remains supported.
+        // Dispatch cannot infer the original body of an uncertain previous attempt.
+        if (payload && typeof payload === "object" && !Object.hasOwn(payload, "sentCreateCommand") &&
+            operation.attempts > 0 && !isRejectedCreateInput(operation)) {
+          throw new RecordCreateCommandError("CREATE_COMMAND_UNAVAILABLE");
+        }
+        attemptedOperation = operationForCreateCommand(operation);
+      }
       if (await store.markPendingOperationSyncing(operation.id,operation) === false) continue;
 
       const response =
@@ -110,7 +126,8 @@ async function runSync({
               token,
             });
 
-      await store.completePendingOperation(attemptedOperation, response.record);
+      if(response.createAcknowledgement)await store.completePendingOperation(attemptedOperation,response.record,response.createAcknowledgement);
+      else await store.completePendingOperation(attemptedOperation,response.record);
       result.completed += 1;
     } catch (error) {
       if (error instanceof RecordConflictDetected) {
@@ -234,7 +251,7 @@ async function prepareAndSyncUpdate({
   prepared: PreparedRecordUpdate;
   setAttemptedOperation(operation: PendingOperation): void;
   token: string;
-}): Promise<{ record: EntityRecord }> {
+}): Promise<EntityRecordResponse> {
   if (!operation.serverRecordId) {
     throw new OpcoApiError("No se puede sincronizar UPDATE sin server_id.", "MISSING_SERVER_RECORD_ID", 400);
   }

@@ -4160,3 +4160,102 @@ report ready; source tables and pending work are preserved. No STATE_UPDATE comm
 projection, owner, payload, DATE, capture or clientRequestId is rewritten. Retry opens
 the same database; it does not reset or replay intentions. Details, synthetic legacy
 fixture boundaries and platform limits: [SQLITE_MIGRATIONS.md](SQLITE_MIGRATIONS.md).
+
+
+## 18-12-2026 — Reconstrucción S01–S03 sobre main normalizado
+
+S01 conserva en la transacción CREATE el recibo original versionado (representación y
+updatedAt) y devuelve `createReceiptVersion: 1`. El replay no vuelve a leer el estado
+actual del registro. Un recibo legado no verificable falla con
+`CREATE_RECEIPT_UNAVAILABLE`; no crea otro registro. Client requiere el marcador para
+confirmar CREATE. Mantiene su comando congelado publicado; una operación ya intentada
+sin ese comando queda `CREATE_COMMAND_UNAVAILABLE`, conservada para recuperación
+explícita, sin reconstruir ni reenviar un payload supuesto. Una edición local posterior
+se conserva; si existe C remoto más nuevo, el ACK original A no lo sustituye y la
+edición B permanece como conflicto con base A.
+
+S02 hace atómica la reserva de idempotencia, mutación, auditoría y recibo del
+STATE_UPDATE genérico. Ante una carrera de unicidad consulta al ganador después del
+rollback. No borra reservas antiguas ni altera la transacción compuesta publicada.
+
+S03 sólo permite reconciliación destructiva de RECORDS tras verificar todas las
+páginas, alcance, contenido y manifiesto final de revisiones. Aplica el conjunto en
+una transacción SQLite con cerca de generación y conserva trabajo pendiente,
+conflictos y fallos. Sin protocolo verificable no elimina caché. Un cambio de revisión
+permite un único reintento completo; los errores SQL no se reclasifican como offline.
+Se mantienen las guardas de identidad/propietario C13 y el catálogo incremental.
+
+La validación y los límites de compatibilidad están en
+[SYNC_CRITICAL_REBUILT_20261218.md](SYNC_CRITICAL_REBUILT_20261218.md).
+
+## Evidencia histórica de rendimiento — retirada del candidato de compatibilidad
+
+La preparación current de 217 sujetos hacía 224 transacciones SQLite en la prueba
+completa de preparación, pese a recibir sólo tres lotes HTTP. El mismo caso sobre
+main intacto tardó 4,920 s, con límite Vitest de 5 s. En el candidato antes de esta
+corrección pasó aislado (4,777 s) pero falló en dos suites completas alrededor de
+5,06 s; dos casos legacy de 130 sujetos también fallaron en una ronda y pasaron en
+las otras. Esos resultados anteriores se conservan; una repetición verde no los borra.
+
+Client ofrece ahora una capacidad opcional de aplicar el lote usando exactamente
+`upsertStateUpdateSnapshot`, su transacción y verificaciones existentes. Se mantiene
+cada checkpoint durable por sujeto, la notificación en el mismo límite de lote y el
+camino individual para Core legacy. Sólo se reutiliza un lote si todo su contenido
+está verificado y coincide el número de eventos no nulos. Una excepción SQL o prueba
+incompleta vuelve al camino individual; un sujeto fallido permanece fallido y no se
+interpreta como null. No hay otra cola, motor, representación SQLite ni migración.
+
+La nueva aserción de rendimiento falló antes con 224 transacciones (sin reducir los
+217 sujetos ni retirar aserciones). Después exige menos de 40; la preparación bajó
+aproximadamente de 3–4 s a 1,2 s y el caso de dos preparaciones de 4,8–5,1 s a 1,1 s.
+Una prueba adicional inyecta un RAISE(ABORT) real de SQLite durante el lote, conserva
+verificación individual/null y comprueba reapertura e integridad. Los wrappers de
+prewarm propagan la capacidad explícitamente, sin saltar los bindings de revisiones.
+
+Archivos de esta corrección: state-update-current-prewarm.ts, app-view-prewarm.ts,
+la capacidad opcional en state-update-offline.ts, el alias al método compartido en
+local-db.ts y pruebas state-update-current-batch.sqlite.test.ts. Las otras regiones
+de local-db.ts corresponden a S01/S03 y se revisan aparte. No se aumentó ningún timeout.
+
+
+### S03: Core legacy y procedencia del error de revisión
+
+Un manifiesto404 explícito en la primera negociación permite sólo hidratación sin
+prueba: no borra caché y no certifica la fuente como completa. 401/403 y fallos de
+un protocolo reconocido no se degradan a lecturas sin binding. Si un único reintento
+falla por el mismo cambio de binding local, se conserva el HTTP409 original; otros
+errores posteriores no se ocultan. Probado con Core producción local, PostgreSQL y
+SQLite reales (28 casos del archivo records-revision.sqlite.test.ts).
+
+
+### Reconstrucción: composición vinculada y lecturas R2 — 19-12-2026
+
+Los wrappers de preparación y lectura RECORDS fijan recordsSnapshotRetryLimit=0:
+si cambia la revisión se conserva la colección anterior y debe reiniciarse el run
+completo. La lectura independiente mantiene como máximo un retry. Un contexto ya
+vinculado no degrada manifest404 a lectura legacy. Attendance conserva el catálogo
+incremental con su prueba propia y los marcadores diarios; no usa un recibo genérico
+mensual para reemplazarlos. PANEL/REPORT/MATRIX no acreditan preparación offline de
+negocio. Las integraciones reales comprueban ambos contratos publicados.
+
+R2 (retirado del candidato actual y conservado sólo en su respaldo), separado de S01–S03, acota las lecturas de snapshots conocidas al conjunto de IDs
+entrantes/persistidos y claves exactas compatibles (máximo 200 IDs); las otras
+configuraciones conservan el scan completo. Mantiene selección por rowid y todas las
+validaciones de scope y configuración; no altera esquema, outbox ni checkpoints.
+El informe de reconstrucción documenta pruebas RED/GREEN, rollback SQL real,
+reapertura, compatibilidad y gates pendientes de publicación.
+
+
+## 19-12-2026 — Capability negotiation and cross-version evidence
+
+The capability extension supersedes the previous unconditional Client CREATE-marker
+requirement: original receipts remain mandatory for deriving an automatic base for
+a later edit, while successful legacy POST can confirm identity only. Unknown A
+with later B becomes the existing explicit UPDATE conflict with null original base.
+S02 atomic effects/receipts and S03 verified reconciliation remain intact. No schema,
+queue, namespace, auth or frozen-command changes. See [VERSION_COMPATIBILITY.md](VERSION_COMPATIBILITY.md).
+
+
+## S07 — límite conocido de la confirmación por igualdad
+
+La confirmación de estado equivalente no garantiza propiedad de una intención operacional independiente. ONE_PER_DAY puede confirmar B como UNCHANGED sobre A y adoptar su hora; ciertos snapshots pueden cerrar B sin POST propio. El hallazgo es ALTA, CONFIRMADO/PENDIENTE DE CORRECCIÓN; no se corrige con S01–S03. Ver [registro S07](SYNC_FINDINGS.md). Los criterios de revisión/pendientes y los recibos RECORDS S01 no deben interpretarse como un ledger de intenciones STATE_UPDATE. La publicación exige una decisión explícita sobre este riesgo residual.

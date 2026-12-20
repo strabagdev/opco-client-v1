@@ -100,7 +100,7 @@ describe("receipt inspection keeps exact proofs and scopes across reopen",()=>{
 
 const realSuite = process.env.REVISION_PREPARATION_HTTP === "1" ? describe.sequential : describe.skip;
 realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLite", () => {
-  type Fixture = {org:string;contract:string;source:string;target:string;attendance:string;attendancePlain:string;state:string;current:string;records:string;panel:string;report:string;matrix:string;note:string;person:string;person2:string;record:string;day:string;subjectCount:number;credentials:{email:string;password:string}};
+  type Fixture = {org:string;contract:string;source:string;target:string;attendance:string;attendancePlain:string;state:string;current:string;records:string;panel:string;report:string;matrix:string;note:string;person:string;person2:string;record:string;day:string;date:string;subjectCount:number;credentials:{email:string;password:string}};
   const base = "http://127.0.0.1:19564";
   async function setup(fetcher?: typeof fetch) {
     const f = JSON.parse(readFileSync(process.env.REVISION_RECEIPT_FIXTURE!, "utf8")) as Fixture;
@@ -116,6 +116,8 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
     await prewarmAssignedAppViews({api,store,token:x.token,ownerKey:x.scope.ownerKey,contractId:x.f.contract,appViews:x.views,signal});
   }
   const inspect=(x:Awaited<ReturnType<typeof setup>>)=>store.inspectPreparationRevisionReceipts({scope:x.scope,isCurrent:()=>true});
+  const catalog=(x:Awaited<ReturnType<typeof setup>>,appViewId:string)=>store.getAttendanceCatalogState({ownerKey:x.scope.ownerKey,contractId:x.f.contract,appViewId,entityTypeId:x.f.source});
+  const dayScope=(x:Awaited<ReturnType<typeof setup>>,appViewId:string,date=x.f.day)=>({ownerKey:x.scope.ownerKey,contractId:x.f.contract,appViewId,targetEntityTypeId:x.f.target,date,dateFieldId:x.f.date,uniqueness:"subject-date" as const,historyMode:"update-current" as const});
   const control=(operation:string)=>execFileSync("node",[process.env.REVISION_RECEIPT_CONTROL!,operation],{env:{...process.env,DATABASE_URL:"postgresql://receipt_owner@127.0.0.1:19563/receipt_shadow?schema=public"},stdio:"pipe"});
   const protectedHash=async()=>revisionHash({rows:await db.getAllAsync("SELECT * FROM entity_records WHERE sync_status!='synced' ORDER BY local_id"),outbox:await db.getAllAsync("SELECT * FROM pending_operations ORDER BY id")});
   it("composes month/current/snapshot and metadata-only coverage without redownloading shared entities",trackedHttpCase(async()=>{
@@ -123,11 +125,21 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
     x.api.getRevisionRead=async(...args)=>{operations.push({kind:args[2].kind,operation:args[4]?.diagnosticOperation});return read(...args);};
     await prepare(x);const result=await inspect(x),status=await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract);
     expect(operations.filter(o=>o.kind==="attendance").every(o=>o.operation==="DAY_LOAD")).toBe(true);expect(operations.some(o=>o.kind==="state-update"&&o.operation==="RECONCILE")).toBe(true);
-    expect(result.length,JSON.stringify(status)).toBe(8);expect(result.every(r=>r.status==="remote_unchecked"&&r.reuseAllowed===false),JSON.stringify(status)).toBe(true);
-    const receipts=result.map(r=>r.receipt!);expect(receipts.find(r=>r.appViewId===x.f.attendance)?.coverage).toMatchObject({kind:"attendance-month",businessDataIncluded:true});expect(receipts.find(r=>r.appViewId===x.f.attendancePlain)?.coverage).toMatchObject({kind:"attendance-month",businessDataIncluded:true,relationCatalogs:false,dates:expect.any(Array)});
-    expect(receipts.find(r=>r.appViewId===x.f.attendancePlain)?.coverage.dates).toHaveLength(new Date(Number(x.f.day.slice(0,4)),Number(x.f.day.slice(5,7)),0).getDate());
+    expect(result.length,JSON.stringify(status)).toBe(3);expect(result.every(r=>r.status==="remote_unchecked"&&r.reuseAllowed===false),JSON.stringify(status)).toBe(true);
+    const receipts=result.map(r=>r.receipt!);
     expect(receipts.find(r=>r.appViewId===x.f.current)?.coverage).toMatchObject({kind:"state-update-current",subjectCount:x.f.subjectCount});
-    for(const id of[x.f.records,x.f.panel,x.f.report,x.f.matrix])expect(receipts.find(r=>r.appViewId===id)?.coverage).toMatchObject({kind:"metadata-only",businessDataIncluded:false,arbitraryQueries:false});
+    expect(receipts.find(r=>r.appViewId===x.f.records)?.coverage).toMatchObject({kind:"metadata-only",businessDataIncluded:false,arbitraryQueries:false});
+    // Published Attendance has a separate incremental source proof, not a combined generic receipt.
+    for(const appViewId of[x.f.attendance,x.f.attendancePlain]){
+      expect(receipts.some(r=>r.appViewId===appViewId)).toBe(false);
+      expect(await catalog(x,appViewId)).toMatchObject({total:x.f.subjectCount,contentHash:expect.any(String),preparationHash:expect.any(String)});
+      for(let day=1;day<=new Date(Number(x.f.day.slice(0,4)),Number(x.f.day.slice(5,7)),0).getDate();day++){
+        expect((await store.getAttendanceDaySnapshotHydration(dayScope(x,appViewId,x.f.day.slice(0,8)+String(day).padStart(2,"0"))))?.lastSuccessfulRefreshAt).toBeTruthy();
+      }
+    }
+    // Analysis experiences use their own discovery/demand flow; preparation must not request them.
+    for(const id of[x.f.panel,x.f.report,x.f.matrix])expect(receipts.some(r=>r.appViewId===id)).toBe(false);
+    expect(x.traffic.some(t=>/\/(panels|reports)\//.test(t.path))).toBe(false);
     expect(x.traffic.filter(t=>t.path.endsWith("/entities/"+x.f.source+"/records"))).toHaveLength(Math.ceil(x.f.subjectCount/100));
     expect(x.traffic.filter(t=>t.path.endsWith("/entities/"+x.f.source))).toHaveLength(1);
     expect(x.traffic.some(t=>t.query.includes("page=2")&&t.query.includes("expectedReadRevision="))).toBe(true);
@@ -150,7 +162,8 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
     });
     await prepare(x);
     expect((await inspect(x)).some(r=>r.receipt?.appViewId===x.f.attendance)).toBe(false);
-    expect(JSON.stringify(await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract))).toContain("PREPARATION_OBSERVATION_UNBOUND");
+    expect(await catalog(x,x.f.attendance)).toMatchObject({total:x.f.subjectCount,preparationHash:expect.any(String)});
+    expect(await store.getAttendanceDaySnapshotHydration(dayScope(x,x.f.attendance))).toBeNull();
   }));
   it.each(["note-text","note-empty","note-null"])("persists %s across SQLite reopen and detects a remote revision change",trackedHttpCase(async(operation:string)=>{
     const x=await setup();
@@ -160,11 +173,14 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
       expect(online.items).toEqual([]);expect(online.observationProjection).toEqual({version:1,fieldId:x.f.note});
       const expected=operation==="note-text"?"Synthetic ñ\nSecond line":operation==="note-empty"?"":null;
       expect(online.latest.find(e=>e.attendanceRecordId===x.f.record)?.observation).toBe(expected);
-      const receipts=await inspect(x);expect(receipts.find(r=>r.receipt?.appViewId===x.f.attendance)?.status).toBe("remote_unchecked");
+      expect((await inspect(x)).some(r=>r.receipt?.appViewId===x.f.attendance)).toBe(false);
+      expect(await catalog(x,x.f.attendance)).toMatchObject({preparationHash:expect.any(String)});
+      const hydrated=await store.getAttendanceDaySnapshotHydration(dayScope(x,x.f.attendance));expect(hydrated?.lastSuccessfulRefreshAt).toBeTruthy();
       await db.closeAsync();await open();
       const events=await store.listStateUpdateLatest({ownerKey:x.scope.ownerKey,contractId:x.f.contract,appViewId:x.f.attendance,targetEntityTypeId:x.f.target,date:x.f.day});
       expect(events.items.find(e=>e.subject.id===x.f.person)?.extraValues?.[x.f.note]).toBe(expected);
-      expect((await inspect(x)).find(r=>r.receipt?.appViewId===x.f.attendance)?.status).toBe("remote_unchecked");
+      expect(await store.getAttendanceDaySnapshotHydration(dayScope(x,x.f.attendance))).toEqual(hydrated);
+      expect(await catalog(x,x.f.attendance)).toMatchObject({preparationHash:expect.any(String)});
       control("note-text");
       const manifest=await x.api.getOfflineRevisionManifest(x.token,x.f.contract);
       expect((await store.inspectPreparationRevisionReceipts({scope:x.scope,manifest,isCurrent:()=>true})).every(r=>r.status==="invalid" && r.reuseAllowed===false)).toBe(true);
@@ -178,18 +194,26 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
     it("certifies the whole day using new bounded pages when legacy latest exceeds ten",trackedHttpCase(async()=>{
       const day=await x.api.getAttendanceWorkflow(x.token,x.f.contract,x.f.attendance,{date:x.f.day});
       expect(day.items).toEqual([]);expect(day.latest).toHaveLength(10);expect(day.summary.totalRegistered).toBe(11);
-      await prepare(x);expect((await inspect(x)).some(r=>r.receipt?.appViewId===x.f.attendance)).toBe(true);
+      await prepare(x);expect((await inspect(x)).some(r=>r.receipt?.appViewId===x.f.attendance)).toBe(false);
+      expect((await store.getAttendanceDaySnapshotHydration(dayScope(x,x.f.attendance)))?.lastSuccessfulRefreshAt).toBeTruthy();
+      expect((await store.listStateUpdateLatest({...dayScope(x,x.f.attendance),pageSize:100})).pagination.total).toBe(11);
       expect(x.traffic.some(t=>t.query.includes("daySnapshotVersion=1"))).toBe(true);
     }));
   });
+  describe("refresh over an already prepared SQLite cache",()=>{
+    let prepared:Awaited<ReturnType<typeof setup>>;
+    // Establish the prior durable cache as fixture state; each test measures its refresh.
+    beforeEach(async()=>{prepared=await setup();await prepare(prepared);});
   it("does not certify a swallowed failed Attendance day and keeps the usable cache",trackedHttpCase(async()=>{
-    const x=await setup();await prepare(x);const cached=await db.getAllAsync("SELECT server_id FROM entity_records WHERE entity_type_id=?",x.f.source);
+    const x=prepared;const cached=await db.getAllAsync("SELECT server_id FROM entity_records WHERE entity_type_id=?",x.f.source);
+    const before=await store.getAttendanceDaySnapshotHydration(dayScope(x,x.f.attendancePlain,x.f.day.slice(0,8)+"01"));expect(before).not.toBeNull();
     const original=x.api.getRevisionRead;x.api.getRevisionRead=async(...args)=>{const q=args[2];if(q.kind==="attendance"&&q.appViewId===x.f.attendancePlain&&q.query?.date===x.f.day.slice(0,8)+"01")throw Error("Synthetic held day failed");return original(...args);};await prepare(x);
     expect((await inspect(x)).find(r=>r.receipt?.appViewId===x.f.attendancePlain)?.status??"invalid").toBe("invalid");expect(await db.getAllAsync("SELECT server_id FROM entity_records WHERE entity_type_id=?",x.f.source)).toEqual(cached);
-    expect(JSON.stringify(await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract))).toContain("PREPARATION_DAYS_INCOMPLETE");
+    expect(await store.getAttendanceDaySnapshotHydration(dayScope(x,x.f.attendancePlain,x.f.day.slice(0,8)+"01"))).toEqual(before);
+    expect(await catalog(x,x.f.attendancePlain)).toMatchObject({preparationHash:expect.any(String)});
   }));
   it("gets a real 409 between normal source pages and never replaces prior valid rows with a mixed collection",trackedHttpCase(async()=>{
-    const x=await setup();await prepare(x);const before=await db.getAllAsync("SELECT server_id,values_json FROM entity_records WHERE entity_type_id=? ORDER BY server_id",x.f.source);
+    const x=prepared;const before=await db.getAllAsync("SELECT server_id,values_json FROM entity_records WHERE entity_type_id=? ORDER BY server_id",x.f.source);
     const original=x.api.getRevisionRead;let changed=false;x.api.getRevisionRead=async(...args)=>{const d=await original(...args);if(!changed&&args[2].kind==="records"&&args[2].query?.page==="1"){changed=true;control("rename");}return d;};x.traffic.splice(0);await prepare(x);expect(changed).toBe(true);expect(x.traffic.some(t=>t.status===409)).toBe(true);
     expect(await db.getAllAsync("SELECT server_id,values_json FROM entity_records WHERE entity_type_id=? ORDER BY server_id",x.f.source)).toEqual(before);
     const fresh=await x.api.getOfflineRevisionManifest(x.token,x.f.contract);
@@ -197,6 +221,7 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
     const rejected=await store.inspectPreparationRevisionReceipts({scope:x.scope,manifest:fresh,isCurrent:()=>true});
     expect(rejected.every(r=>r.status==="invalid")).toBe(true);expect(rejected.some(r=>r.reason==="REVISION_REMOTE_CHANGED")).toBe(true);
   }));
+  });
   it("keeps independent ordinary downloads running after a data-vector change but refuses mixed receipts",trackedHttpCase(async()=>{
     const x=await setup(),read=x.api.getRevisionRead;let changed=false;
     x.api.getRevisionRead=async(...args)=>{const d=await read(...args);if(!changed&&args[2].kind==="attendance"&&args[2].query?.date?.toString().endsWith("-01")){changed=true;control("rename");}return d;};
@@ -209,10 +234,10 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
     expect((await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract))?.entries).toContainEqual(expect.objectContaining({status:"rejected",reason:"REVISION_NEGOTIATION_REJECTED"}));
   }));
   it("rejects a response mutated after its verified download and persistence",trackedHttpCase(async()=>{
-    const x=await setup(),read=x.api.getRevisionRead,manifest=x.api.getOfflineRevisionManifest;let captured:Awaited<ReturnType<typeof read>>|undefined,calls=0;
+    const x=await setup(),read=x.api.getRevisionRead,manifest=x.api.getOfflineRevisionManifest;let captured:Awaited<ReturnType<typeof read>>|undefined,mutated=false;
     x.api.getRevisionRead=async(...args)=>{const d=await read(...args);if(args[2].kind==="records")captured=d;return d;};
-    x.api.getOfflineRevisionManifest=async(...args)=>{const m=await manifest(...args);if(++calls===2&&captured)(captured.data as Record<string,unknown>).syntheticMutation=true;return m;};
-    await prepare(x);expect((await inspect(x)).some(r=>r.receipt?.status==="verified")).toBe(false);
+    x.api.getOfflineRevisionManifest=async(...args)=>{const m=await manifest(...args);if(captured&&!mutated){mutated=true;(captured.data as Record<string,unknown>).syntheticMutation=true;}return m;};
+    await prepare(x);expect(mutated).toBe(true);expect((await inspect(x)).some(r=>r.receipt?.status==="verified")).toBe(false);
     expect(JSON.stringify(await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract))).toContain("READ_REVISION_CONTENT_MISMATCH");
   }));
   it("does not upgrade bounded latest to complete snapshot",trackedHttpCase(async()=>{
@@ -225,7 +250,9 @@ realSuite("ordinary preparation with bound revision receipts, real HTTP and SQLi
   }));
   it("detects content changes and permission changes after reopening",trackedHttpCase(async()=>{
     const x=await setup();await prepare(x);await db.closeAsync();await open();await db.runAsync("UPDATE entity_records SET display_name='Synthetic local mutation' WHERE server_id=?",x.f.person);
-    expect((await inspect(x)).filter(r=>r.status==="invalid").length).toBeGreaterThanOrEqual(3);
+    for(const appViewId of[x.f.current,x.f.state])expect((await store.inspectPreparationRevisionReceipts({scope:x.scope,appViewId,isCurrent:()=>true}))[0].status).toBe("invalid");
+    expect((await store.inspectPreparationRevisionReceipts({scope:x.scope,appViewId:x.f.records,isCurrent:()=>true}))[0].status).toBe("remote_unchecked");
+    expect(await catalog(x,x.f.attendance)).toBeNull();expect(await catalog(x,x.f.attendancePlain)).toBeNull();
     try{control("role-member");const m=await x.api.getOfflineRevisionManifest(x.token,x.f.contract);const next={...m.scope,ownerKey:x.scope.ownerKey};expect((await store.inspectPreparationRevisionReceipts({scope:next,manifest:m,isCurrent:()=>true})).every(r=>r.status==="invalid"&&r.reason==="REVISION_AUTHORIZATION_CHANGED")).toBe(true);}finally{control("role-admin");}
   }));
   it("rejects stale scope and failed final receipt persistence without blocking ordinary preparation",trackedHttpCase(async()=>{

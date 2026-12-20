@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import {presentationFingerprint} from "./subject-presentation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +10,7 @@ import {
   parseOfflinePreparationDiagnostics,
   isOfflinePreparationDiagnosticsCurrent,
   offlinePreparationScopeKey,
-  prewarmAssignedAppViewsOnce,
+  prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce,
 } from "./app-view-prewarm";
 import { CachedEntityRecord } from "./offline-records";
 import { AppView, AttendanceResponse, EntityDefinition, EntityRecord, OpcoApiError, OpcoNetworkError, StateUpdateResponse } from "./opco-api";
@@ -40,7 +41,7 @@ describe("app view prewarm", () => {
     const first = new Promise<void>(resolve => { started = resolve; });
     const api = { getEntityDefinition: vi.fn(async () => { started(); await held; return { entity: entityDefinitionFixture }; }),
       getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn(), getEntityRecords: vi.fn() };
-    const input = { api, store, ownerKey: "owner", contractId: "contract", token: "synthetic", appViews: [appViewsFixture[0]] };
+    const input = { api, store, ownerKey: "org:owner", contractId: "contract", token: "synthetic", appViews: [appViewsFixture[0]] };
     const a = prewarmAssignedAppViewsOnce(input); await first;
     expect(prewarmAssignedAppViewsOnce(input)).toBe(a);
     const invalidated = prewarmAssignedAppViewsOnce({ ...input, invalidationKey: "reconnect-1", trigger: "reconnect" });
@@ -61,33 +62,33 @@ describe("app view prewarm", () => {
     const api = { getEntityDefinition: vi.fn(async () => { started(); await held; return { entity: entityDefinitionFixture }; }),
       getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn(), getEntityRecords: vi.fn() };
     const view = appViewsFixture[0] as Extract<AppView, { type: "RECORDS" }>;
-    const input = { api, store, ownerKey: "owner", contractId: "contract", token: "synthetic", appViews: [view] };
+    const input = { api, store, ownerKey: "org:owner", contractId: "contract", token: "synthetic", appViews: [view] };
     const a = prewarmAssignedAppViewsOnce(input); await first;
     const changed = { ...view, config: { entityTypeId: "changed-source" } };
     const b = prewarmAssignedAppViewsOnce({ ...input, appViews: [changed] });
-    const c = prewarmAssignedAppViewsOnce({ ...input, ownerKey: "other" });
+    const c = prewarmAssignedAppViewsOnce({ ...input, ownerKey: "org:other" });
     const d = prewarmAssignedAppViewsOnce({ ...input, contractId: "other" });
     release(); await Promise.all([a, b, c, d]);
     expect(api.getEntityDefinition).toHaveBeenCalledTimes(4);
     expect(api.getEntityDefinition).toHaveBeenCalledWith("synthetic", "contract", "changed-source");
-    expect(store.definitions.get("owner:contract:" + view.id)?.definition.appView.config).toEqual(changed.config);
+    expect(store.definitions.get("org:owner:contract:" + view.id)?.definition.appView.config).toEqual(changed.config);
   });
 
   it("requires the Home list to persist before preparing definitions, including an empty assignment list", async () => {
     vi.spyOn(store, "upsertAppViews").mockRejectedValueOnce(new Error("private cache failure"));
     const api = { getEntityDefinition: vi.fn(), getEntityRecords: vi.fn(), getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn() };
-    await prewarmAssignedAppViewsOnce({ api, appViews: [], contractId: "contract", ownerKey: "owner", store, token: "synthetic" });
+    await prewarmAssignedAppViewsOnce({ api, appViews: [], contractId: "contract", ownerKey: "org:owner", store, token: "synthetic" });
     expect(store.offlinePreparationDiagnostics).toMatchObject({ status: "failed", homeList: { status: "error", count: 0, errorCode: "HOME_CACHE_WRITE_FAILED" } });
     expect(api.getEntityDefinition).not.toHaveBeenCalled();
-    await prewarmAssignedAppViewsOnce({ api, appViews: [], contractId: "contract", ownerKey: "owner", store, token: "synthetic" });
+    await prewarmAssignedAppViewsOnce({ api, appViews: [], contractId: "contract", ownerKey: "org:owner", store, token: "synthetic" });
     expect(store.offlinePreparationDiagnostics).toMatchObject({ status: "completed", homeList: { status: "persisted", count: 0 } });
     expect(parseOfflinePreparationDiagnostics(JSON.stringify(store.offlinePreparationDiagnostics))?.homeList?.status).toBe("persisted");
   });
 
   it("does not certify a list receipt from another scope or another assignment set", async () => {
-    const homeListWrite = persistAppViews({ cache: store, ownerKey: "different-owner", contractId: "contract", views: [], syncedAt: "2026-10-26T12:00:00Z" });
+    const homeListWrite = persistAppViews({ cache: store, ownerKey: "org:different-owner", contractId: "contract", views: [], syncedAt: "2026-10-26T12:00:00Z" });
     await prewarmAssignedAppViewsOnce({ api: { getEntityDefinition: vi.fn(), getEntityRecords: vi.fn(), getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn() },
-      homeListWrite, appViews: [], contractId: "contract", ownerKey: "owner", store, token: "synthetic" });
+      homeListWrite, appViews: [], contractId: "contract", ownerKey: "org:owner", store, token: "synthetic" });
     expect(store.offlinePreparationDiagnostics).toMatchObject({ status: "failed", homeList: { status: "error", errorCode: "HOME_CACHE_SCOPE_MISMATCH" } });
     expect(JSON.stringify(store.offlinePreparationDiagnostics)).not.toContain("different-owner");
   });
@@ -106,7 +107,7 @@ describe("app view prewarm", () => {
       getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn(), getEntityRecords: vi.fn(),
     };
     const telemetry: OfflinePreparationDiagnostics[] = [];
-    await prewarmAssignedAppViewsOnce({ api, appViews: views, contractId: "synthetic-contract", ownerKey: "synthetic-owner", store, token: "test-only", onTelemetry: async value => { telemetry.push(value); } });
+    await prewarmAssignedAppViewsOnce({ api, appViews: views, contractId: "synthetic-contract", ownerKey: "org:synthetic-owner", store, token: "test-only", onTelemetry: async value => { telemetry.push(value); } });
     expect(telemetry.at(-1)).toMatchObject({ status: "failed", appViews: { completed: 11, failed: 1, running: 0, total: 11 } });
     expect(api.getAttendanceWorkflow).not.toHaveBeenCalled();
     expect(api.getStateUpdateWorkflow).not.toHaveBeenCalled();
@@ -126,7 +127,7 @@ describe("app view prewarm", () => {
       }),
       getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn(), getEntityRecords: vi.fn(),
     };
-    const run = () => prewarmAssignedAppViewsOnce({ api, appViews: views, contractId: "contract", ownerKey: "owner", store, token: "secret-token" });
+    const run = () => prewarmAssignedAppViewsOnce({ api, appViews: views, contractId: "contract", ownerKey: "org:owner", store, token: "secret-token" });
     await run();
     const serialized = JSON.stringify(store.offlinePreparationDiagnostics);
     const persisted = parseOfflinePreparationDiagnostics(serialized)!;
@@ -159,7 +160,7 @@ describe("app view prewarm", () => {
       getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn(), getEntityRecords: vi.fn(),
     };
     const updates: OfflinePreparationDiagnostics[] = [];
-    const run = () => prewarmAssignedAppViewsOnce({ api, appViews: views, contractId: "contract", ownerKey: "owner", store, token: "test", onTelemetry: value => { updates.push(JSON.parse(JSON.stringify(value))); } });
+    const run = () => prewarmAssignedAppViewsOnce({ api, appViews: views, contractId: "contract", ownerKey: "org:owner", store, token: "test", onTelemetry: value => { updates.push(JSON.parse(JSON.stringify(value))); } });
     await run();
     const first = parseOfflinePreparationDiagnostics(JSON.stringify(store.offlinePreparationDiagnostics))!;
     expect(first.appViews).toEqual({ completed: 3, failed: 2, running: 0, total: 3 });
@@ -187,7 +188,7 @@ describe("app view prewarm", () => {
       getEntityDefinition: vi.fn(async () => { throw new Error(message); }),
       getAttendanceWorkflow: vi.fn(), getStateUpdateWorkflow: vi.fn(), getEntityRecords: vi.fn(),
     };
-    await prewarmAssignedAppViewsOnce({ api, appViews: [appViewsFixture[0]], contractId: "contract", ownerKey: "owner", store, token: "test" });
+    await prewarmAssignedAppViewsOnce({ api, appViews: [appViewsFixture[0]], contractId: "contract", ownerKey: "org:owner", store, token: "test" });
     const persisted = parseOfflinePreparationDiagnostics(JSON.stringify(store.offlinePreparationDiagnostics))!;
     expect(persisted.failedAppViews?.[0].errorCode).toBe(expectedCode);
     expect(JSON.stringify(persisted)).not.toContain("private_");
@@ -1409,3 +1410,6 @@ it("does not announce complete preparation without visual metadata, while preser
  const run=()=>prewarmAssignedAppViewsOnce({api,appViews:[view],contractId:"contract_1",ownerKey:"org_1:user_1",store,token:"synthetic"});await run();expect(store.offlinePreparationDiagnostics).toMatchObject({status:"failed",appViews:{failed:1}});expect(await store.getAppViewDefinition("org_1:user_1","contract_1",view.id)).toMatchObject({status:"ready",definition:{kind:"state-update"}});
  prepared=true;await run();expect(store.offlinePreparationDiagnostics).toMatchObject({status:"completed",appViews:{failed:0}});
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});

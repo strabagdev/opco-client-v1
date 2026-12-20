@@ -1,3 +1,5 @@
+import { RevisionReceiptError } from "./revision-receipts";
+import { downloadRecordsSnapshot, type RecordsSnapshotProof, type RecordsSnapshotApi } from "./records-refresh-proof";
 import { relationKind } from "./relation-cardinality";
 import { createClientRequestId } from "./client-request-id";
 import {
@@ -197,6 +199,7 @@ export type OfflineRecordStore = {
   listFailedRecordOperations(input: ListFailedRecordOperationsInput): Promise<RecordsFailedOperationDiagnostics[]>;
   listProblemRecords(input: ListProblemRecordsInput): Promise<CachedEntityRecord[]>;
   listUniqueValidationRecords(input: BaseScopedInput): Promise<CachedEntityRecord[]>;
+  captureRecordsRefreshFence?(input: BaseScopedInput & {isActive?: () => boolean}): Promise<RecordsRefreshFence>;
   reconcileRemoteRecordsSnapshot(input: ReconcileRemoteRecordsSnapshotInput): Promise<RecordsReconcileDiagnostics | void>;
   retryFailedRecord(input: RetryFailedRecordInput): Promise<CachedEntityRecord>;
   resolveRecordConflictWithLocal(input: ResolveRecordConflictInput & { api: Pick<OpcoApi, "getEntityRecord">; token: string }): Promise<CachedEntityRecord>;
@@ -275,7 +278,12 @@ export type UpsertRemoteRecordsInput = BaseScopedInput & {
   records: EntityRecord[];
 };
 
-export type ReconcileRemoteRecordsSnapshotInput = UpsertRemoteRecordsInput;
+export type RecordsRefreshFence = {generation: string; rows: Record<string, string>};
+export type ReconcileRemoteRecordsSnapshotInput = UpsertRemoteRecordsInput & {
+  proof?: RecordsSnapshotProof;
+  fence?: RecordsRefreshFence;
+  isActive?: () => boolean;
+};
 
 export class RecordsReadCancelledError extends Error {
   readonly code = "RECORDS_READ_CANCELLED";
@@ -385,16 +393,18 @@ export async function loadRecordsWithOfflineCache({
 }
 
 export type RefreshEntityRecordsCacheParams = BaseScopedInput & RecordsReadOptions & {
-  api: Pick<OpcoApi, "getEntityRecords">;
+  api: RecordsSnapshotApi;
   onDiagnostics?: (diagnostics: RecordsRefreshDiagnostics) => void;
   pageSize?: number;
   resultPageSize?: number;
-  store: Pick<OfflineRecordStore, "listCachedRecords" | "reconcileRemoteRecordsSnapshot"> &
+  store: Pick<OfflineRecordStore, "listCachedRecords" | "reconcileRemoteRecordsSnapshot" | "captureRecordsRefreshFence"> &
     Partial<Pick<OfflineRecordStore, "getRecordCacheStatusCounts">> &
     Partial<Pick<SyncTelemetryStore, "markSyncError" | "markSyncPhase" | "markSyncPhaseCompleted">>;
   suppressNetworkTelemetry?: boolean;
   token: string;
 };
+
+const refreshGenerations = new WeakMap<object, Map<string, object>>();
 
 export async function refreshEntityRecordsCache({
   api,
@@ -410,6 +420,13 @@ export async function refreshEntityRecordsCache({
   isActive,
   onNetworkFallback,
 }: RefreshEntityRecordsCacheParams): Promise<CachedRecordsResult> {
+  const generationScope = JSON.stringify([ownerKey, contractId, entityTypeId]);
+  const generations = refreshGenerations.get(store) ?? new Map<string, object>();
+  refreshGenerations.set(store, generations);
+  const generation = {};
+  generations.set(generationScope, generation);
+  const callerIsActive = isActive;
+  isActive = () => (!callerIsActive || callerIsActive()) && generations.get(generationScope) === generation;
   assertRecordsReadActive(isActive);
   let currentTelemetryPhase: "refreshing" | "reconciling" = "refreshing";
   const diagnostics: RecordsRefreshDiagnostics = {
@@ -437,32 +454,20 @@ export async function refreshEntityRecordsCache({
   }
 
   try {
-    const records: EntityRecord[] = [];
-    let page = 1;
-    let totalPages = 1;
-
-    do {
-      assertRecordsReadActive(isActive);
-      const remote = await api.getEntityRecords(token, contractId, entityTypeId, {
-        page,
-        pageSize,
-      });
-      assertRecordsReadActive(isActive);
-
-      diagnostics.lastHttpStatus = 200;
-      diagnostics.pages.push({ count: remote.records.length, page, pageSize });
-      diagnostics.recordsFetched += remote.records.length;
-      diagnostics.remoteTotal = remote.pagination.total;
-      diagnostics.totalPages = remote.pagination.totalPages;
-      records.push(...remote.records);
-      totalPages = Math.max(1, remote.pagination.totalPages);
-
-      if (page >= FULL_REFRESH_MAX_PAGES && page < totalPages) {
-        throw new Error("Opco devolvio demasiadas paginas de registros para refrescar el cache local.");
-      }
-
-      page += 1;
-    } while (page <= totalPages);
+    const fence = await store.captureRecordsRefreshFence?.({ ownerKey, contractId, entityTypeId, isActive });
+    const { records, proof } = await downloadRecordsSnapshot({ api, token, ownerKey, contractId, entityTypeId, pageSize,
+      maxPages: FULL_REFRESH_MAX_PAGES, assertActive: () => assertRecordsReadActive(isActive),
+      onPage(remote) {
+        if (remote.pagination.page === 1) { diagnostics.pages = []; diagnostics.recordsFetched = 0; }
+        diagnostics.lastHttpStatus = 200;
+        diagnostics.pages.push({ count: remote.records.length, page: remote.pagination.page, pageSize });
+        diagnostics.recordsFetched += remote.records.length;
+        diagnostics.remoteTotal = remote.pagination.total;
+        diagnostics.totalPages = remote.pagination.totalPages;
+      },
+    });
+    // Legacy pages may hydrate, but never certify a complete source for workflow preparation.
+    if (!proof) diagnostics.remoteTotal = null;
 
     assertRecordsReadActive(isActive);
     if (!suppressNetworkTelemetry) {
@@ -487,6 +492,7 @@ export async function refreshEntityRecordsCache({
       entityTypeId,
       ownerKey,
       records,
+      proof, fence, isActive,
     });
     assertRecordsReadActive(isActive);
     diagnostics.afterUpsert = reconcileDiagnostics?.afterUpsert;
@@ -553,7 +559,7 @@ export async function refreshEntityRecordsCache({
       });
     }
 
-    if (isNetworkLikeError(error)) {
+    if (currentTelemetryPhase === "refreshing" && isNetworkLikeError(error)) {
       onNetworkFallback?.(error);
       const cached = await store.listCachedRecords({
         contractId,
@@ -571,6 +577,11 @@ export async function refreshEntityRecordsCache({
       };
     }
 
+    if (error instanceof RevisionReceiptError) {
+      const degraded = new Error("No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.");
+      Object.assign(degraded, {code:"RECORDS_COVERAGE_DEGRADED",reason:error.code});
+      throw degraded;
+    }
     throw error;
   }
 }

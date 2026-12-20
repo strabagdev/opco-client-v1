@@ -2329,6 +2329,7 @@ describe("createOpcoApi", () => {
         return new Response(
           JSON.stringify({
             data: {
+              createReceiptVersion: 1,
               record: entityRecordFixture,
             },
             ok: true,
@@ -2349,6 +2350,7 @@ describe("createOpcoApi", () => {
     expect(requests[0].method).toBe("POST");
     expect(JSON.parse(String(requests[0].body))).toEqual({
       clientRequestId: "request_1",
+      createEvidenceAcceptance:["original-v1","identity-v1"],
       values: {
         codigo: "EQ-002",
       },
@@ -2453,7 +2455,45 @@ it("times out a retained write response body without changing its command or ret
   const rejected = expect(request).rejects.toBeInstanceOf(OpcoNetworkError);
   await vi.advanceTimersByTimeAsync(10); await rejected;
   expect(fetcher).toHaveBeenCalledOnce();
-  expect((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1]).toMatchObject({ method: "POST", body: JSON.stringify(command) });
+  expect((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1]).toMatchObject({ method: "POST", body: JSON.stringify({...command,createEvidenceAcceptance:["original-v1","identity-v1"]}) });
   expect(diagnostics).toHaveBeenCalledWith(expect.objectContaining({ method: "POST", responseStarted: true, httpStatus: 200,
     responseParsedAt: null, operationResult: "transport_timeout", abortControllerTriggered: true }));
+});
+
+
+it("S01 accepts a legacy POST only as identity evidence, never an original version",async()=>{
+ const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher:async()=>jsonResponse({ok:true,data:{record:entityRecordFixture}})});
+ await expect(api.createEntityRecord("synthetic","contract","entity",{clientRequestId:"same-key",values:{}})).resolves.toMatchObject({record:entityRecordFixture,createAcknowledgement:{version:1,kind:"identity-only",clientRequestId:"same-key",recordId:entityRecordFixture.id}});
+});
+
+const syncCapabilitiesFixture={version:1,scope:{contractId:"contract"},records:{create:"original-receipt-v1",legacyReplay:"identity-v1",patch:"original-receipt-v1",reconciliation:"revision-bound-v1"},stateUpdate:{atomicReceipt:true}};
+it("negotiates modern capabilities without an application version dependency",async()=>{
+ const fetcher=vi.fn(async()=>jsonResponse({ok:true,data:syncCapabilitiesFixture}));const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher});
+ expect(await api.getSyncCapabilities("token","contract","entity")).toEqual({profile:"receipt-v1",originalCreateReceipt:true,atomicStateUpdateReceipt:true});expect(fetcher).toHaveBeenCalledOnce();
+});
+it("recognizes missing capabilities only after an authorized legacy entity read",async()=>{
+ const paths:string[]=[];const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher:async url=>{
+  paths.push(String(url));return String(url).endsWith("sync-capabilities")?new Response("Not found",{status:404}):jsonResponse({ok:true,data:{entity:{id:"entity",fields:[]}}});
+ }});
+ expect(await api.getSyncCapabilities("token","contract","entity")).toEqual({profile:"legacy-v1",originalCreateReceipt:false,atomicStateUpdateReceipt:false});expect(paths).toHaveLength(2);
+});
+it.each([401,403,500,503])("does not downgrade HTTP %i to legacy",async status=>{
+ const fetcher=vi.fn(async()=>jsonResponse({ok:false,error:{code:"SYNTHETIC_DENIAL",message:"Unavailable"}},status));const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher});
+ await expect(api.getSyncCapabilities("token","contract","entity")).rejects.toMatchObject({status});expect(fetcher).toHaveBeenCalledOnce();
+});
+it("does not downgrade a network failure or corrupt capabilities",async()=>{
+ for(const fetcher of[async()=>{throw Error("offline");},async()=>jsonResponse({ok:true,data:{...syncCapabilitiesFixture,version:2}})]){
+  const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher});await expect(api.getSyncCapabilities("token","contract","entity")).rejects.toThrow();
+ }
+});
+it("rechecks capabilities after a Core rollback instead of persisting a stale promise",async()=>{
+ let modern=true;const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher:async url=>String(url).endsWith("sync-capabilities")?
+ modern?jsonResponse({ok:true,data:syncCapabilitiesFixture}):new Response("Not found",{status:404}):jsonResponse({ok:true,data:{entity:{id:"entity",fields:[]}}})});
+ expect((await api.getSyncCapabilities("token","contract","entity")).profile).toBe("receipt-v1");modern=false;
+ expect((await api.getSyncCapabilities("token","contract","entity")).profile).toBe("legacy-v1");modern=true;
+ expect((await api.getSyncCapabilities("token","contract","entity")).profile).toBe("receipt-v1");
+});
+it("negotiates individual guarantees instead of requiring every modern feature",async()=>{
+ const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher:async()=>jsonResponse({ok:true,data:{...syncCapabilitiesFixture,records:{...syncCapabilitiesFixture.records,create:"identity-v1",reconciliation:"hydrate-only"},stateUpdate:{atomicReceipt:false}}})});
+ expect(await api.getSyncCapabilities("token","contract","entity")).toEqual({profile:"receipt-v1",originalCreateReceipt:false,atomicStateUpdateReceipt:false});
 });

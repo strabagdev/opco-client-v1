@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../../../test/records-refresh-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useContextPreparation } from "./use-context-preparation";
 import type { StateUpdateContextPreparationInput } from "@/lib/app-view-prewarm";
@@ -28,7 +29,7 @@ function deferred() { let resolve!: () => void; const promise = new Promise<void
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const coverage: StateUpdateCurrentCoverage = { status: "complete", sourceComplete: true, totalSubjects: 0, subjects: {}, requestCount: 0, durationMs: 1, refreshedAt: "2026-10-20T00:00:00Z" };
 function fixture() {
-  return { api: {}, token: "synthetic", store: { getStateUpdateCurrentCoverage: vi.fn(async () => coverage) }, scope: { ownerKey: "owner", contractId: "contract", appViewId: "view", sourceEntityTypeId: "source", targetEntityTypeId: "target", date: "2026-10-20", dateFieldId: "date", uniqueness: "subject-date-fields", historyMode: "update-current", identity: { version: 1, definitionId: "definition", values: { context: "a" } } } } as unknown as Omit<StateUpdateContextPreparationInput, "signal" | "force">;
+  return { api: {}, token: "synthetic", store: { getStateUpdateCurrentCoverage: vi.fn(async () => coverage) }, scope: { ownerKey: "org:owner", contractId: "contract", appViewId: "view", sourceEntityTypeId: "source", targetEntityTypeId: "target", date: "2026-10-20", dateFieldId: "date", uniqueness: "subject-date-fields", historyMode: "update-current", identity: { version: 1, definitionId: "definition", values: { context: "a" } } } } as unknown as Omit<StateUpdateContextPreparationInput, "signal" | "force">;
 }
 function TestHarness(input: ReturnType<typeof fixture> | null, status = "online", canPrepare = true, refreshKey = 0) {
   h.begin(); const result = useContextPreparation({ input, connectivityStatus: status, canPrepare, refreshKey }); h.flush(); return result;
@@ -86,7 +87,7 @@ describe("automatic selected-context scheduling", () => {
         items: [{ subject: { id: "subject", displayName: "Synthetic" }, current: { recordId: "report", updatedAt: "2026-10-20T00:00:00Z", stateValues: [{ fieldId: "counter", value: remote }] } }],
       })),
     };
-    const input = { ...base, api, store: {
+    const input = { ...base, api:revisionCapableRecordsFixture(api), store: {
       getStateUpdateCurrentCoverage: vi.fn(async () => stored),
       setStateUpdateCurrentCoverage: vi.fn(async ({ coverage: next }: { coverage: typeof coverage }) => { stored = next; }),
       reconcileRemoteRecordsSnapshot: vi.fn(async () => undefined), listCachedRecords: vi.fn(async () => ({ records, pagination })),

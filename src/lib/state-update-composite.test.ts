@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // Runtime regression against real SQLite v10 storage and the shared functions.
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
@@ -7,7 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
 import { prepareStateUpdateCurrent } from "./state-update-current-prewarm";
-import { runWithConcurrency, prepareStateUpdateContextOnce } from "./app-view-prewarm";
+import { runWithConcurrency, prepareStateUpdateContextOnce as verified_prepareStateUpdateContextOnce } from "./app-view-prewarm";
 import { createOpcoApi, type StateUpdateField } from "./opco-api";
 import { compositeConfirmationKey, compositeIdentityKey, parseCompositeContextValues, hasVerifiedCompositeAbsence } from "./state-update-identity";
 const sqlite = vi.hoisted(() => ({
@@ -87,7 +88,7 @@ for line in sys.stdin:
   };
 }
 
-const scope = { ownerKey: "synthetic-owner", contractId: "synthetic-contract", targetEntityTypeId: "synthetic-target", date: "2026-10-12" };
+const scope = { ownerKey: "org:synthetic-owner", contractId: "synthetic-contract", targetEntityTypeId: "synthetic-target", date: "2026-10-12" };
 const subject = { id: "synthetic-subject", displayName: "Synthetic subject" };
 const event = { recordId: "shared-remote-event", updatedAt: "2026-10-12T12:00:00.000Z", date: scope.date, subject, stateValues: [{ fieldId: "date", value: scope.date, label: null, optionId: null }] };
 let temporaryDirectory: string | undefined;
@@ -260,3 +261,6 @@ it("persists a refreshed complete context across reopening, retains it on failur
   expect(await store.listStateUpdateConflicts(otherDate)).toHaveLength(1);
   expect(await store.listStateUpdateConflicts(compositeA)).toHaveLength(0);
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prepareStateUpdateContextOnce: typeof verified_prepareStateUpdateContextOnce = input => verified_prepareStateUpdateContextOnce({...input,api:revisionCapableRecordsFixture(input.api)});

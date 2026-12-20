@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { spawn } from "node:child_process";
@@ -5,7 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
-import { prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
+import { prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
 const sqlite = vi.hoisted(() => ({
   openDatabaseAsync: vi.fn()
 }));
@@ -510,3 +511,6 @@ describe("STATE_UPDATE event date snapshot identity", () => {
     });
   });
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});

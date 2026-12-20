@@ -1,12 +1,13 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { describe, expect, it, vi } from "vitest";
-import { prepareStateUpdateContextOnce, stateUpdateContextPreparationKey, type StateUpdateContextPreparationInput } from "./app-view-prewarm";
+import { prepareStateUpdateContextOnce as verifiedPrepare, stateUpdateContextPreparationKey, type StateUpdateContextPreparationInput } from "./app-view-prewarm";
 import type { StateUpdateCurrentCoverage } from "./state-update-offline";
 import type { StateUpdateResponse } from "./opco-api";
 
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
 let sequence = 0;
 function fixture() {
-  const scope = { ownerKey: `owner-${++sequence}`, contractId: "contract", appViewId: "view", sourceEntityTypeId: "source", targetEntityTypeId: "target", date: "2026-10-20", dateFieldId: "date", uniqueness: "subject-date-fields" as const, historyMode: "update-current" as const,
+  const scope = { ownerKey: `org:owner-${++sequence}`, contractId: "contract", appViewId: "view", sourceEntityTypeId: "source", targetEntityTypeId: "target", date: "2026-10-20", dateFieldId: "date", uniqueness: "subject-date-fields" as const, historyMode: "update-current" as const,
     identity: { version: 1 as const, definitionId: "definition", values: { context: "option-a" } } };
   const records = ["subject", "empty"].map(id => ({ id, serverId: id, displayName: id, values: {}, updatedAt: "2026-10-20T00:00:00Z" }));
   const coverage = new Map<string, StateUpdateCurrentCoverage>();
@@ -71,7 +72,7 @@ describe("selected context uses the existing preparation coordinator", () => {
     const previous = structuredClone(f.coverage.get(stateUpdateContextPreparationKey(f.scope)));
     const actual = f.api.getEntityRecords.getMockImplementation()!;
     f.api.getEntityRecords.mockImplementationOnce(async () => { const response = await actual(); return { ...response, pagination: { ...response.pagination, total: 3 } }; });
-    await expect(prepareStateUpdateContextOnce({ ...f.input, force: true })).rejects.toThrow("STATE_UPDATE_CURRENT_PREPARATION_INCOMPLETE");
+    await expect(prepareStateUpdateContextOnce({ ...f.input, force: true })).rejects.toMatchObject({code:"RECORDS_COVERAGE_DEGRADED"});
     expect(f.coverage.get(stateUpdateContextPreparationKey(f.scope))).toEqual(previous);
   });
   it("a failed refresh cannot restore complete over an intervening invalidation", async () => {
@@ -138,3 +139,5 @@ it("an absent schedule policy response cannot certify an activated context or re
  expect(f.api.getStateUpdateWorkflow).toHaveBeenCalledTimes(1);expect(f.store.upsertStateUpdateSnapshot).not.toHaveBeenCalled();
  expect(f.coverage.get(stateUpdateContextPreparationKey(f.input.scope))?.status).toBe("partial");
 });
+
+const prepareStateUpdateContextOnce: typeof verifiedPrepare = input => verifiedPrepare({...input,api:revisionCapableRecordsFixture(input.api)});

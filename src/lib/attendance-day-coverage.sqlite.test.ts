@@ -141,17 +141,18 @@ realSuite("Attendance full days, real Core/PostgreSQL and SQLite",()=>{
   const protectedState=async()=>revisionHash({rows:await db.getAllAsync("SELECT * FROM entity_records WHERE sync_status!='synced' ORDER BY local_id"),outbox:await db.getAllAsync("SELECT * FROM pending_operations ORDER BY id")});
   const before=await protectedState();await refresh(x,date);expect(await protectedState()).toBe(before);await db.closeAsync();await open();expect(await protectedState()).toBe(before);
  });
- it("emits monthly receipts only after all day pages and local content are verified",async()=>{
+ it("certifies separate people and daily coverage only after all pages and local content are verified",async()=>{
   const x=await setup();await store.upsertAppViews(x.ownerKey,x.f.contract,x.views,new Date().toISOString());
   await prewarmAssignedAppViews({api:x.api,store,token:x.token,ownerKey:x.ownerKey,contractId:x.f.contract,appViews:x.views,prepareAppViewIds:[x.f.attendance]});
   const inspected=await store.inspectPreparationRevisionReceipts({scope:x.scope,isCurrent:()=>true});
-  const receipt=inspected.find(r=>r.receipt?.appViewId===x.f.attendance)?.receipt;
-  expect(receipt,JSON.stringify(await store.getPreparationRevisionStatus(x.ownerKey,x.f.contract))).toBeTruthy();
-  expect(receipt?.coverage).toMatchObject({kind:"attendance-month",complete:true,subjectCount:201});
-  expect(receipt?.parts.some(p=>p.resource.kind==="attendance"&&p.reads.length===2)).toBe(true);
+  expect(inspected.some(r=>r.receipt?.appViewId===x.f.attendance)).toBe(false);
+  expect(await store.getAttendanceCatalogState({ownerKey:x.ownerKey,contractId:x.f.contract,appViewId:x.f.attendance,entityTypeId:x.f.source})).toMatchObject({total:201,preparationHash:expect.any(String),contentHash:expect.any(String)});
+  const days=new Date(Number(x.f.day.slice(0,4)),Number(x.f.day.slice(5,7)),0).getDate();
+  for(let d=1;d<=days;d++)expect((await store.getAttendanceDaySnapshotHydration({ownerKey:x.ownerKey,contractId:x.f.contract,appViewId:x.f.attendance,targetEntityTypeId:x.f.target,date:x.f.day.slice(0,8)+String(d).padStart(2,"0")}))?.lastSuccessfulRefreshAt).toBeTruthy();
+  const largest=x.f.dayCases.find((c:{count:number})=>c.count===137).date;
+  expect((await store.listStateUpdateLatest({ownerKey:x.ownerKey,contractId:x.f.contract,appViewId:x.f.attendance,targetEntityTypeId:x.f.target,date:largest,pageSize:500})).pagination.total).toBe(137);
+  expect(x.traffic.some(t=>t.path.includes("daySnapshotVersion=1")&&t.path.includes("page=2"))).toBe(true);
   expect(inspected.every(r=>r.reuseAllowed===false)).toBe(true);
-  // Cold monthly receipt inspection is exercised by the browser/OPFS harness;
-  // the twelve day cases above independently close/reopen their SQLite files.
 
  });
 });

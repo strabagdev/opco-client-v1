@@ -1,3 +1,4 @@
+import { recordsRefreshFixture } from "../test/records-refresh-fixture";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -8,10 +9,14 @@ import {
   loadRecordWithOfflineCache,
   loadRecordsWithOfflineCache,
   normalizeRecordValuesForPersistence,
-  refreshEntityRecordsCache,
+  refreshEntityRecordsCache as refreshVerifiedEntityRecordsCache,
 } from "./offline-records";
 import { EntityField, EntityRecord, EntityRecordValue, OpcoApiError, OpcoNetworkError } from "./opco-api";
 import { SyncTelemetry, SyncTelemetryScope, emptySyncTelemetry } from "./sync-telemetry";
+
+// Existing refresh tests now declare a revision-capable synthetic server explicitly.
+const refreshEntityRecordsCache = (input: Parameters<typeof refreshVerifiedEntityRecordsCache>[0]) =>
+  refreshVerifiedEntityRecordsCache({...input,api:recordsRefreshFixture(input.api,input)});
 
 const scope = {
   contractId: "contract_1",
@@ -402,11 +407,12 @@ describe("offline records cache", () => {
             }
 
             return {
-              pagination: { page: 1, pageSize: 100, total: 2, totalPages: 2 },
+              pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
               records: [record("record_1", "Equipo 1", { codigo: "EQ-1" })],
             };
           },
         },
+        pageSize: 1,
         store,
         token: "token_1",
       }),
@@ -533,7 +539,7 @@ describe("offline records cache", () => {
       ...scope,
       api: {
         getEntityRecords: async () => ({
-          pagination: { page: 1, pageSize: 100, total: 388, totalPages: 1 },
+          pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
           records: [record("persona_1", "Persona 1", { nombre: "Persona 1" })],
         }),
       },

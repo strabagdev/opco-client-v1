@@ -1,0 +1,1338 @@
+{
+  "status": "NO-GO",
+  "productionAccess": false,
+  "productionBackup": "deferred; no Railway or production access in this task",
+  "originalTestTimeoutMs": 5000,
+  "originalTestSha256": "c1b86274ec888d2255337d7880e0e687be0386ca25a1b4ffeeed6b8ef7e92b03",
+  "runtimeFilesChangedInThisBatch": [
+    "src/lib/local-db.ts",
+    "src/lib/state-update-v10-storage.ts"
+  ],
+  "excluded": [
+    "R2-batch-persistence",
+    "S04",
+    "S05",
+    "S06"
+  ],
+  "originalAfter": {
+    "summary": [
+      {
+        "mode": "isolated",
+        "name": "bounds requests, preserves all events without duplicates and keeps partial latest separate",
+        "n": 30,
+        "completed": 30,
+        "failures": 0,
+        "timeouts": 0,
+        "p50": 1228.778779,
+        "p95": 1657.313009,
+        "p99": 1828.438765,
+        "max": 1828.438765
+      },
+      {
+        "mode": "isolated",
+        "name": "repeated partial preparation preserves append intentions, conflicts and outbox byte for byte",
+        "n": 30,
+        "completed": 30,
+        "failures": 0,
+        "timeouts": 0,
+        "p50": 1089.9544569999998,
+        "p95": 1367.872136,
+        "p99": 1438.845049,
+        "max": 1438.845049
+      },
+      {
+        "mode": "concurrent",
+        "name": "bounds requests, preserves all events without duplicates and keeps partial latest separate",
+        "n": 30,
+        "completed": 29,
+        "failures": 1,
+        "timeouts": 1,
+        "p50": 3236.3329750000003,
+        "p95": 5081.082111,
+        "p99": 5142.557234,
+        "max": 5142.557234
+      },
+      {
+        "mode": "concurrent",
+        "name": "repeated partial preparation preserves append intentions, conflicts and outbox byte for byte",
+        "n": 30,
+        "completed": 30,
+        "failures": 0,
+        "timeouts": 0,
+        "p50": 2970.310686,
+        "p95": 4075.669615,
+        "p99": 4858.650896,
+        "max": 4858.650896
+      }
+    ],
+    "classifications": [
+      {
+        "mode": "concurrent",
+        "iteration": 4,
+        "name": "bounds requests, preserves all events without duplicates and keeps partial latest separate",
+        "classification": "timeout-5000",
+        "jsonReporterLostMessage": true
+      }
+    ],
+    "originalDeadlineMs": 5000,
+    "censoredFailures": true,
+    "note": "Percentiles use reported durations, including timeout callbacks. Failed operations are censored, not completed duration measurements."
+  },
+  "diagnostic": [
+    {
+      "version": "before",
+      "backend": "python",
+      "condition": "isolated",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 0,
+          "p50": 3678.9990469999975,
+          "p95": 4644.156884999999,
+          "p99": 4768.478738,
+          "max": 4768.478738
+        },
+        {
+          "caseName": "B",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 0,
+          "p50": 3639.463782000006,
+          "p95": 3954.607441,
+          "p99": 3993.6365600000136,
+          "max": 3993.6365600000136
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 2421.696,
+          "nodeRssMedianBytes": 132575232.0,
+          "pythonRssMedianBytes": 16676864.0,
+          "applicationJsonParseMedianMs": 1010.7564814994585,
+          "harnessJsonMedianMs": 553.6211029762799,
+          "sqlMedianMs": 753.6128385095253,
+          "sqlPayloadMedianBytes": 124927613.0,
+          "rpcUnionMedianMs": 2283.055235499751,
+          "maxCoordinatorWaitMedianMs": 49.41458149999926,
+          "eventLoopP99MedianMs": 14.233599,
+          "eventLoopMaxMs": 19.398655,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 2412.12,
+          "nodeRssMedianBytes": 135741440.0,
+          "pythonRssMedianBytes": 16787456.0,
+          "applicationJsonParseMedianMs": 1012.4335724973207,
+          "harnessJsonMedianMs": 551.3152680206986,
+          "sqlMedianMs": 751.7820954981289,
+          "sqlPayloadMedianBytes": 125109469.0,
+          "rpcUnionMedianMs": 2265.419201000346,
+          "maxCoordinatorWaitMedianMs": 49.31805649999296,
+          "eventLoopP99MedianMs": 14.024703,
+          "eventLoopMaxMs": 17.383423,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 461733888
+    },
+    {
+      "version": "before",
+      "backend": "python",
+      "condition": "concurrent",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 30,
+          "p50": 8579.133619,
+          "p95": 11593.930155,
+          "p99": 11662.089034,
+          "max": 11662.089034
+        },
+        {
+          "caseName": "B",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 30,
+          "p50": 8823.819009000028,
+          "p95": 11053.235074999975,
+          "p99": 11593.33187299996,
+          "max": 11593.33187299996
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 5762.357,
+          "nodeRssMedianBytes": 132550656.0,
+          "pythonRssMedianBytes": 16713728.0,
+          "applicationJsonParseMedianMs": 2173.0538955049997,
+          "harnessJsonMedianMs": 1317.2856279863881,
+          "sqlMedianMs": 1709.397613954934,
+          "sqlPayloadMedianBytes": 124927613.0,
+          "rpcUnionMedianMs": 5608.955493499883,
+          "maxCoordinatorWaitMedianMs": 142.39601949999633,
+          "eventLoopP99MedianMs": 22.487039,
+          "eventLoopMaxMs": 62.980095,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 5988.612,
+          "nodeRssMedianBytes": 136318976.0,
+          "pythonRssMedianBytes": 16769024.0,
+          "applicationJsonParseMedianMs": 2324.0014790153655,
+          "harnessJsonMedianMs": 1388.543829969156,
+          "sqlMedianMs": 1681.1341589987023,
+          "sqlPayloadMedianBytes": 125109469.0,
+          "rpcUnionMedianMs": 5692.7434995013755,
+          "maxCoordinatorWaitMedianMs": 145.34747950002202,
+          "eventLoopP99MedianMs": 23.871487000000002,
+          "eventLoopMaxMs": 67.698687,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 3036147712
+    },
+    {
+      "version": "before",
+      "backend": "native",
+      "condition": "isolated",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 0,
+          "p50": 1970.7943990000003,
+          "p95": 2353.848223,
+          "p99": 2353.848223,
+          "max": 2353.848223
+        },
+        {
+          "caseName": "B",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 0,
+          "p50": 1751.4606150000036,
+          "p95": 2086.758440000005,
+          "p99": 2086.758440000005,
+          "max": 2086.758440000005
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 1971.9479999999999,
+          "nodeRssMedianBytes": 138291200.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 1042.2099134997725,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 0.06971300000077463,
+          "eventLoopP99MedianMs": 71.630847,
+          "eventLoopMaxMs": 279.969791,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 1793.1685,
+          "nodeRssMedianBytes": 142600192.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 999.1287949998205,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 74.50880799999868,
+          "eventLoopP99MedianMs": 726.925311,
+          "eventLoopMaxMs": 1021.837311,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 458792960
+    },
+    {
+      "version": "before",
+      "backend": "native",
+      "condition": "concurrent",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 2,
+          "p50": 3991.3633129999944,
+          "p95": 8493.742077999996,
+          "p99": 8493.742077999996,
+          "max": 8493.742077999996
+        },
+        {
+          "caseName": "B",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 1,
+          "p50": 3461.157680000004,
+          "p95": 5227.405004,
+          "p99": 5227.405004,
+          "max": 5227.405004
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 4134.538500000001,
+          "nodeRssMedianBytes": 138043392.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 2155.269898500719,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 0.18252449999999953,
+          "eventLoopP99MedianMs": 146.472959,
+          "eventLoopMaxMs": 2363.490303,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 3601.863,
+          "nodeRssMedianBytes": 144963584.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 1971.7772054997586,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 122.98280049999448,
+          "eventLoopP99MedianMs": 1402.9946869999999,
+          "eventLoopMaxMs": 1983.905791,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 2978820096
+    },
+    {
+      "version": "after",
+      "backend": "python",
+      "condition": "isolated",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 0,
+          "p50": 1137.2611349999988,
+          "p95": 1448.6775280000002,
+          "p99": 1475.2276889999994,
+          "max": 1475.2276889999994
+        },
+        {
+          "caseName": "B",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 0,
+          "p50": 1089.4464999999982,
+          "p95": 1193.9716829999961,
+          "p99": 1362.784044,
+          "max": 1362.784044
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 558.67,
+          "nodeRssMedianBytes": 134014976.0,
+          "pythonRssMedianBytes": 21344256.0,
+          "applicationJsonParseMedianMs": 37.036846000132755,
+          "harnessJsonMedianMs": 129.67086395466276,
+          "sqlMedianMs": 426.4476669882242,
+          "sqlPayloadMedianBytes": 3392001.0,
+          "rpcUnionMedianMs": 945.1403774999726,
+          "maxCoordinatorWaitMedianMs": 15.204641999999694,
+          "eventLoopP99MedianMs": 11.268094999999999,
+          "eventLoopMaxMs": 27.246591,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 523.5445,
+          "nodeRssMedianBytes": 138698752.0,
+          "pythonRssMedianBytes": 22503424.0,
+          "applicationJsonParseMedianMs": 42.05688150013157,
+          "harnessJsonMedianMs": 132.30834199816672,
+          "sqlMedianMs": 423.3982614755405,
+          "sqlPayloadMedianBytes": 4147859.0,
+          "rpcUnionMedianMs": 925.0341294999234,
+          "maxCoordinatorWaitMedianMs": 13.82290150001063,
+          "eventLoopP99MedianMs": 11.309055,
+          "eventLoopMaxMs": 17.350655,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 459956224
+    },
+    {
+      "version": "after",
+      "backend": "python",
+      "condition": "concurrent",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 0,
+          "p50": 3150.456760000001,
+          "p95": 4210.398027000003,
+          "p99": 4574.756913000001,
+          "max": 4574.756913000001
+        },
+        {
+          "caseName": "B",
+          "n": 30,
+          "completed": 30,
+          "overOriginalDeadline": 0,
+          "p50": 3265.9262379999855,
+          "p95": 4121.989883000002,
+          "p99": 4305.338104999988,
+          "max": 4305.338104999988
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 1457.4335,
+          "nodeRssMedianBytes": 131026944.0,
+          "pythonRssMedianBytes": 18489344.0,
+          "applicationJsonParseMedianMs": 85.90088099993864,
+          "harnessJsonMedianMs": 347.458170517888,
+          "sqlMedianMs": 1280.8706864975647,
+          "sqlPayloadMedianBytes": 3392003.0,
+          "rpcUnionMedianMs": 2835.4654629999404,
+          "maxCoordinatorWaitMedianMs": 41.40450999999848,
+          "eventLoopP99MedianMs": 11.653119,
+          "eventLoopMaxMs": 37.126143,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.45.1",
+          "nodeCpuMedianMs": 1458.6995000000002,
+          "nodeRssMedianBytes": 137318400.0,
+          "pythonRssMedianBytes": 22286336.0,
+          "applicationJsonParseMedianMs": 91.91321600065567,
+          "harnessJsonMedianMs": 361.0098265117631,
+          "sqlMedianMs": 1355.908421488948,
+          "sqlPayloadMedianBytes": 4147861.0,
+          "rpcUnionMedianMs": 2875.5027995002674,
+          "maxCoordinatorWaitMedianMs": 41.85610299999826,
+          "eventLoopP99MedianMs": 12.120063,
+          "eventLoopMaxMs": 24.117247,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 2978070528
+    },
+    {
+      "version": "after",
+      "backend": "native",
+      "condition": "isolated",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 0,
+          "p50": 532.159721,
+          "p95": 674.4145019999999,
+          "p99": 674.4145019999999,
+          "max": 674.4145019999999
+        },
+        {
+          "caseName": "B",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 0,
+          "p50": 434.9536629999984,
+          "p95": 478.04069900000013,
+          "p99": 478.04069900000013,
+          "max": 478.04069900000013
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 487.3195,
+          "nodeRssMedianBytes": 141180928.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 35.98764399998231,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 0.049900999999863416,
+          "eventLoopP99MedianMs": 89.915391,
+          "eventLoopMaxMs": 155.582463,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 374.453,
+          "nodeRssMedianBytes": 145080320.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 39.497673500035944,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 60.031089500000235,
+          "eventLoopP99MedianMs": 196.214783,
+          "eventLoopMaxMs": 219.676671,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 455299072
+    },
+    {
+      "version": "after",
+      "backend": "native",
+      "condition": "concurrent",
+      "notOriginalTestApproval": true,
+      "summary": [
+        {
+          "caseName": "A",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 0,
+          "p50": 1082.7876880000003,
+          "p95": 1501.5030429999988,
+          "p99": 1501.5030429999988,
+          "max": 1501.5030429999988
+        },
+        {
+          "caseName": "B",
+          "n": 10,
+          "completed": 10,
+          "overOriginalDeadline": 0,
+          "p50": 785.9416279999987,
+          "p95": 1142.984375,
+          "p99": 1142.984375,
+          "max": 1142.984375
+        }
+      ],
+      "resources": [
+        {
+          "case": "A",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 1157.0935,
+          "nodeRssMedianBytes": 142039040.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 85.2335124999413,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 0.17228249999971013,
+          "eventLoopP99MedianMs": 79.29855900000001,
+          "eventLoopMaxMs": 160.301055,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        },
+        {
+          "case": "B",
+          "sqliteVersion": "3.49.2",
+          "nodeCpuMedianMs": 778.701,
+          "nodeRssMedianBytes": 150732800.0,
+          "pythonRssMedianBytes": 0.0,
+          "applicationJsonParseMedianMs": 79.14236450009867,
+          "harnessJsonMedianMs": 0.0,
+          "sqlMedianMs": null,
+          "sqlPayloadMedianBytes": null,
+          "rpcUnionMedianMs": 0.0,
+          "maxCoordinatorWaitMedianMs": 71.19664199999988,
+          "eventLoopP99MedianMs": 354.418687,
+          "eventLoopMaxMs": 529.530879,
+          "majorFaults": 0,
+          "actualNetworkRequests": 0,
+          "postgresConnections": 0
+        }
+      ],
+      "observedGroupPeakRssBytes": 2663993344
+    }
+  ],
+  "chromium": {
+    "version": "161",
+    "playwright": "1.66.1",
+    "canonical": [
+      {
+        "version": "before",
+        "condition": "isolated",
+        "case": "A",
+        "n": 15,
+        "completed": 15,
+        "p50": 5621.100000000559,
+        "p95": 6579.370000000112,
+        "p99": 6579.370000000112,
+        "max": 6579.370000000112,
+        "over5000DiagnosticOnly": 14,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 1639.2440000000001,
+        "cdpHeapMedianBytes": 26924772,
+        "profileEndHeapMedianBytes": 31283723,
+        "maxCoordinatorWaitMedianMs": 155.285000000149,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "before",
+        "condition": "isolated",
+        "case": "B",
+        "n": 15,
+        "completed": 15,
+        "p50": 6392.7249999996275,
+        "p95": 8473.78000000026,
+        "p99": 8473.78000000026,
+        "max": 8473.78000000026,
+        "over5000DiagnosticOnly": 14,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 1890.0829999999999,
+        "cdpHeapMedianBytes": 33494392,
+        "profileEndHeapMedianBytes": 37851007,
+        "maxCoordinatorWaitMedianMs": 136.24000000022352,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "after",
+        "condition": "isolated",
+        "case": "A",
+        "n": 15,
+        "completed": 15,
+        "p50": 5798.18499999959,
+        "p95": 6579.5600000005215,
+        "p99": 6579.5600000005215,
+        "max": 6579.5600000005215,
+        "over5000DiagnosticOnly": 12,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 1126.613,
+        "cdpHeapMedianBytes": 23013996,
+        "profileEndHeapMedianBytes": 27632356,
+        "maxCoordinatorWaitMedianMs": 347.4899999992922,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "after",
+        "condition": "isolated",
+        "case": "B",
+        "n": 15,
+        "completed": 15,
+        "p50": 4597.035000000149,
+        "p95": 5951.19000000041,
+        "p99": 5951.19000000041,
+        "max": 5951.19000000041,
+        "over5000DiagnosticOnly": 5,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 1096.109,
+        "cdpHeapMedianBytes": 26048612,
+        "profileEndHeapMedianBytes": 30658863,
+        "maxCoordinatorWaitMedianMs": 155.75999999977648,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "before",
+        "condition": "concurrent",
+        "case": "A",
+        "n": 15,
+        "completed": 15,
+        "p50": 13814.665000000037,
+        "p95": 18320.840000000782,
+        "p99": 18320.840000000782,
+        "max": 18320.840000000782,
+        "over5000DiagnosticOnly": 15,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 3844.283,
+        "cdpHeapMedianBytes": 50313012,
+        "profileEndHeapMedianBytes": 54741009,
+        "maxCoordinatorWaitMedianMs": 208.20000000018626,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "before",
+        "condition": "concurrent",
+        "case": "B",
+        "n": 15,
+        "completed": 15,
+        "p50": 14038.459999999963,
+        "p95": 18500.125,
+        "p99": 18500.125,
+        "max": 18500.125,
+        "over5000DiagnosticOnly": 15,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 3946.3790000000004,
+        "cdpHeapMedianBytes": 51145964,
+        "profileEndHeapMedianBytes": 55563411,
+        "maxCoordinatorWaitMedianMs": 168.125,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "after",
+        "condition": "concurrent",
+        "case": "A",
+        "n": 15,
+        "completed": 15,
+        "p50": 11680.544999999925,
+        "p95": 14850.540000000037,
+        "p99": 14850.540000000037,
+        "max": 14850.540000000037,
+        "over5000DiagnosticOnly": 15,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 2608.4460000000004,
+        "cdpHeapMedianBytes": 23019688,
+        "profileEndHeapMedianBytes": 27638036,
+        "maxCoordinatorWaitMedianMs": 130.56500000040978,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      },
+      {
+        "version": "after",
+        "condition": "concurrent",
+        "case": "B",
+        "n": 15,
+        "completed": 15,
+        "p50": 12265.479999999516,
+        "p95": 16421.90499999933,
+        "p99": 16421.90499999933,
+        "max": 16421.90499999933,
+        "over5000DiagnosticOnly": 15,
+        "sqliteVersions": [
+          "3.50.3"
+        ],
+        "cdpMainTaskMedianMs": 2717.4629999999997,
+        "cdpHeapMedianBytes": 26070692,
+        "profileEndHeapMedianBytes": 30680932,
+        "maxCoordinatorWaitMedianMs": 128.75,
+        "serviceWorkerRegistered": 15,
+        "crossOriginIsolated": 15,
+        "pageErrors": 0
+      }
+    ],
+    "sqlProfile": [
+      {
+        "version": "before",
+        "case": "A",
+        "n": 3,
+        "diagnosticOnly": true,
+        "bodyMedianMs": 5334.394999999553,
+        "jsonParseMedianMs": 629.469999877736,
+        "jsonParseMedianCount": 466054,
+        "workerHandlerMedianMs": 3240.5849999785423,
+        "workerPostMessageMedianMsIncludedInHandler": 409.31499995850027,
+        "workerMessagesMedian": 13333,
+        "writeExecuteMedianMs": 1538.7249999698251,
+        "beginCommitExecMedianMs": 914.7749999910593,
+        "workerPhaseMedians": {
+          "prepare": 315.5749999731779,
+          "run": 1499.6050000730902,
+          "getColumnNames": 51.69499998353422,
+          "step": 17.224999994039536,
+          "finalize": 118.48499995842576,
+          "exec": 853.4500000141561,
+          "getAll": 381.17000001110137
+        }
+      },
+      {
+        "version": "before",
+        "case": "B",
+        "n": 3,
+        "diagnosticOnly": true,
+        "bodyMedianMs": 6003.085000000894,
+        "jsonParseMedianMs": 707.8000000361353,
+        "jsonParseMedianCount": 466462,
+        "workerHandlerMedianMs": 3672.9250000678003,
+        "workerPostMessageMedianMsIncludedInHandler": 450.2449999116361,
+        "workerMessagesMedian": 13698,
+        "writeExecuteMedianMs": 1699.6400000173599,
+        "beginCommitExecMedianMs": 1015.6500000003725,
+        "workerPhaseMedians": {
+          "prepare": 352.64999998919666,
+          "run": 1668.2450000420213,
+          "getColumnNames": 65.4649999961257,
+          "step": 17.655000004917383,
+          "finalize": 134.28999996557832,
+          "exec": 938.90500000678,
+          "getAll": 418.4000000040978,
+          "close": 0.9700000006705523,
+          "open": 0.24000000022351742
+        }
+      },
+      {
+        "version": "after",
+        "case": "A",
+        "n": 3,
+        "diagnosticOnly": true,
+        "bodyMedianMs": 4809.825000001118,
+        "jsonParseMedianMs": 30.830000022426248,
+        "jsonParseMedianCount": 11438,
+        "workerHandlerMedianMs": 3461.4849999081343,
+        "workerPostMessageMedianMsIncludedInHandler": 335.82499999552965,
+        "workerMessagesMedian": 12841,
+        "writeExecuteMedianMs": 1784.495000017807,
+        "beginCommitExecMedianMs": 1073.0350000355393,
+        "workerPhaseMedians": {
+          "prepare": 354.4799999538809,
+          "run": 1897.54499996081,
+          "getColumnNames": 55.59500001184642,
+          "step": 19.925000000745058,
+          "finalize": 129.864999987185,
+          "exec": 1008.2300000153482,
+          "getAll": 29.60000000335276
+        }
+      },
+      {
+        "version": "after",
+        "case": "B",
+        "n": 3,
+        "diagnosticOnly": true,
+        "bodyMedianMs": 4731.8149999994785,
+        "jsonParseMedianMs": 33.184999914839864,
+        "jsonParseMedianCount": 14138,
+        "workerHandlerMedianMs": 3290.9150000065565,
+        "workerPostMessageMedianMsIncludedInHandler": 330.9799999613315,
+        "workerMessagesMedian": 13206,
+        "writeExecuteMedianMs": 1643.8900000546128,
+        "beginCommitExecMedianMs": 1015.3899999707937,
+        "workerPhaseMedians": {
+          "prepare": 350.35500002652407,
+          "run": 1752.49000001885,
+          "getColumnNames": 61.840000012889504,
+          "step": 18.449999986216426,
+          "finalize": 129.96499996073544,
+          "exec": 936.8250000178814,
+          "getAll": 38.95000000111759,
+          "close": 0.8300000000745058,
+          "open": 0.23000000044703484
+        }
+      }
+    ],
+    "stress": [
+      {
+        "version": "before",
+        "elapsedMs": 81068.33499999996,
+        "completed": true,
+        "subjects": 1000,
+        "events": 217,
+        "pending": 1
+      },
+      {
+        "version": "after",
+        "elapsedMs": 56654.75,
+        "completed": true,
+        "subjects": 1000,
+        "events": 217,
+        "pending": 1
+      }
+    ],
+    "oneTabPerProfile": true,
+    "fixtureApiIsNotRealHttp": true,
+    "invalidHarnessRunsNotPooled": [
+      "localhost socket EPERM",
+      "root route 403",
+      "recursive observer on database proxy",
+      "worker URL selector mismatched Metro blob URL"
+    ],
+    "nativeWorkerReplacementNotIncorporated": {
+      "decision": "do-not-incorporate-native-worker",
+      "reason": "The disposable replacement closes before responding under the sandbox; one unsandboxed case passed. Transport equivalence is not established. Do not add dependencies or weaken original fixture lifecycle tests.",
+      "originalTimeoutResidual": {
+        "case": "A concurrent",
+        "timeouts": 1,
+        "repetitions": 30
+      },
+      "candidateOriginalHarnessUnchanged": true
+    }
+  },
+  "operational": {
+    "sameCoreCandidateBothArtifacts": true,
+    "initialLatencyNotCausalDueToUnequalHistory": true,
+    "runs": [
+      {
+        "version": "before",
+        "passed": true,
+        "offlinePending": 160,
+        "reopenedIdentical": true,
+        "remoteRecords": 100,
+        "remoteAttendance": 60,
+        "receiptsVerified": 160,
+        "integrity": "ok",
+        "catalogUpdated": true,
+        "serviceWorkerControlled": true,
+        "opfsFileSystemUsageBytes": 5223574,
+        "concurrentJobs": [
+          {
+            "kind": "sync",
+            "state": "completed",
+            "result": {
+              "state": {
+                "completed": 60,
+                "conflicts": 0,
+                "failed": 0,
+                "lastRequestDiagnostics": null,
+                "operationsAttempted": 60,
+                "operationsSelected": 60,
+                "reconciledAfterTimeout": false,
+                "retriable": 0,
+                "timeoutOccurred": false
+              },
+              "records": {
+                "completed": 0,
+                "conflicts": 0,
+                "failed": 0,
+                "retriable": 0
+              }
+            }
+          },
+          {
+            "kind": "refresh",
+            "state": "failed",
+            "error": {
+              "message": "No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.",
+              "code": "RECORDS_COVERAGE_DEGRADED"
+            }
+          },
+          {
+            "kind": "prepare",
+            "state": "completed"
+          }
+        ],
+        "exploratoryCapture": {
+          "isolated": {
+            "n": 30,
+            "p50": 112.22521200000483,
+            "p95": 546.6511070000051,
+            "p99": 1090.6650200000004,
+            "max": 1090.6650200000004
+          },
+          "prepare-concurrent": {
+            "n": 30,
+            "p50": 117.86428000000888,
+            "p95": 171.81975499997498,
+            "p99": 192.6816370000015,
+            "max": 192.6816370000015
+          }
+        },
+        "httpStatusCounts": [
+          {
+            "method": "POST",
+            "status": 200,
+            "count": 63
+          },
+          {
+            "method": "GET",
+            "status": 200,
+            "count": 2073
+          },
+          {
+            "method": "POST",
+            "status": 201,
+            "count": 100
+          },
+          {
+            "method": "GET",
+            "status": 409,
+            "count": 4
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "passed": true,
+        "offlinePending": 160,
+        "reopenedIdentical": true,
+        "remoteRecords": 100,
+        "remoteAttendance": 60,
+        "receiptsVerified": 160,
+        "integrity": "ok",
+        "catalogUpdated": true,
+        "serviceWorkerControlled": true,
+        "opfsFileSystemUsageBytes": 5223572,
+        "concurrentJobs": [
+          {
+            "kind": "sync",
+            "state": "completed",
+            "result": {
+              "state": {
+                "completed": 60,
+                "conflicts": 0,
+                "failed": 0,
+                "lastRequestDiagnostics": null,
+                "operationsAttempted": 60,
+                "operationsSelected": 60,
+                "reconciledAfterTimeout": false,
+                "retriable": 0,
+                "timeoutOccurred": false
+              },
+              "records": {
+                "completed": 0,
+                "conflicts": 0,
+                "failed": 0,
+                "retriable": 0
+              }
+            }
+          },
+          {
+            "kind": "refresh",
+            "state": "failed",
+            "error": {
+              "message": "No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.",
+              "code": "RECORDS_COVERAGE_DEGRADED"
+            }
+          },
+          {
+            "kind": "prepare",
+            "state": "completed"
+          }
+        ],
+        "exploratoryCapture": {
+          "isolated": {
+            "n": 30,
+            "p50": 229.53017199999886,
+            "p95": 1239.7153709999984,
+            "p99": 1511.2640169999795,
+            "max": 1511.2640169999795
+          },
+          "prepare-concurrent": {
+            "n": 30,
+            "p50": 177.48900999996113,
+            "p95": 222.92264300002716,
+            "p99": 400.92564499995206,
+            "max": 400.92564499995206
+          }
+        },
+        "httpStatusCounts": [
+          {
+            "method": "POST",
+            "status": 200,
+            "count": 63
+          },
+          {
+            "method": "GET",
+            "status": 200,
+            "count": 2115
+          },
+          {
+            "method": "POST",
+            "status": 201,
+            "count": 100
+          }
+        ]
+      }
+    ],
+    "devices": {
+      "passed": true,
+      "independentProfiles": 2,
+      "tabsPerProfile": 1,
+      "localPendingPreserved": true,
+      "originalKeyPreserved": true,
+      "remoteUnchangedByConflict": true,
+      "integrity": "ok"
+    },
+    "retirementReceiptAudit": [
+      {
+        "version": "before",
+        "verified": 60,
+        "uiCommands": 60,
+        "sqliteIntents": 60,
+        "matchingRemoteIds": 60,
+        "matchingVersions": 60,
+        "matchingNotes": 60,
+        "matchingReceipts": 60,
+        "pendingForTheseKeys": 0,
+        "passed": true
+      },
+      {
+        "version": "after",
+        "verified": 60,
+        "uiCommands": 60,
+        "sqliteIntents": 60,
+        "matchingRemoteIds": 60,
+        "matchingVersions": 60,
+        "matchingNotes": 60,
+        "matchingReceipts": 60,
+        "pendingForTheseKeys": 0,
+        "passed": true
+      }
+    ],
+    "postgresLocks": {
+      "samples": 6141,
+      "intervalMs": 100,
+      "maxWaitingLocks": 0,
+      "maxWaitingSessions": 0,
+      "period": "initial operational run; shorter waits are not excluded"
+    }
+  },
+  "matchedCapture": [
+    {
+      "version": "before",
+      "passed": true,
+      "condition": "prepare-concurrent",
+      "projectedEvents": 136,
+      "projectionHash": "fef0b3140a1630d16c7b739f4b601631d38d14da4c3f8c8ce259c872dfea5ba0",
+      "sameRemoteCounts": {
+        "subjects": 130,
+        "events": 217,
+        "attendance": 0,
+        "records": 0
+      },
+      "pending": 30,
+      "reopenByteIdentical": true,
+      "integrity": "ok",
+      "timingMs": {
+        "n": 30,
+        "p50": 154.65205100001185,
+        "p95": 232.80152499999895,
+        "p99": 244.84511400001065,
+        "max": 244.84511400001065
+      },
+      "preparationStillRunningAtDurableCommit": 30
+    },
+    {
+      "version": "after",
+      "passed": true,
+      "condition": "prepare-concurrent",
+      "projectedEvents": 136,
+      "projectionHash": "fef0b3140a1630d16c7b739f4b601631d38d14da4c3f8c8ce259c872dfea5ba0",
+      "sameRemoteCounts": {
+        "subjects": 130,
+        "events": 217,
+        "attendance": 0,
+        "records": 0
+      },
+      "pending": 30,
+      "reopenByteIdentical": true,
+      "integrity": "ok",
+      "timingMs": {
+        "n": 30,
+        "p50": 146.5441759999958,
+        "p95": 257.1588579999516,
+        "p99": 281.0257410000195,
+        "max": 281.0257410000195
+      },
+      "preparationStillRunningAtDurableCommit": 30
+    }
+  ],
+  "targetedPressureCapture": [
+    {
+      "version": "before",
+      "passed": true,
+      "pendingPreserved": 6,
+      "integrity": "ok",
+      "phases": [
+        {
+          "phase": "transaction:records-reconcile-snapshot",
+          "tapToDurableMs": {
+            "n": 3,
+            "p50": 283.60999999940395,
+            "p95": 494.73000000044703,
+            "p99": 494.73000000044703,
+            "max": 494.73000000044703
+          },
+          "scopeAtTap": [
+            "closure_people"
+          ],
+          "exactPhaseAtTap": 3
+        },
+        {
+          "phase": "transaction:attendance-snapshot",
+          "tapToDurableMs": {
+            "n": 3,
+            "p50": 129.77500000037253,
+            "p95": 144.80000000074506,
+            "p99": 144.80000000074506,
+            "max": 144.80000000074506
+          },
+          "scopeAtTap": [
+            "closure_state_events"
+          ],
+          "exactPhaseAtTap": 3
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "passed": true,
+      "pendingPreserved": 6,
+      "integrity": "ok",
+      "phases": [
+        {
+          "phase": "transaction:records-reconcile-snapshot",
+          "tapToDurableMs": {
+            "n": 3,
+            "p50": 251.72500000149012,
+            "p95": 306.59500000067055,
+            "p99": 306.59500000067055,
+            "max": 306.59500000067055
+          },
+          "scopeAtTap": [
+            "closure_people"
+          ],
+          "exactPhaseAtTap": 3
+        },
+        {
+          "phase": "transaction:attendance-snapshot",
+          "tapToDurableMs": {
+            "n": 3,
+            "p50": 102.55499999970198,
+            "p95": 110.89500000141561,
+            "p99": 110.89500000141561,
+            "max": 110.89500000141561
+          },
+          "scopeAtTap": [
+            "closure_state_events"
+          ],
+          "exactPhaseAtTap": 3
+        }
+      ]
+    }
+  ],
+  "fixtureCorrections": {
+    "relations": "217 seeded events repaired to EntityRelation; no UI-created rows deleted",
+    "datedCurrent": "DATE published among configured stateFields; verifier unchanged",
+    "serviceCatalog": "typed name field supplied",
+    "pairedPayloads": "same 136 STATE_UPDATE projections and semantic hash in both schemas",
+    "earlyRunsNotRepresentativeOf217ValidEvents": true,
+    "auditCorrections": [
+      "person/service relations are EntityRelation",
+      "local SELECT status identity is optionId; remote value is PRESENTE"
+    ],
+    "observerCorrections": [
+      "initial phase latch could end before click; SQL scope and trusted pointerdown now recorded",
+      "missed click recorder excluded from phase coverage; original test assertions unchanged"
+    ]
+  },
+  "residualBlockers": [
+    "Original A concurrent: 1 timeout / 30 at unchanged5000ms; full duration censored",
+    "No uniform latency improvement: isolated OPFS A median +3.1%; matched capture p95 +24ms, n30",
+    "Stress1000 subjects still requires56.7s under the imposed CPU loads; desktop synthetic evidence is not a mine-device capacity certification"
+  ],
+  "checks": {
+    "typecheck": "passed",
+    "fullSuite": {
+      "passed": 3252,
+      "failed": 0,
+      "preexistingOptInSkipped": 100,
+      "testFilesPassed": 265,
+      "testFilesSkipped": 2,
+      "outsideSandbox": true,
+      "all12NewSnapshotTestsExecuted": true
+    },
+    "lint": "passed",
+    "productionBuild": "passed",
+    "clientDiffCheck": "passed",
+    "coreDiffCheck": "passed",
+    "releaseArtifact": {
+      "productionApiPresent": true,
+      "diagnosticHooksAbsent": true
+    },
+    "initialSandboxSuite": {
+      "passed": 3241,
+      "failed": 1,
+      "skipped": 110,
+      "failure": "spawnSync python3 EPERM; not counted as approval"
+    },
+    "checksInterruptedWhileSequencingDiagnosticStages": "preserved separately; not counted as approval",
+    "originalTestsUnchanged": true,
+    "originalTimeoutMsUnchanged": 5000
+  },
+  "git": {
+    "clientHeadMainOriginMain": "2c6971a8f8712f833fb88cfc4d2e5cf46fe0780e",
+    "coreHeadMainOriginMain": "748798fb0691428c8fcfb958ae18b24a88e34bbe",
+    "freshFetchBoth": true,
+    "divergenceBoth": [
+      0,
+      0
+    ],
+    "coreSourceChangesThisTask": false,
+    "commitPushMergeDeploy": false
+  }
+}

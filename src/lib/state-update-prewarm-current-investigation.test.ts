@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { localScopeKeyPrefix } from "./local-scope-key";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
@@ -9,7 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { formatStateValueLabel, resolveStateUpdateOfflineHistoryState } from "../renderers/workflows/state-update/state-update-workflow-logic";
 import { comparisonFingerprint } from "./search-comparison";
 import { createOpcoApi } from "./opco-api";
-import { prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
+import { prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
 const sqlite = vi.hoisted(() => ({
@@ -140,7 +141,7 @@ for line in sys.stdin:
 }
 
 
-const scope = { ownerKey: "audit-owner", contractId: "audit-contract", appViewId: "audit-view", targetEntityTypeId: "audit-events", date: "2026-10-07", dateFieldId: "event-date", historyMode: "append" as const, uniqueness: "subject" as const };
+const scope = { ownerKey: "org:audit-owner", contractId: "audit-contract", appViewId: "audit-view", targetEntityTypeId: "audit-events", date: "2026-10-07", dateFieldId: "event-date", historyMode: "append" as const, uniqueness: "subject" as const };
 const subjects = Array.from({length:130}, (_, n) => ({id: "subject-"+String(n).padStart(3,"0"), displayName: "TOLVA "+String(n).padStart(3,"0")+" sintética"}));
 const view = {id:scope.appViewId,name:"Versionado",slug:"versions",icon:null,sortOrder:0,type:"WORKFLOW",config:{workflowKey:"state-update",dateFieldId:scope.dateFieldId,sourceEntityTypeId:"audit-subjects"}};
 let harness: ReturnType<typeof sqliteHarness>, store: ReturnType<typeof getLocalDatabase>, directory: string;
@@ -185,7 +186,7 @@ describe("characterization: prewarm current proof is separate from latest",()=>{
   const response=await f.adapter.getStateUpdateWorkflow("synthetic",scope.contractId,scope.appViewId,{date:scope.date,search:"TOLVA 115"});
   await store.upsertStateUpdateSnapshot({...scope,complete:false,items:response.items,latest:response.latest});
   expect(await store.getStateUpdateCurrentCoverage({...scope,sourceEntityTypeId:"audit-subjects"})).toEqual(before);
-  for (const changed of [{ownerKey:"another"},{contractId:"another"},{appViewId:"another"},{sourceEntityTypeId:"another"},{targetEntityTypeId:"another"},{date:"2026-10-08"},{dateFieldId:"another"}])
+  for (const changed of [{ownerKey:"org:another"},{contractId:"another"},{appViewId:"another"},{sourceEntityTypeId:"another"},{targetEntityTypeId:"another"},{date:"2026-10-08"},{dateFieldId:"another"}])
    expect(await store.getStateUpdateCurrentCoverage({...scope,sourceEntityTypeId:"audit-subjects",...changed})).toBeNull();
  });
  it("records failure separately from explicit no version and recovers on repetition",async()=>{
@@ -204,7 +205,10 @@ describe("characterization: prewarm current proof is separate from latest",()=>{
  it("does not certify current globally if the complete source refresh cannot be proven",async()=>{
   const f=fixture(),get=f.api.getEntityRecords;
   f.api.getEntityRecords=async(...args)=>{const response=await get(...args);return {...response,pagination:{...response.pagination,total:129}};};
-  await prepare(f);expect(await store.getStateUpdateCurrentCoverage({...scope,sourceEntityTypeId:"audit-subjects"})).toMatchObject({status:"partial",sourceComplete:false,requestCount:130});
+  await prepare(f);
+  const coverage=await store.getStateUpdateCurrentCoverage({...scope,sourceEntityTypeId:"audit-subjects"});
+  expect(coverage?.status).not.toBe("complete");expect(coverage?.requestCount??0).toBe(0);
+  expect((await store.listCachedRecords({ownerKey:scope.ownerKey,contractId:scope.contractId,entityTypeId:"audit-subjects"})).records).toEqual([]);
  });
  it("does not credit a subject whose current snapshot failed persistence verification",async()=>{
   const f=fixture(),write=store.upsertStateUpdateSnapshot.bind(store);
@@ -360,3 +364,6 @@ describe("SQLite fixture worker termination", () => {
     expect(worker.listenerCount("error")).toBe(0);
   });
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});

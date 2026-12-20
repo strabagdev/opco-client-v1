@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // Execute actual RECORDS handlers with real SQLite file/reopen; API transport is synthetic.
 // @ts-expect-error Node types are intentionally absent from Expo config.
@@ -8,10 +9,10 @@ import ts from "typescript";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
 import { createRecordsRevisionRead } from "./records-revision-read";
-import { prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
+import { prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
 import { RecordsLocalReadError, recordsLocalCoverage, recordsLocalCoverageMessage, loadRecordsCacheFirst, selectPresentableLocalRecords, shouldStartRecordsOpeningMeasurement, activateRecordsOpeningHistoryOwner, hydrateRecordsOpeningHistory, recordRecordsOpeningMeasurement } from "../renderers/records/records-opening";
 import { getEntityDefinitionWithCache } from "./definition-cache";
-import { assertRecordsReadActive, RecordsReadCancelledError, loadRecordsWithOfflineCache, refreshEntityRecordsCache } from "./offline-records";
+import { assertRecordsReadActive, RecordsReadCancelledError, loadRecordsWithOfflineCache, refreshEntityRecordsCache as verified_refreshEntityRecordsCache } from "./offline-records";
 import { buildRecordListItem } from "./entity-record-display";
 import { classifySyncTelemetryError } from "./sync-telemetry";
 import { getRecordsListErrorMessage, getRecordsReadErrorCode } from "../renderers/records/records-renderer-state";
@@ -164,7 +165,7 @@ it("a slow remote response cannot replace newer visible or persisted results",as
 it("a SQLite response from another owner/contract cannot publish definition, rows or error",async()=>{
  const f=fixture();await f.prepare();let current=f.run();await current.done;current.cleanup();f.online(false);const original=store.getEntityDefinition.bind(store);const entered=deferred(),held=deferred<Awaited<ReturnType<typeof original>>>();let count=0;store.getEntityDefinition=async(...args)=>{if(++count===1){entered.resolve();return held.promise;}return original(...args);};const old=f.run();await entered.promise;
  // A newer generation also invalidates the old attempt even before its cleanup is observed.
- const next=f.run({ownerKey:"other-user",selectedContractId:"other-contract",dataScopeKey:"other-scope"});await next.done;held.resolve(await original(contractId,entityTypeId));await old.done;expect(f.model.error).toBeNull();expect(f.model.records).toEqual([]);expect(f.model.definition).toBeNull();expect(f.model.localCoverage).toBe("unprepared");expect((await store.listCachedRecords(scope)).records).toHaveLength(1);old.cleanup();next.cleanup();store.getEntityDefinition=original;
+ const next=f.run({ownerKey:"org:other-user",selectedContractId:"other-contract",dataScopeKey:"other-scope"});await next.done;held.resolve(await original(contractId,entityTypeId));await old.done;expect(f.model.error).toBeNull();expect(f.model.records).toEqual([]);expect(f.model.definition).toBeNull();expect(f.model.localCoverage).toBe("unprepared");expect((await store.listCachedRecords(scope)).records).toHaveLength(1);old.cleanup();next.cleanup();store.getEntityDefinition=original;
 });
 it("a failed remote refresh keeps the local copy, exposes failure, and retries without loops",async()=>{
  const f=fixture();await f.prepare();let current=f.run();await current.done;current.cleanup();f.api.getEntityRecords.mockRejectedValueOnce(new OpcoNetworkError("synthetic failed update"));current=f.run();await current.done;expect(f.model.error).toContain("Conservamos los datos");expect(f.model.records).toHaveLength(1);expect(f.model.localCoverage).toBe("complete");expect((await store.listCachedRecords(scope)).records).toHaveLength(1);current.cleanup();
@@ -191,3 +192,7 @@ it("a late post-sync read cannot refresh telemetry or retry a replacement scope"
  initial.cleanup();(f.ctx.readGenerationRef as {current:number}).current+=1;held.resolve();await pending;
  expect(f.ctx.syncPendingRecords).toHaveBeenCalledOnce();expect(telemetry).not.toHaveBeenCalled();expect(f.model.retryCount).toBeUndefined();
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});
+const refreshEntityRecordsCache: typeof verified_refreshEntityRecordsCache = input => verified_refreshEntityRecordsCache({...input,api:revisionCapableRecordsFixture(input.api)});

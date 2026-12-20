@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from Expo config.
 import { spawn } from "node:child_process";
@@ -6,7 +7,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from "no
 import ts from "typescript";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { loadAppViewsWithCache } from "./app-navigation-cache";
-import { prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
+import { prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
 import { subscribeHomeOfflineAvailabilityRefresh } from "./home-offline-availability-refresh";
 import { getLocalDatabase, __resetLocalDatabaseForTests, subscribeLocalDatabaseCacheChanges } from "./local-db";
 import { buildStateUpdateCoverageScope, deriveOfflineAvailability } from "./app-view-definitions-cache";
@@ -173,3 +174,6 @@ it.each(["entry", "reentry", "reconnect", "invalidation-during-preparation"])("c
  if (scenario !== "entry") expect(value).toBe("R2");
  expect(measured.queueAfter).toBe(0);
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});

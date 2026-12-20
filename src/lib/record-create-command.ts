@@ -2,11 +2,12 @@ import type { OfflineRecordPayload, PendingOperation, RecordCreateCommand } from
 import { revisionCanonical } from "./revision-receipts";
 
 export class RecordCreateCommandError extends Error {
-  readonly code = "CREATE_COMMAND_INVALID";
+  readonly code: string;
 
-  constructor() {
+  constructor(code = "CREATE_COMMAND_INVALID") {
     super("No se puede verificar el contenido del envío original. El pendiente se conserva para revisión.");
     this.name = "RecordCreateCommandError";
+    this.code = code;
   }
 }
 

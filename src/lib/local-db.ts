@@ -1,3 +1,5 @@
+import type { RecordCreateAcknowledgement } from "./record-create-evidence";
+import { assertRecordsSnapshotProof } from "./records-refresh-proof";
 import { integerReplacementFields, integerResolutionFingerprint, resolvedIntegerValues, requireIntegerResolution, originalIntegerResolutionCommand, type IntegerResolutionSnapshot } from "./integer-replacement-resolution";
 import { localScopeKey, localScopeKeyPrefix, fingerprintDiagnosticValue } from "./local-scope-key";
 import {revisionHash} from "./revision-receipts";
@@ -109,6 +111,11 @@ import {
   RecordLocalIdentityConflictError,
   fingerprintRecordsScope,
   normalizeRecordValuesForPersistence,
+  assertRecordsReadActive,
+  RecordsReadCancelledError,
+  type ReconcileRemoteRecordsSnapshotInput,
+  type RecordsRefreshFence,
+  type UpsertRemoteRecordsInput,
 } from "./offline-records";
 import { AppView, ContextResponse, EntityDefinition, EntityField, EntityRecord, EntityRecordValue, MeResponse, OpcoApi, OpcoApiError, PanelResponse, PanelAppView, ReportResponse, StateUpdateBatchResult, StateUpdateItem } from "./opco-api";
 import {
@@ -335,6 +342,7 @@ export function getLocalDatabase(): LocalDatabase {
     markSyncPhase,
     markSyncPhaseCompleted,
     reconcileAppViewDefinitions,
+    captureRecordsRefreshFence,
     reconcileRemoteRecordsSnapshot,
     resolveRecordConflictWithLocal,
     resolveRecordConflictWithRemote,
@@ -1648,23 +1656,34 @@ async function reconcileAppViewDefinitions(ownerKey: string, contractId: string,
   notifyLocalDatabaseCacheChangeListeners({ kind: "definition", ownerKey, contractId });
 }
 
-async function upsertRemoteRecords({
-  cachedAt = new Date().toISOString(),
-  contractId,
-  entityTypeId,
-  ownerKey,
-  records,
-}: {
-  cachedAt?: string;
-  contractId: string;
-  entityTypeId: string;
-  ownerKey: string;
-  records: EntityRecord[];
-}) {
+function recordRefreshFingerprint(row: EntityRecordRow) {
+  return JSON.stringify([row.server_id, row.remote_updated_at, row.cached_at, row.sync_status, row.values_json, row.display_name]);
+}
+function recordsRefreshGenerationKey(input: {ownerKey:string;contractId:string;entityTypeId:string}) {
+  return "records_refresh_generation:v1:" + JSON.stringify([input.ownerKey,input.contractId,input.entityTypeId]);
+}
+async function captureRecordsRefreshFence(input: {ownerKey:string;contractId:string;entityTypeId:string;isActive?:()=>boolean}): Promise<RecordsRefreshFence> {
   const db = await getDatabase();
+  let fence!: RecordsRefreshFence;
+  await db.withTransactionAsync(async tx => {
+    assertRecordsReadActive(input.isActive);
+    const rows = await tx.getAllAsync<EntityRecordRow>("SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?",input.ownerKey,input.contractId,input.entityTypeId);
+    fence = {generation:createLocalRecordId(),rows:Object.fromEntries(rows.map(row => [row.local_id,recordRefreshFingerprint(row)]))};
+    await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",recordsRefreshGenerationKey(input),fence.generation);
+    assertRecordsReadActive(input.isActive);
+  },"transaction:records-refresh-fence");
+  return fence;
+}
 
+async function upsertRemoteRecords(input: UpsertRemoteRecordsInput) {
+  const db = await getDatabase();
+  await db.withTransactionAsync(tx => upsertRemoteRecordsInTransaction(tx,input), "transaction:records-upsert-remote");
+}
+async function upsertRemoteRecordsInTransaction(db: SQLite.SQLiteDatabase, {
+  cachedAt = new Date().toISOString(), contractId,entityTypeId,ownerKey,records,
+}: UpsertRemoteRecordsInput, fence?: RecordsRefreshFence) {
+  const transaction = db;
   for (const record of records) {
-    await db.withTransactionAsync(async (transaction) => {
       const existing = await transaction.getFirstAsync<EntityRecordRow>(
         `
         SELECT *
@@ -1677,6 +1696,9 @@ async function upsertRemoteRecords({
         entityTypeId,
         record.id,
       );
+
+      if (existing && fence && fence.rows[existing.local_id] !== recordRefreshFingerprint(existing)) continue;
+      if (existing?.remote_updated_at && Date.parse(existing.remote_updated_at) > Date.parse(record.updatedAt)) continue;
 
       if (
         existing?.sync_status === "pending_update" &&
@@ -1706,7 +1728,7 @@ async function upsertRemoteRecords({
             )
           : null;
 
-        if (sentCommand) return;
+        if (sentCommand) continue;
 
         await markRecordConflict(transaction, {
           localRecordId: existing.local_id,
@@ -1715,10 +1737,13 @@ async function upsertRemoteRecords({
           syncErrorMessage:
             "Este registro cambio en Opco mientras tenias modificaciones locales pendientes.",
         });
-        return;
+        continue;
       }
 
-      if (existing && existing.sync_status !== "synced") return;
+      if (existing && existing.sync_status !== "synced") continue;
+      if (existing && await transaction.getFirstAsync("SELECT 1 FROM pending_operations WHERE local_record_id=? LIMIT 1",existing.local_id)) continue;
+
+
 
       const write = await transaction.runAsync(
         `
@@ -1792,7 +1817,6 @@ async function upsertRemoteRecords({
         cachedAt,
       );
       assertScopedRecordWrite(write);
-    }, "transaction:records-upsert-remote");
   }
 }
 
@@ -1816,68 +1840,35 @@ function createRemoteRecordLocalId({
   return localScopeKey("remote-record", [ownerKey, contractId, entityTypeId, serverId]);
 }
 
-async function reconcileRemoteRecordsSnapshot({
-  cachedAt = new Date().toISOString(),
-  contractId,
-  entityTypeId,
-  ownerKey,
-  records,
-}: {
-  cachedAt?: string;
-  contractId: string;
-  entityTypeId: string;
-  ownerKey: string;
-  records: EntityRecord[];
-}) {
+async function reconcileRemoteRecordsSnapshot(input: ReconcileRemoteRecordsSnapshotInput) {
+  const {ownerKey,contractId,entityTypeId,records,proof,fence,isActive} = input;
   const db = await getDatabase();
-  const seenServerIds = new Set(records.map((record) => record.id));
-
-  await upsertRemoteRecords({
-    cachedAt,
-    contractId,
-    entityTypeId,
-    ownerKey,
-    records,
-  });
-  const afterUpsert = await getRecordCacheStatusCounts({ contractId, entityTypeId, ownerKey });
-
-  const syncedRows = await db.getAllAsync<{ local_id: string; server_id: string | null }>(
-    `
-      SELECT local_id, server_id
-      FROM entity_records
-      WHERE owner_key = ?
-        AND contract_id = ?
-        AND entity_type_id = ?
-        AND sync_status = 'synced'
-    `,
-    ownerKey,
-    contractId,
-    entityTypeId,
-  );
-
-  for (const row of syncedRows) {
-    if (row.server_id && seenServerIds.has(row.server_id)) {
-      continue;
+  let diagnostics!: RecordsReconcileDiagnostics;
+  await db.withTransactionAsync(async tx => {
+    assertRecordsReadActive(isActive);
+    if (proof) assertRecordsSnapshotProof(proof,{ownerKey,contractId,entityTypeId},records);
+    if (fence) {
+      const active = await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",recordsRefreshGenerationKey(input));
+      if (active?.value !== fence.generation) throw new RecordsReadCancelledError();
     }
-
-    await db.runAsync(
-      `
-        DELETE FROM entity_records
-        WHERE local_id = ? AND sync_status = 'synced'
-      `,
-      row.local_id,
-    );
-  }
-
-  const afterReconcile = await getRecordCacheStatusCounts({ contractId, entityTypeId, ownerKey });
-  const scope = fingerprintRecordsScope({ contractId, entityTypeId, ownerKey });
-
-  return {
-    afterReconcile,
-    afterUpsert,
-    reconcileScope: scope,
-    writeScope: scope,
-  } satisfies RecordsReconcileDiagnostics;
+    const before = await tx.getAllAsync<EntityRecordRow>("SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?",ownerKey,contractId,entityTypeId);
+    await upsertRemoteRecordsInTransaction(tx,input,fence);
+    const afterUpsert = await getRecordCacheStatusCountsFromDatabase(tx,input);
+    const seen = new Set(records.map(record => record.id));
+    // Unverified and partial callers may hydrate, but never authorize deletion.
+    if (proof && fence) for (const row of before) {
+      if (row.sync_status !== "synced" || (row.server_id && seen.has(row.server_id)) || fence.rows[row.local_id] !== recordRefreshFingerprint(row)) continue;
+      // Pending work is protected even if its projection status is inconsistent.
+      await tx.runAsync(`DELETE FROM entity_records WHERE local_id=? AND sync_status='synced'
+        AND NOT EXISTS (SELECT 1 FROM pending_operations WHERE local_record_id=entity_records.local_id)`,row.local_id);
+    }
+    assertRecordsReadActive(isActive);
+    const afterReconcile = await getRecordCacheStatusCountsFromDatabase(tx,input);
+    assertRecordsReadActive(isActive);
+    const scope = fingerprintRecordsScope(input);
+    diagnostics = {afterUpsert,afterReconcile,reconcileScope:scope,writeScope:scope};
+  }, "transaction:records-reconcile-snapshot");
+  return diagnostics;
 }
 
 async function listCachedRecords(input:Parameters<typeof listCachedRecordsFromDatabase>[1]) {
@@ -2629,7 +2620,20 @@ async function getRecordCacheStatusCounts({
   entityTypeId: string;
   ownerKey: string;
 }) {
-  const db = await getDatabase();
+  return getRecordCacheStatusCountsFromDatabase(await getDatabase(), {contractId,entityTypeId,ownerKey});
+}
+
+
+async function getRecordCacheStatusCountsFromDatabase(db: SQLite.SQLiteDatabase, {
+  contractId,
+  entityTypeId,
+  ownerKey,
+}: {
+  contractId: string;
+  entityTypeId: string;
+  ownerKey: string;
+}) {
+
   const rows = await db.getAllAsync<{ sync_status: RecordSyncStatus; total: number }>(
     `
       SELECT sync_status, COUNT(*) AS total
@@ -3835,7 +3839,7 @@ async function markStateUpdateOperationSyncing(operationId: string, expectedRequ
   return claimed;
 }
 
-async function completePendingOperation(operation: PendingOperation, record: EntityRecord) {
+async function completePendingOperation(operation: PendingOperation, record: EntityRecord, acknowledgement?: RecordCreateAcknowledgement) {
   const db = await getDatabase();
   const now = new Date().toISOString();
 
@@ -3845,6 +3849,10 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
       return;
     }
     if (operation.operation === "CREATE" && !sameCreateCommand(currentOperation, operation)) return;
+    if(acknowledgement && (operation.operation!=="CREATE" || acknowledgement.version!==1 ||
+       !["original","identity-only"].includes(acknowledgement.kind) || acknowledgement.clientRequestId!==operation.clientRequestId || acknowledgement.recordId!==record.id)) {
+      throw new OpcoApiError("La confirmación no corresponde al comando original.","CREATE_EVIDENCE_INVALID",409);
+    }
     const wasSuperseded = !isSameRecordIntent(currentOperation, operation);
 
     const protectedAlias = await transaction.getFirstAsync<{ local_id: string }>(
@@ -3859,6 +3867,16 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
     if (protectedAlias) {
       throw new RecordLocalIdentityConflictError();
     }
+
+    const duplicate = await transaction.getFirstAsync<EntityRecordRow>(
+      `SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND server_id=? AND local_id<>? LIMIT 1`,
+      operation.ownerKey, operation.contractId, operation.entityTypeId, record.id, operation.localRecordId,
+    );
+    if (duplicate && !Number.isFinite(Date.parse(duplicate.remote_updated_at ?? ""))) {
+      throw new OpcoApiError("La copia remota duplicada no tiene una versión verificable. Se conservan los registros para revisión.", "RECORD_ACK_VERSION_UNAVAILABLE", 409);
+    }
+    const newerRemote = duplicate && Date.parse(duplicate.remote_updated_at ?? "") > Date.parse(record.updatedAt)
+      ? mapRecordRow(duplicate) : null;
 
     await transaction.runAsync(
       `
@@ -3879,6 +3897,19 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
       record.id,
       operation.localRecordId,
     );
+
+    if(wasSuperseded && acknowledgement?.kind==="identity-only") {
+      // CREATE is accepted, but the original A version is unavailable. C is conflict
+      // evidence only, never the base of B. Existing conflict storage is rollback-readable.
+      await transaction.runAsync(`UPDATE pending_operations SET id=?, operation='UPDATE', server_record_id=?,
+        payload_json=json_remove(payload_json,'$.sentCommand','$.sentCreateCommand'),
+        last_error_code='CREATE_BASE_UNAVAILABLE',last_error_message=? WHERE id=?`,
+        `update_${operation.localRecordId}`,record.id,"La creación está confirmada; falta su versión original para enviar tu edición posterior.",operation.id);
+      await transaction.runAsync("UPDATE entity_records SET server_id=?,remote_updated_at=NULL WHERE local_id=?",record.id,operation.localRecordId);
+      await markRecordConflict(transaction,{localRecordId:operation.localRecordId,remoteRecord:newerRemote??record,
+        syncErrorCode:"CREATE_BASE_UNAVAILABLE",syncErrorMessage:"La creación está confirmada. Conservamos tu edición; confirma cómo resolverla frente a la versión actual de Opco."});
+      return;
+    }
 
     if (wasSuperseded) {
       if (operation.operation === "CREATE") {
@@ -3927,9 +3958,15 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
         record.updatedAt,
         operation.localRecordId,
       );
+      if (newerRemote) await markRecordConflict(transaction, {
+        localRecordId: operation.localRecordId, remoteRecord: newerRemote,
+        syncErrorCode: "REMOTE_VERSION_CHANGED",
+        syncErrorMessage: "Este registro cambió en Opco después de la escritura confirmada. Se conserva tu cambio local.",
+      });
       return;
     }
 
+    const confirmedRecord = newerRemote ?? record;
     await transaction.runAsync(`DELETE FROM pending_operations WHERE id = ?`, operation.id);
 
     const remaining = await transaction.getFirstAsync<{ total: number }>(
@@ -3954,10 +3991,10 @@ async function completePendingOperation(operation: PendingOperation, record: Ent
             conflict_remote_updated_at = NULL
         WHERE local_id = ?
       `,
-      record.id,
-      record.displayName,
-      JSON.stringify(record.values),
-      record.updatedAt,
+      confirmedRecord.id,
+      confirmedRecord.displayName,
+      JSON.stringify(confirmedRecord.values),
+      confirmedRecord.updatedAt,
       now,
       nextStatus,
       operation.localRecordId,
@@ -4137,7 +4174,17 @@ async function failPendingOperation(operation: PendingOperation, code: string, m
   const db = await getDatabase();
 
   await db.withTransactionAsync(async (transaction) => {
-    await setOperationError(transaction, operation, code, message, "failed", details, httpStatus);
+    let rejected = operation;
+    if (operation.operation === "CREATE") {
+      const current = await readPendingOperationInTransaction(transaction, operation.id);
+      if (!current || !sameRecordOperation(current, operation)) return;
+      const invalidCommand = code === "CREATE_COMMAND_INVALID" || code === "CREATE_COMMAND_UNAVAILABLE";
+      if (invalidCommand ? !isSameRecordIntent(current, operation) : !sameCreateCommand(current, operation)) return;
+      // This rejection applies to the shared original CREATE command, including later local edits.
+      // Preserve the latest payload and stop automatic replay; no replacement key or inferred base.
+      rejected = current;
+    }
+    await setOperationError(transaction, rejected, code, message, "failed", details, httpStatus);
   }, "transaction:records-fail");
 }
 
@@ -4972,7 +5019,8 @@ async function setOperationError(
       operation.id,
     );
     if (!currentOperation || !sameRecordOperation(currentOperation, operation)) return;
-    if (operation.operation === "CREATE" && code !== "CREATE_COMMAND_INVALID" && !sameCreateCommand(currentOperation, operation)) return;
+    if (operation.operation === "CREATE" && !sameCreateCommand(currentOperation, operation) &&
+        (!(["CREATE_COMMAND_INVALID", "CREATE_COMMAND_UNAVAILABLE"].includes(code)) || !isSameRecordIntent(currentOperation, operation))) return;
 
     if (operation.operation === "CREATE") {
       payload = currentOperation.payload;

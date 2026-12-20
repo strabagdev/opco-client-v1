@@ -19,7 +19,7 @@ import type { PreparationCoverage, PreparationMarker, PreparationPart, Preparati
 import { assertRevisionMatches, assertRevisionScope, revisionCanonical, revisionHash, validateRevisionDownload, RevisionReceiptError, type RevisionDownload, type RevisionResource } from "./revision-receipts";
 
 type BusinessApi = Pick<OpcoApi, "getAttendanceWorkflow" | "getStateUpdateWorkflow" | "getEntityDefinition" | "getEntityRecords">;
-export type PreparationRevisionApi = BusinessApi & Partial<Pick<OpcoApi, "getOfflineRevisionManifest" | "getRevisionRead" | "selectiveReuseEnabled" | "genericReuseEnabled" | "getAttendanceCatalog" | "getAuthSessionGeneration">>;
+export type PreparationRevisionApi = BusinessApi & Partial<Pick<OpcoApi, "getOfflineRevisionManifest" | "getRevisionRead" | "selectiveReuseEnabled" | "genericReuseEnabled" | "getAttendanceCatalog" | "getAuthSessionGeneration">> & {readonly recordsSnapshotRetryLimit?:0};
 type Store = AppViewPrewarmStore & Partial<RevisionReceiptStore>;
 type Input = { api: PreparationRevisionApi; store: Store; token: string; ownerKey: string; contractId: string; appViews: AppView[]; runId: string; signal?: AbortSignal; contextScope?:StateUpdateCurrentCoverageScope; contextPrepared?:PreparedAppViewDefinition };
 const generations = new WeakMap<object, Map<string,object>>();
@@ -130,6 +130,21 @@ export async function createPreparationRevisionRun(input: Input) {
     return result.normalized;
   }
   const api: PreparationRevisionApi = {
+    recordsSnapshotRetryLimit: 0,
+    getOfflineRevisionManifest: input.api.getOfflineRevisionManifest!.bind(input.api),
+    getRevisionRead: async (_token, contract, resource, expected) => {
+      requireProof(contract === input.contractId && resource.kind === "records", "REVISION_SCOPE_MISMATCH");
+      if (Number(resource.query?.page ?? 1) === 1) {
+        for (let i = downloads.length - 1; i >= 0; i--) {
+          if (downloads[i].resource.kind === "records" && frame(downloads[i].resource) === frame(resource)) downloads.splice(i, 1);
+        }
+      }
+      const normalized = await read(resource);
+      const download = downloads.find(value => value.normalized === normalized);
+      requireProof(download, "REVISION_DOWNLOAD_UNAVAILABLE");
+      requireProof(!expected || expected === download.readRevision.revision, "REVISION_PAGES_MIXED");
+      return download;
+    },
     ...(input.api.getAttendanceCatalog ? {getAttendanceCatalog:input.api.getAttendanceCatalog} : {}),
     ...(input.api.getAuthSessionGeneration ? {getAuthSessionGeneration:input.api.getAuthSessionGeneration} : {}),
     getEntityDefinition: async (_token, contract, entityTypeId) => {requireProof(contract === input.contractId, "REVISION_SCOPE_MISMATCH"); return await read({kind: "definition", entityTypeId}) as EntityDefinitionResponse;},
@@ -289,7 +304,7 @@ export async function createPreparationRevisionRun(input: Input) {
     promise=(async()=>{
       const prior=downloads.filter(d=>d.resource.kind==="records"&&d.resource.entityTypeId===id);
       if(prior.length){requireProof(prior.every(d=>Object.keys(d.resource.query??{}).every(k=>["page","pageSize"].includes(k))),"CATALOG_COVERAGE_INCOMPATIBLE");collection(id);return;}
-      await refreshEntityRecordsCache({api:{getEntityRecords:async(_token,_contract,entity,query)=>{
+      await refreshEntityRecordsCache({api:{...api,getEntityRecords:async(_token,_contract,entity,query)=>{
         requireProof(_contract===input.contractId&&entity===id,"REVISION_SCOPE_MISMATCH");
         return await read({kind:"records",entityTypeId:id,query:scalarQuery(query)}) as EntityRecordsResponse;
       }},store,ownerKey:input.ownerKey,contractId:input.contractId,entityTypeId:id,token:input.token,isActive:current,suppressNetworkTelemetry:true});

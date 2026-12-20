@@ -1,3 +1,4 @@
+import {syncCapabilitiesFixtureResponse} from "../test/sync-capabilities-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // Compatibility regressions from archived review; runtime consumers are now under test.
 // Only new-format fixture metadata is injected; every consumer below is the unmodified published runtime.
@@ -168,7 +169,7 @@ it.each(["create","update"] as const)("REQUIRED: retain proposed schedule metada
 it("REQUIRED: current sync and API adapter transmit the persisted schedule reference without replacing authorization or base",async()=>{
  const {own}=await seedProposedIntent();await reopenFile();const before=await readOwn(own.localRecordId);
  const sent:Record<string,unknown>[]=[];
- const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{
+ const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{const capability=syncCapabilitiesFixtureResponse(_url);if(capability)return capability;
   sent.push(JSON.parse(String(init?.body)));
   return new Response(JSON.stringify({ok:false,error:{code:"SYNTHETIC_CONTROLLED_REJECTION",message:"Controlled rejection; no Core write"}}),{status:400});
  }});
@@ -264,7 +265,7 @@ it.each(["attendance","state-update"] as const)("without schedule: %s retains ex
  expect(before.payload).toEqual(expectedPayload);expect(before.values).not.toHaveProperty("schedule");expect(before.values).not.toHaveProperty("scheduleApplication");
  await store.saveStateUpdateLocally(save);await reopenFile();expect(await readOwn(own.localRecordId)).toEqual(before);
  const sent:Record<string,unknown>[]=[];let remoteConflict=true;
- const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{
+ const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{const capability=syncCapabilitiesFixtureResponse(_url);if(capability)return capability;
   sent.push(JSON.parse(String(init?.body)));
   const result=remoteConflict?{result:"CONFLICT",subjectRecordId:subject.id,differences:[],existing:{recordId:event.recordId,updatedAt:"2026-10-12T15:00:00.000Z",stateValues:[{fieldId:"status",optionId:"changed",label:"Changed"}]},requested:{states:{status:"present"}}}:{result:"UPDATED",recordId:event.recordId,subjectRecordId:subject.id,updatedAt:"2026-10-12T16:00:00.000Z"};
   return new Response(JSON.stringify({ok:true,data:{appView:{id:view.appViewId,name:"Synthetic",slug:"synthetic"},results:[result]}}),{status:200});
@@ -293,7 +294,7 @@ it("current/latest snapshots retain the applied schedule; an older response cann
 it("a controlled Core rejection and an explicit replay retain the exact pinned command",async()=>{
  const {own}=await seedProposedIntent();const op=(await store.listPendingStateUpdateOperations(scope.ownerKey)).find(o=>o.localRecordId===own.localRecordId)!;
  const sent:Record<string,unknown>[]=[];
- const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{
+ const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{const capability=syncCapabilitiesFixtureResponse(_url);if(capability)return capability;
   sent.push(JSON.parse(String(init?.body)));
   return new Response(JSON.stringify({ok:false,error:{code:"SCHEDULE_NOT_SUPPORTED",message:"Schedules disabled"}}),{status:400});
  }});
@@ -306,7 +307,7 @@ it("a controlled Core rejection and an explicit replay retain the exact pinned c
 it("unsupported metadata terminates its operation without stopping an unrelated queued command",async()=>{
  const {own}=await seedProposedIntent();const before=await readOwn(own.localRecordId);
  await harness.db.runAsync("UPDATE pending_operations SET payload_json=? WHERE id=?",JSON.stringify({...before.payload,schedule:{...schedule,schemaVersion:999}}),before.op.id);
- const sent:Record<string,unknown>[]=[];const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{sent.push(JSON.parse(String(init?.body)));return new Response(JSON.stringify({ok:false,error:{code:"CONTROLLED_REJECTION",message:"Synthetic"}}),{status:400});}});
+ const sent:Record<string,unknown>[]=[];const api=createOpcoApi({apiUrl:"https://synthetic.test",fetcher:async(_url,init)=>{const capability=syncCapabilitiesFixtureResponse(_url);if(capability)return capability;sent.push(JSON.parse(String(init?.body)));return new Response(JSON.stringify({ok:false,error:{code:"CONTROLLED_REJECTION",message:"Synthetic"}}),{status:400});}});
  const result=await syncPendingStateUpdatesOnce({api,store,ownerKey:scope.ownerKey,token:"synthetic-only"});expect(result.failed).toBe(2);expect(sent).toHaveLength(1);
  await reopenFile();const after=await readOwn(own.localRecordId);expect(after.payload.schedule.schemaVersion).toBe(999);expect(after.row.sync_status).toBe("failed");expect(after.op.last_error_code).toBe("SCHEDULE_METADATA_REVIEW_REQUIRED");expect(after.op.client_request_id).toBe(before.op.client_request_id);
 });

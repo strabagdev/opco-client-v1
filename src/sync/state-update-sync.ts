@@ -42,7 +42,7 @@ let syncPromise: Promise<StateUpdateSyncResult> | null = null;
 let syncScope: { ownerKey: string; token: string; generation: number | undefined; store: StateUpdateSyncStore } | null = null;
 
 export function syncPendingStateUpdatesOnce(params: {
-  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews">>;
+  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews" | "getSyncCapabilities">>;
   ownerKey: string;
   store: StateUpdateSyncStore;
   syncRunId?: string | null;
@@ -75,7 +75,7 @@ async function runSync({
   syncRunId = null,
   token,
 }: {
-  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews">>;
+  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews" | "getSyncCapabilities">>;
   ownerKey: string;
   store: StateUpdateSyncStore;
   syncRunId?: string | null;
@@ -110,6 +110,7 @@ async function runSync({
   // Share this authenticated compatibility read inside this run, never across owners or reconnects.
   const repetitionChecks=new Map<string,Promise<void>>();
   const definitionRecoveries = new Map<string, Promise<AttendanceWorkflowConfig>>();
+  const negotiated = new Set<string>();
   for (const operation of operations) {
     if (api.getAuthSessionGeneration?.() !== generation) {
       for (const scope of scopes) scopesWithErrors.add(stateUpdateScopeKey(scope, scope.contractId));
@@ -122,6 +123,11 @@ async function runSync({
         continue;
       }
 
+      const negotiationKey=operation.contractId+":"+operation.entityTypeId;
+      if(api.getSyncCapabilities && !negotiated.has(negotiationKey)){
+        await api.getSyncCapabilities(token,operation.contractId,operation.entityTypeId);
+        negotiated.add(negotiationKey);
+      }
       if (await store.markStateUpdateOperationSyncing(operation.id, operation.clientRequestId) === false) continue;
       result.operationsAttempted += 1;
 

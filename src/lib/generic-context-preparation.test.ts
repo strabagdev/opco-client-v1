@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import {prepareStateUpdateContextOnce,type StateUpdateContextPreparationInput} from "./app-view-prewarm";
 import {describe,it,expect,vi,beforeEach} from "vitest";
 const factory=vi.hoisted(()=>({create:vi.fn()}));
@@ -8,6 +9,7 @@ function fixture(){
  const view={id:"context-view",type:"WORKFLOW",name:"Synthetic",config:{workflowKey:"state-update"}},scope={ownerKey:"org:user",contractId:"contract",appViewId:view.id,sourceEntityTypeId:"source",targetEntityTypeId:"target",date:"2026-11-15",dateFieldId:"date",uniqueness:"subject-date-fields",historyMode:"update-current",identity:{version:1,definitionId:"definition",values:{shift:"stable-option-id",relation:"stable-record-id"}}};
  const empty={records:[],pagination:{page:1,pageSize:100,total:0,totalPages:1}};
  const api={genericReuseEnabled:true,getEntityRecords:vi.fn(async()=>empty),getStateUpdateWorkflow:vi.fn(),getEntityDefinition:vi.fn(),getOfflineRevisionManifest:vi.fn(),getRevisionRead:vi.fn()};
+ Object.assign(api,revisionCapableRecordsFixture(api));
  const store={getAppViewDefinition:vi.fn(async()=>({status:"ready",definition:{kind:"state-update",appView:view}})),getAppViews:vi.fn(async()=>({views:[view]})),upsertAppViewDefinition:vi.fn(),getStateUpdateCurrentCoverage:vi.fn(async()=>null),setStateUpdateCurrentCoverage:vi.fn(),listCachedRecords:vi.fn(async()=>empty),reconcileRemoteRecordsSnapshot:vi.fn(),upsertStateUpdateSnapshot:vi.fn()};
  return{api,store,scope,input:{api,store,scope,force:true,token:"synthetic",signal:new AbortController().signal} as unknown as StateUpdateContextPreparationInput};
 }

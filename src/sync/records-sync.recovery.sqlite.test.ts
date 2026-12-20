@@ -106,7 +106,11 @@ beforeAll(async () => {
   directory = mkdtempSync("/tmp/opco-c01-tests-");
   cache = directory + "/compiled";
   mkdirSync(cache);
-  server = createServer(async (req: { method: string; on(event: string, callback: (value?: string) => void): void }, res: { writeHead(status: number, headers: Record<string, string>): void; end(body: string): void }) => {
+  server = createServer(async (req: { method: string; url?:string; on(event: string, callback: (value?: string) => void): void }, res: { writeHead(status: number, headers: Record<string, string>): void; end(body: string): void }) => {
+    if (req.method === "GET" && req.url?.endsWith("/sync-capabilities")) {
+      res.writeHead(200,{"Content-Type":"application/json"});
+      res.end(JSON.stringify({ok:true,data:{version:1,scope:{contractId:"c01_contract"},records:{create:"original-receipt-v1",legacyReplay:"identity-v1",patch:"original-receipt-v1",reconciliation:"revision-bound-v1"},stateUpdate:{atomicReceipt:true}}}));return;
+    }
     if (req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true, data: { record: remote } }));
@@ -124,7 +128,7 @@ beforeAll(async () => {
         writes++;
         ledger.set(command.clientRequestId, { command: body, response: remote });
       }
-      const responseBody = JSON.stringify({ ok: true, data: { record: replay?.response ?? remote } });
+      const responseBody = JSON.stringify({ ok: true, data: { record: replay?.response ?? remote, createReceiptVersion: 1 } });
       res.writeHead(200, { "Content-Type": "application/json" });
       if (hold) held.push({ response: res, body: responseBody });
       else res.end(responseBody);

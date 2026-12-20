@@ -88,7 +88,11 @@ realSuite("catalog receipts with real Core and SQLite",()=>{
  const inspect=(x:Awaited<ReturnType<typeof setup>>)=>store.inspectCatalogRevisionReceipts({scope:x.scope,isCurrent:()=>true});
  it("shares complete source/catalog data across RECORDS, Attendance and STATE_UPDATE and reopens offline",async()=>{
   const x=await setup();await prepare(x,[x.f.records,x.f.attendancePlain,x.f.state]);const receipts=await inspect(x);
-  expect(receipts.length,JSON.stringify(await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract))).toBe(3);
+  expect(receipts.length,JSON.stringify(await store.getPreparationRevisionStatus(x.scope.ownerKey,x.f.contract))).toBe(2);
+  expect(receipts.some(r=>r.receipt?.appViewId===x.f.attendancePlain)).toBe(false);
+  const attendanceScope={ownerKey:x.scope.ownerKey,contractId:x.f.contract,appViewId:x.f.attendancePlain,entityTypeId:x.f.source};
+  const attendanceProof=await store.getAttendanceCatalogState(attendanceScope);expect(attendanceProof).toMatchObject({total:201,preparationHash:expect.any(String),contentHash:expect.any(String)});
+  expect(x.traffic.some(t=>t.path.endsWith('/views/'+x.f.attendancePlain+'/workflow/attendance/catalog'))).toBe(true);
   expect(receipts.every(r=>r.status==="remote_unchecked"&&r.reuseAllowed===false)).toBe(true);
   expect(x.traffic.filter(t=>t.path.endsWith("/entities/"+x.f.catalog+"/records"))).toHaveLength(2);
   expect(x.traffic.filter(t=>t.path.endsWith("/entities/"+x.f.source+"/records"))).toHaveLength(3);
@@ -100,7 +104,7 @@ realSuite("catalog receipts with real Core and SQLite",()=>{
   expect(recordReceipt.parts.some(p=>p.artifact.kind==="records"&&p.artifact.entityTypeId===x.f.empty&&p.artifact.total===0)).toBe(true);
   expect(x.traffic.some(t=>t.path.endsWith("/entities/"+x.f.nested+"/records"))).toBe(false);
   const ids=receipts.map(r=>r.receipt!.snapshotId).sort(),before=x.traffic.length;await db.closeAsync();await open();
-  expect((await inspect(x)).map(r=>r.receipt!.snapshotId).sort()).toEqual(ids);expect(x.traffic.length).toBe(before);
+  expect((await inspect(x)).map(r=>r.receipt!.snapshotId).sort()).toEqual(ids);expect(x.traffic.length).toBe(before);expect(await store.getAttendanceCatalogState(attendanceScope)).toEqual(attendanceProof);
   const m=await x.api.getOfflineRevisionManifest(x.token,x.f.contract);expect((await store.inspectCatalogRevisionReceipts({scope:x.scope,manifest:m,isCurrent:()=>true})).every(r=>r.status==="match_shadow")).toBe(true);
  });
  it.each(["option","nested","relation","catalog"])("invalidates durable receipts after remote %s change",async op=>{
@@ -165,8 +169,16 @@ realSuite("catalog receipts with real Core and SQLite",()=>{
   }
  });
  it("binds SELECT context labels to their workflow definition revision",async()=>{
-  const x=await setup();await prepare(x,[x.f.attendancePlain]);control("group-option");const m=await x.api.getOfflineRevisionManifest(x.token,x.f.contract);
-  expect((await store.inspectCatalogRevisionReceipts({scope:x.scope,manifest:m,isCurrent:()=>true}))[0].status).toBe("invalid");await prepare(x,[x.f.attendancePlain]);expect((await inspect(x))[0].status).toBe("remote_unchecked");
+  const x=await setup();await prepare(x,[x.f.attendancePlain]);
+  const scope={ownerKey:x.scope.ownerKey,contractId:x.f.contract,appViewId:x.f.attendancePlain,entityTypeId:x.f.source};
+  const before=await store.getAttendanceCatalogState(scope),definition=await store.getAppViewDefinition(x.scope.ownerKey,x.f.contract,x.f.attendancePlain);
+  expect(before?.preparationHash).toBeTruthy();expect(await inspect(x)).toEqual([]);
+  control("group-option");await prepare(x,[x.f.attendancePlain]);
+  const after=await store.getAttendanceCatalogState(scope),updated=await store.getAppViewDefinition(x.scope.ownerKey,x.f.contract,x.f.attendancePlain);
+  expect(after).toMatchObject({revision:before!.revision,contentHash:before!.contentHash,preparationHash:expect.any(String)});
+  expect(after!.preparationHash).not.toBe(before!.preparationHash);
+  expect(updated?.definition).not.toEqual(definition?.definition);expect(await inspect(x)).toEqual([]);
+  await db.closeAsync();await open();expect(await store.getAttendanceCatalogState(scope)).toEqual(after);
  });
 
 });

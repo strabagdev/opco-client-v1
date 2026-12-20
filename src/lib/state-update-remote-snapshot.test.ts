@@ -1,10 +1,11 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { spawn } from "node:child_process";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { mkdtempSync, rmSync } from "node:fs";
 import { createOpcoApi } from "./opco-api";
-import { prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
+import { prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce } from "./app-view-prewarm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
 const sqlite = vi.hoisted(() => ({
@@ -331,3 +332,6 @@ describe("normalization and required snapshot content guards", () => {
   expect((await store.listStateUpdateLatest(datedScope)).pagination.total).toBe(2);
  });
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});

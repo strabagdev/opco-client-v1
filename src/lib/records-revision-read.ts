@@ -6,7 +6,7 @@ import type { RecordsRevisionContext,VerifiedRecordsRead } from "./records-revis
 import { recordsCoveragePlan, recordsRevisionQuery, assertRecordsPage } from "./records-revision-contract";
 import { assertRevisionMatches, assertRevisionScope, revisionCanonical, revisionHash, RevisionReceiptError, validateRevisionDownload, type RevisionDownload, type RevisionResource } from "./revision-receipts";
 
-type Api = Pick<OpcoApi,"getEntityDefinition"|"getEntityRecords"> & Partial<Pick<OpcoApi,"getRevisionRead"|"getOfflineRevisionManifest"|"genericReuseEnabled">>;
+type Api = Pick<OpcoApi,"getEntityDefinition"|"getEntityRecords"> & Partial<Pick<OpcoApi,"getRevisionRead"|"getOfflineRevisionManifest"|"genericReuseEnabled">> & {readonly recordsSnapshotRetryLimit?:0};
 function requireProof(v:unknown,code:string):asserts v {if(!v)throw new RevisionReceiptError(code);}
 const reason = (e:unknown) => e && typeof e==="object" && "code"in e && typeof e.code==="string" && /^[A-Z][A-Z0-9_]{0,79}$/.test(e.code)?e.code:"RECORDS_REVISION_UNAVAILABLE";
 /** Observes demand reads; a negotiated complete receipt may supply the verified local copy. No new collection is scheduled. */
@@ -56,6 +56,17 @@ export async function createRecordsRevisionRead(input:{api:Api;store:Partial<Rev
   normalizedHashes.set(d,await revisionHash(d.normalized));downloads.push(d);revisions.set(frame,d.readRevision.revision);return d.normalized;
  }
  return {api:{
+  recordsSnapshotRetryLimit: 0,
+  getOfflineRevisionManifest: input.api.getOfflineRevisionManifest.bind(input.api),
+  getRevisionRead: async (_token:string,contract:string,resource:RevisionResource,expected?:string) => {
+   requireProof(contract===input.contractId && resource.kind==="records" && input.appView.type==="RECORDS" && resource.entityTypeId===input.appView.config.entityTypeId,"REVISION_SCOPE_MISMATCH");
+   if (Number(resource.query?.page??1)===1) {
+    for(let i=downloads.length-1;i>=0;i--)if(downloads[i].resource.kind==="records")downloads.splice(i,1);
+   }
+   const normalized=await read(resource);const d=downloads.find(value=>value.normalized===normalized);
+   requireProof(d,"REVISION_DOWNLOAD_UNAVAILABLE");
+   requireProof(!expected || d.readRevision.revision===expected,"REVISION_PAGES_MIXED");return d;
+  },
   getEntityDefinition:async(_token:string,contract:string,entity:string)=>{requireProof(contract===input.contractId && input.appView.type==="RECORDS" && entity===input.appView.config.entityTypeId,"REVISION_SCOPE_MISMATCH");return await read({kind:"definition",entityTypeId:entity}) as EntityDefinitionResponse;},
   getEntityRecords:async(_token:string,contract:string,entity:string,query={})=>{requireProof(contract===input.contractId && input.appView.type==="RECORDS" && entity===input.appView.config.entityTypeId,"REVISION_SCOPE_MISMATCH");return await read({kind:"records",entityTypeId:entity,query:recordsRevisionQuery(query)}) as EntityRecordsResponse;},
  } as Pick<OpcoApi,"getEntityDefinition"|"getEntityRecords">,

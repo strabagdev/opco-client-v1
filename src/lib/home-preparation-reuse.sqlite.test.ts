@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { localScopeKeyPrefix } from "./local-scope-key";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 import { createReconnectSyncController } from "../state/reconnect-sync";
@@ -8,7 +9,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { loadAppViewsWithCache } from "./app-navigation-cache";
-import { invalidateHomePreparation, prewarmAssignedAppViewsOnce, subscribeOfflinePreparationExecution, type OfflinePreparationExecution } from "./app-view-prewarm";
+import { invalidateHomePreparation, prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce, subscribeOfflinePreparationExecution, type OfflinePreparationExecution } from "./app-view-prewarm";
 import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
 import type { AppView, StateUpdateResponse, EntityDefinition } from "./opco-api";
 const sqlite = vi.hoisted(() => ({ openDatabaseAsync: vi.fn() }));
@@ -159,9 +160,9 @@ it("shares a live Home run and retains one trailing revalidation while invalidat
 });
 it("reuses only the same day and session and does not reuse across users or contracts",async()=>{
   const f=fixture();await runHome(f);const before=f.requests.workflow;
-  await prewarmAssignedAppViewsOnce({api:f.api as never,appViews:views,ownerKey:"other-owner",contractId,store,token,trigger:"home",reuseCompleted:true});
+  await prewarmAssignedAppViewsOnce({api:f.api as never,appViews:views,ownerKey:"org:other-owner",contractId,store,token,trigger:"home",reuseCompleted:true});
   await prewarmAssignedAppViewsOnce({api:f.api as never,appViews:views,ownerKey,contractId:"other-contract",store,token,trigger:"home",reuseCompleted:true});
-  expect(f.requests.workflow).toBeGreaterThan(before);expect(await store.getAppViews("other-owner",contractId)).not.toBeNull();
+  expect(f.requests.workflow).toBeGreaterThan(before);expect(await store.getAppViews("org:other-owner",contractId)).not.toBeNull();
 });
 it("a changed assignment definition refreshes only that experience and retains the other definition",async()=>{
   const f=fixture();await runHome(f);const before={...f.requests};const changed={...attendanceView,name:"Changed visible title"};
@@ -296,3 +297,6 @@ it("does not certify current coverage after a shared source failure and keeps th
  f.api.getEntityRecords=fetch;await runHome(f,{trigger:"reconnect",invalidationKey:"recovered-source",reuseCompleted:false});
  expect((await store.getStateUpdateCurrentCoverage(scope))?.status).toBe("complete");expect(await pending()).toEqual(before);
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});

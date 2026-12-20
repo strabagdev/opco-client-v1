@@ -9,7 +9,7 @@ function fixture(sameToken=false){
   const calls:{path:string;token:string|null;body:string|undefined}[]=[];
   const callbacks={invalid:vi.fn(),refreshed:vi.fn()};
   const store={getRefreshToken:async()=>"synthetic-refresh",clearSession:vi.fn(async()=>{stored=null;}),setSession:vi.fn(async(value:{accessToken:string})=>{stored=value.accessToken;})};
-  let action:(path:string,init:RequestInit)=>Promise<Response>=async()=>response({record:{id:"record-a",updatedAt:"2026-11-23T12:00:00.000Z",values:{}}});
+  let action:(path:string,init:RequestInit)=>Promise<Response>=async()=>response({createReceiptVersion:1,record:{id:"record-a",displayName:"Synthetic A",updatedAt:"2026-11-23T12:00:00.000Z",values:{}}});
   const api=createOpcoApi({apiUrl:"https://synthetic.invalid",platformOS:"web",tokenStore:store,onSessionInvalid:callbacks.invalid,onSessionRefreshed:callbacks.refreshed,fetcher:async(url,init={})=>{
     const path=new URL(String(url)).pathname,headers=new Headers(init.headers);
     calls.push({path,token:headers.get("Authorization"),body:init.body?.toString()});
@@ -68,13 +68,13 @@ describe("C08 auth generation",()=>{
   it("returns a valid late write ACK without applying auth effects to B",async()=>{
     const f=fixture(),reply=deferred<Response>(),a=await f.login("A");f.setAction(async()=>reply.promise);
     const pending=f.api.createEntityRecord(a,"contract","entity",{clientRequestId:"stable",values:{name:"A"}});const b=await f.login("B");
-    reply.resolve(response({record:{id:"accepted-a",updatedAt:"2026-11-23T12:00:00.000Z",values:{name:"A"}}}));
+    reply.resolve(response({createReceiptVersion:1,record:{id:"accepted-a",displayName:"Synthetic accepted A",updatedAt:"2026-11-23T12:00:00.000Z",values:{name:"A"}}}));
     expect((await pending).record.id).toBe("accepted-a");expect(f.stored).toBe(b);expect(f.callbacks.invalid).not.toHaveBeenCalled();
   });
   it("does not start requests with a retired token, and permits later recovery by A",async()=>{
     const f=fixture(),a=await f.login("A");await f.login("B");const n=f.calls.length;
     await expect(f.api.createEntityRecord(a,"contract","entity",{clientRequestId:"same",values:{name:"A"}})).rejects.toBeInstanceOf(OpcoAuthSessionChangedError);expect(f.calls).toHaveLength(n);
     const a2=await f.login("A");await f.api.createEntityRecord(a2,"contract","entity",{clientRequestId:"same",values:{name:"A"}});
-    expect(f.calls.at(-1)?.token).toBe("Bearer "+a2);expect(JSON.parse(f.calls.at(-1)!.body!)).toEqual({clientRequestId:"same",values:{name:"A"}});
+    expect(f.calls.at(-1)?.token).toBe("Bearer "+a2);expect(JSON.parse(f.calls.at(-1)!.body!)).toEqual({clientRequestId:"same",values:{name:"A"},createEvidenceAcceptance:["original-v1","identity-v1"]});
   });
 });

@@ -1,3 +1,4 @@
+import {syncCapabilitiesFixtureResponse} from "../test/sync-capabilities-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types absent from Expo config.
 import {spawn} from "node:child_process";
@@ -95,7 +96,7 @@ it("rejects silent policy or base replacement and distinguishes semantic capabil
 });
 it("transmits the pinned command and accepts one matching receipt, without losing its durable trace",async()=>{
  await store.saveStateUpdateLocally(input());const operation=(await operations())[0];let wire:Record<string,unknown>|null=null;
- const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher:async(_url,init)=>{wire=JSON.parse(String(init?.body));return new Response(JSON.stringify({ok:true,data:{appView:{id:scope.appViewId,name:"Synthetic",slug:"synthetic"},result:ack()}}),{status:200});}});
+ const api=createOpcoApi({apiUrl:"https://synthetic.invalid",fetcher:async(_url,init)=>{const capability=syncCapabilitiesFixtureResponse(_url);if(capability)return capability;wire=JSON.parse(String(init?.body));return new Response(JSON.stringify({ok:true,data:{appView:{id:scope.appViewId,name:"Synthetic",slug:"synthetic"},result:ack()}}),{status:200});}});
  const result=await syncPendingStateUpdatesOnce({api,token:"synthetic",ownerKey:scope.ownerKey,store});expect(result.completed).toBe(1);expect(wire).toMatchObject({writeCommand:command,clientRequestId:operation.clientRequestId,expectedUpdatedAt:input().expectedUpdatedAt,overwrite:true,extraValues:input().extraValues});
  expect(await operations()).toHaveLength(0);await reopen();const row=await db.getFirstAsync("SELECT values_json,sync_status FROM entity_records WHERE local_id=?",operation.localRecordId);expect(row.sync_status).toBe("synced");expect(JSON.parse(String(row.values_json)).writeCommand).toEqual(command);expect(JSON.parse(String(row.values_json)).clientRequestId).toBe(operation.clientRequestId);
 });

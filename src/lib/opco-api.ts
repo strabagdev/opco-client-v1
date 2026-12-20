@@ -1,3 +1,4 @@
+import { classifyCreateAcknowledgement, type RecordCreateAcknowledgement } from "./record-create-evidence";
 import type { AttendanceCreationCommand } from "./attendance-command-origin";
 import {type OperationalCalendar,type OperationalDayCommand,type OperationalDayContract} from "./operational-calendar";
 import {asCaptureCommand,type CaptureTimeConfig,type CaptureTimeCommand,type CaptureTimeRead} from "./capture-time";
@@ -622,6 +623,9 @@ export type ReportResponse = {
 };
 
 export type EntityRecordResponse = {
+  createAcknowledgement?: RecordCreateAcknowledgement;
+  createEvidence?: {version:1;kind:"identity-only";clientRequestId:string;recordId:string};
+  createReceiptVersion?: 1;
   record: EntityRecord;
 };
 
@@ -1909,15 +1913,38 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
         diagnostics ? { headers: { "X-Opco-Request-Id": diagnostics.diagnosticRequestId } } : undefined,
       ).then(panel => { assertPanelResponseCompatibility(panel, "online"); return panel; });
     },
+    async getSyncCapabilities(token:string,contractId:string,entityTypeId:string) {
+      try {
+        const value=await authenticatedRequest<unknown>(`/api/v1/contracts/${encodeURIComponent(contractId)}/sync-capabilities`,token);
+        const c=value as {version?:number;scope?:{contractId?:string};records?:{create?:string;legacyReplay?:string;patch?:string;reconciliation?:string};stateUpdate?:{atomicReceipt?:boolean}};
+        if(c?.version!==1 || c.scope?.contractId!==contractId || !c.records || !["original-receipt-v1","identity-v1"].includes(c.records?.create??"") ||
+           c.records.legacyReplay!=="identity-v1" || c.records.patch!=="original-receipt-v1" ||
+           !["revision-bound-v1","hydrate-only"].includes(c.records.reconciliation??"") || typeof c.stateUpdate?.atomicReceipt!=="boolean") {
+          throw new OpcoApiError("Capacidades de sincronización no reconocidas. Se conservan los pendientes.","SYNC_CAPABILITIES_INCOMPATIBLE",409);
+        }
+        return {profile:"receipt-v1" as const,originalCreateReceipt:c.records.create==="original-receipt-v1",atomicStateUpdateReceipt:c.stateUpdate.atomicReceipt};
+      } catch(error) {
+        if(!(error instanceof OpcoApiError) || error.status!==404)throw error;
+        // A missing route alone does not authenticate or identify a usable legacy API.
+        const definition=await authenticatedRequest<EntityDefinitionResponse>(`/api/v1/contracts/${encodeURIComponent(contractId)}/entities/${encodeURIComponent(entityTypeId)}`,token);
+        if(definition?.entity?.id!==entityTypeId || !Array.isArray(definition.entity.fields))throw new OpcoApiError("Contrato API anterior no verificable.","SYNC_CAPABILITIES_INCOMPATIBLE",409);
+        return {profile:"legacy-v1" as const,originalCreateReceipt:false,atomicStateUpdateReceipt:false};
+      }
+    },
     createEntityRecord(token: string, contractId: string, entityTypeId: string, input: CreateEntityRecordInput) {
       return authenticatedRequest<EntityRecordResponse>(
         `/api/v1/contracts/${encodeURIComponent(contractId)}/entities/${encodeURIComponent(entityTypeId)}/records`,
         token,
         {
-          body: JSON.stringify(input),
+          body: JSON.stringify({...input,createEvidenceAcceptance:["original-v1","identity-v1"]}),
           method: "POST",
         },
-      ).then(normalizeEntityRecordResponse);
+        (body,status,requestId)=>{
+          const response=parseApiEnvelope<EntityRecordResponse>(body,status,requestId);
+          const createAcknowledgement=classifyCreateAcknowledgement(response,status,input.clientRequestId);
+          return {...normalizeEntityRecordResponse(response),createAcknowledgement};
+        },
+      );
     },
     updateEntityRecord(
       token: string,

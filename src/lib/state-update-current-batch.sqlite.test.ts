@@ -1,3 +1,4 @@
+import { revisionCapableRecordsFixture } from "../test/records-refresh-fixture";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types absent from Expo config.
 import { spawn } from "node:child_process";
@@ -6,8 +7,8 @@ import { mkdtempSync,rmSync } from "node:fs";
 import { beforeEach,afterEach,it,expect,vi } from "vitest";
 import { createOpcoApi, type StateUpdateCurrentBatchCapabilities, type AppView } from "./opco-api";
 import { getLocalDatabase,__resetLocalDatabaseForTests,subscribeLocalDatabaseCacheChanges } from "./local-db";
-import { prewarmAssignedAppViewsOnce,runWithConcurrency } from "./app-view-prewarm";
-import { refreshEntityRecordsCache } from "./offline-records";
+import { prewarmAssignedAppViewsOnce as verified_prewarmAssignedAppViewsOnce,runWithConcurrency } from "./app-view-prewarm";
+import { refreshEntityRecordsCache as verified_refreshEntityRecordsCache } from "./offline-records";
 import { prepareStateUpdateCurrent } from "./state-update-current-prewarm";
 const sqlite=vi.hoisted(()=>({openDatabaseAsync:vi.fn()}));vi.mock("expo-sqlite",()=>sqlite);
 function sqliteFile(path: string) {
@@ -79,7 +80,7 @@ c.close()
 }
 
 const cap:StateUpdateCurrentBatchCapabilities={version:1,maxSubjects:100,configurationFingerprint:"a".repeat(64)};
-const scope={ownerKey:"synthetic-owner",contractId:"synthetic-contract",appViewId:"synthetic-view",sourceEntityTypeId:"synthetic-source",targetEntityTypeId:"synthetic-target",date:"2026-10-29",dateFieldId:"date",uniqueness:"subject"as const,historyMode:"append"as const};
+const scope={ownerKey:"org:synthetic-owner",contractId:"synthetic-contract",appViewId:"synthetic-view",sourceEntityTypeId:"synthetic-source",targetEntityTypeId:"synthetic-target",date:"2026-10-29",dateFieldId:"date",uniqueness:"subject"as const,historyMode:"append"as const};
 const subjects=Array.from({length:217},(_,i)=>({id:"subject-"+String(i).padStart(3,"0"),displayName:"Synthetic "+String(i).padStart(3,"0")}));
 const view:AppView={id:scope.appViewId,name:"Synthetic workflow",slug:"synthetic",type:"WORKFLOW",config:{workflowKey:"state-update",dateFieldId:"date"},icon:null,sortOrder:0};
 let directory:string,db:ReturnType<typeof sqliteFile>,store:ReturnType<typeof getLocalDatabase>;
@@ -139,7 +140,7 @@ it("validates batch capacity without replacing persisted-content proof or legacy
  const legacy={...proof};delete legacy.requestBatchSize;await store.setStateUpdateCurrentCoverage({...scope,coverage:legacy});expect((await store.getStateUpdateCurrentCoverage(scope))?.status).toBe("partial");
  await store.setStateUpdateCurrentCoverage({...scope,coverage:{...proof,requestBatchSize:101}});expect(await store.getStateUpdateCurrentCoverage(scope)).toBeNull();
  await store.setStateUpdateCurrentCoverage({...scope,coverage:proof});await db.runAsync("DELETE FROM app_metadata WHERE key LIKE 'state_update_v10_snapshot:%' AND json_extract(value,'$.row.server_id')=?","event-"+subjects[200].id);expect((await store.getStateUpdateCurrentCoverage(scope))?.status).toBe("partial");
- for(const changed of [{ownerKey:"other"},{contractId:"other"},{appViewId:"other"},{date:"2026-10-28"},{targetEntityTypeId:"other"}])expect(await store.getStateUpdateCurrentCoverage({...scope,...changed})).toBeNull();
+ for(const changed of [{ownerKey:"org:other"},{contractId:"other"},{appViewId:"other"},{date:"2026-10-28"},{targetEntityTypeId:"other"}])expect(await store.getStateUpdateCurrentCoverage({...scope,...changed})).toBeNull();
 });
 
 it("rejects a late response attributed to another contract without publishing it",async()=>{
@@ -169,7 +170,7 @@ it("persists each current checkpoint but notifies availability only at existing 
   const proof=await store.getStateUpdateCurrentCoverage(scope);
   expect(proof).toMatchObject({status:"complete",totalSubjects:5,requestCount:3});
   await reopen();expect(await store.getStateUpdateCurrentCoverage(scope)).toEqual(proof);
-  expect(await store.getStateUpdateCurrentCoverage({...scope,ownerKey:"another-owner"})).toBeNull();
+  expect(await store.getStateUpdateCurrentCoverage({...scope,ownerKey:"org:another-owner"})).toBeNull();
   expect(await store.getStateUpdateCurrentCoverage({...scope,contractId:"another-contract"})).toBeNull();
  } finally {stop();}
 });
@@ -216,3 +217,7 @@ it("keeps failed subjects durable and publishes the failed batch without hiding 
  const proof=await store.getStateUpdateCurrentCoverage(scope);await reopen();expect(await store.getStateUpdateCurrentCoverage(scope)).toEqual(proof);
  expect(proof?.subjects[subjects[0].id].status).toBe("verified");expect(proof?.subjects[subjects[1].id].status).toBe("failed");expect(proof?.subjects[subjects[3].id].status).toBe("verified");
 });
+
+// This existing harness models a revision-capable records endpoint.
+const prewarmAssignedAppViewsOnce: typeof verified_prewarmAssignedAppViewsOnce = input => verified_prewarmAssignedAppViewsOnce({...input,api:revisionCapableRecordsFixture(input.api)});
+const refreshEntityRecordsCache: typeof verified_refreshEntityRecordsCache = input => verified_refreshEntityRecordsCache({...input,api:revisionCapableRecordsFixture(input.api)});

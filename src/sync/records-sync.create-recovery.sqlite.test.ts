@@ -427,8 +427,9 @@ describe("durable CREATE command with later local intent", () => {
     await db.runAsync("UPDATE pending_operations SET payload_json=? WHERE id=?", JSON.stringify(payload), row.id);
     const before = await state(); await expect(edit("B")).rejects.toThrow("envío anterior");
     expect(await state()).toEqual(before); await sync(server.api);
-    expect(server.api.createEntityRecord.mock.calls.map(call => call[3].values)).toEqual([{ value: "A" }, { value: "A" }]);
+    expect(server.api.createEntityRecord.mock.calls.map(call => call[3].values)).toEqual([{ value: "A" }]);
     expect(server.ledger.size).toBe(1);
+    expect(await state()).toMatchObject({ operations: [{ last_error_code: "CREATE_COMMAND_UNAVAILABLE" }], record: { syncStatus: "failed", values: { value: "A" } } });
   });
 
   it("fails closed for a malformed saved CREATE and never dispatches a different request key", async () => {

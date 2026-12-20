@@ -1,3 +1,4 @@
+import {syncCapabilitiesFixtureResponse} from "../test/sync-capabilities-fixture";
 // SQLite real on disk; API/credentials are synthetic doubles, not Core authentication.
 // @ts-expect-error Node types intentionally absent from Expo tsconfig.
 import { mkdtempSync, rmSync } from "node:fs";
@@ -60,13 +61,13 @@ it("a foreign refresh identity leaves A recoverable after reopen; A later accept
   const refreshed = credential("A", 2); await tokens().setSession({ accessToken: refreshed }); await tokens().setSessionOwnerKey(scope.ownerKey);
   const accepted: unknown[] = [], restored = await restoreSession(tokens(), { getMe: async () => { throw new OpcoNetworkError(); } }, store);
   expect(restored.status === "offline" && restored.snapshot?.ownerKey === scope.ownerKey).toBe(true);
-  const api = createOpcoApi({ apiUrl: "https://synthetic.invalid", fetcher: async (_url, init) => {
-    accepted.push(JSON.parse(String(init?.body))); return response({ record: { id: "remote-A", displayName: "pending-A", updatedAt: "2026-12-08T00:01:00.000Z", values: { value: "pending-A" } } });
+  const api = createOpcoApi({ apiUrl: "https://synthetic.invalid", fetcher: async (_url, init) => {const capability=syncCapabilitiesFixtureResponse(_url);if(capability)return capability;
+    accepted.push(JSON.parse(String(init?.body))); return response({ createReceiptVersion: 1, record: { id: "remote-A", displayName: "pending-A", updatedAt: "2026-12-08T00:01:00.000Z", values: { value: "pending-A" } } });
   } });
   const recovered = await syncPendingRecordsOnce({ api, store, ownerKey: scope.ownerKey, token: refreshed });
   const diagnostic = { result: recovered, errors: await db.getAllAsync("SELECT last_error_code FROM pending_operations"), attempts: accepted.length };
   expect(recovered.completed, JSON.stringify(diagnostic)).toBe(1);
-  expect(accepted).toEqual([expectedCommand]);
+  expect(accepted).toEqual([{...expectedCommand,createEvidenceAcceptance:["original-v1","identity-v1"]}]);
   expect(await originalCommands()).toEqual([]); await reopen(); expect(await originalCommands()).toEqual([]);
   expect((await store.getCachedRecord({ ...scope, recordId: "local-A" }))?.syncStatus).toBe("synced");
 });
