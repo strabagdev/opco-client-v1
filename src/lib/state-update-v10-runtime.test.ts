@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../test/attendance-capture-handler-context";
 import { copyAttendanceEntry, attendanceAttemptKey } from "../renderers/workflows/attendance/attendance-edit-command";
 import { attendanceEntryToStateUpdateEntry, attendanceEntryExtraValues } from "../renderers/workflows/attendance/attendance-workflow-logic";
 import { attendanceStateFields } from "./attendance-offline";
@@ -447,6 +448,7 @@ it("P2: A releases the real save handler after its durable receipt while B remai
   refreshLocalDayState:async()=>{},refreshRecordsSyncSummary:async()=>{},clearPersonFlow:()=>{c.draftRevisionRef.current++;c.selectedItem=null;}};
  const source=ts.createSourceFile("AttendanceWorkflow.tsx",readFileSync("src/renderers/workflows/attendance/AttendanceWorkflow.tsx","utf8"),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  let handler="",observer="";const visit=(node:ts.Node)=>{if(ts.isFunctionDeclaration(node)&&node.name?.text==="observeAttendanceIntentDelivery")observer=node.getText(source);if(ts.isFunctionDeclaration(node)&&node.name?.text==="saveEntry")handler=node.getText(source);ts.forEachChild(node,visit);};visit(source);expect(handler).not.toBe("");
+ withCaptureHandlerContext(c);
  const save=new Function(...Object.keys(c),ts.transpileModule(observer+";"+handler+";return saveEntry;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));
  const work=save({personRecordId:subject.id,statusOptionId:"absent",repetitionPolicy:"MULTIPLE"});
  try {

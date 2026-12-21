@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 // @ts-expect-error Node types are not part of the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -13,7 +14,7 @@ import { attendanceStateFields } from "../../../lib/attendance-offline";
 import { createOpcoApi, OpcoApiError } from "../../../lib/opco-api";
 import { workflowWriteMetadata } from "../../../lib/workflow-write-contract";
 
-const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const source = ts.createSourceFile("AttendanceWorkflow.tsx", readFileSync(process.env.ATTENDANCE_CAPTURE_SOURCE ?? `${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function actual(name: string, context: Record<string, unknown>) {
   context = {awaitAttendanceDelivery,subscribeLocalDatabaseCacheChanges:()=>()=>{},personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),...context};
   if(name!=="observeAttendanceIntentDelivery")context.observeAttendanceIntentDelivery=(...args:unknown[])=>{const r=actual("observeAttendanceIntentDelivery",context)(...args);if(r)(context.deliveries as Promise<void>[]).push(r);return r;};
@@ -25,7 +26,7 @@ function actual(name: string, context: Record<string, unknown>) {
   }
   visit(source);
   if (!body) throw Error(`Missing actual handler ${name}`);
-  return new Function(...Object.keys(context), ts.transpileModule(body, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), ts.transpileModule(body, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
 }
 const instant = "2026-11-24T09:10:11.092Z";
 const calendar = { version: 1 as const, timeZone: "America/Santiago", dayStart: "08:00", bands: [{ optionId: "a", start: "08:00", end: "20:00" }, { optionId: "b", start: "20:00", end: "08:00" }] };
@@ -79,7 +80,7 @@ function scopeEffect(c:Record<string,any>) {
  let callback="";
  const visit=(node:ts.Node)=>{if(ts.isCallExpression(node)&&node.expression.getText(source)==="useLayoutEffect"&&node.arguments[0]?.getText(source).includes("resolutionSessionRef.current"))callback=node.arguments[0].getText(source);ts.forEachChild(node,visit);};visit(source);
  if(!callback)throw Error("Missing actual session/scope retirement effect");
- return new Function(...Object.keys(c),ts.transpileModule(`return (${callback})();`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));
+ c = withCaptureHandlerContext(c); return new Function(...Object.keys(c),ts.transpileModule(`return (${callback})();`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));
 }
 async function savedWaiting(c:Record<string,any>) {
  const ack=deferred<void>();const entered=deferred<void>();c.syncPendingRecords.mockImplementation(()=>{entered.resolve();return ack.promise;});
@@ -233,4 +234,21 @@ it("ONE_PER_DAY: pending same person/date blocks a second command without touchi
  await actual('saveEntry',c)({personRecordId:'person',statusOptionId:'a',repetitionPolicy:'ONE_PER_DAY'});
  expect(c.definitionCache.getAttendanceDailyRecords).toHaveBeenCalledWith(expect.objectContaining({subjectRecordId:'person',date:c.date,ownerKey:c.ownerKey,contractId:c.selectedContractId,appViewId:c.appView.id}));
  expect(c.definitionCache.saveStateUpdateLocally).not.toHaveBeenCalled();expect(c.reportWriteFeedback).not.toHaveBeenCalled();expect(c.setError).toHaveBeenCalledWith(expect.stringContaining('intención pendiente'));expect(c.busy).toBe(false);
+});
+
+
+describe("provisional local search is not online write authority", () => {
+  it.each([false, true])("preserves an unverified selection without creating an intent (online=%s)", async online => {
+    const c = sessionFixture(); c.isOnline = online; c.localSearchPreview = true; vi.spyOn(c.api, "saveStateUpdateWorkflow");
+    await actual("saveEntry", c)(...entry(c));
+    expect(c.definitionCache.saveStateUpdateLocally).not.toHaveBeenCalled();
+    expect(c.api.saveStateUpdateWorkflow).not.toHaveBeenCalled();
+    expect(c.setSelectedItem).not.toHaveBeenCalled();
+  });
+});
+
+it("does not block an ordinary verified offline capture", async () => {
+  const c = sessionFixture(); c.isOnline = false; c.localSearchPreview = false;
+  await actual("saveEntry", c)(...entry(c));
+  expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
 });

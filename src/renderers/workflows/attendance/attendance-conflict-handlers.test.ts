@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -18,7 +19,7 @@ function handler(name: string, context: Record<string, unknown>) {
   visit(source);
   if (!declaration) throw new Error(`Renderer handler missing: ${name}`);
   const code = ts.transpileModule(declaration.getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(context), `${code}; return ${name};`)(...Object.values(context)) as (record: typeof selected) => Promise<void>;
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), `${code}; return ${name};`)(...Object.values(context)) as (record: typeof selected) => Promise<void>;
 }
 const selected = { localRecordId: "selected-attendance", conflictIdentity: "selected-snapshot-request", person: { id: "person", displayName: "Persona" },
   statusOptionId: "local", contextValues: {}, observation: null, conflictRemoteUpdatedAt: "remote-version" };

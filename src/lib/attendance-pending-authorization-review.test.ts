@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../test/attendance-capture-handler-context";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 import {captureWorkflowWriteCommand,workflowWriteMetadata,type WorkflowWriteContract} from "./workflow-write-contract";
 import {attendanceAttemptKey,attendanceCommandKey,attendanceContentChanged,attendanceEditContextValues,copyAttendanceEntry} from "../renderers/workflows/attendance/attendance-edit-command";
@@ -106,7 +107,7 @@ function handler(name: string, context: Record<string, unknown>) {
   visit(source);
   if (!declaration) throw new Error(`Renderer handler missing: ${name}`);
   const code = ts.transpileModule(declaration.getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(context), `${code}; return ${name};`)(...Object.values(context)) as (entry?: unknown) => Promise<void>;
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), `${code}; return ${name};`)(...Object.values(context)) as (entry?: unknown) => Promise<void>;
 }
 
 const scope={ownerKey:"synthetic:user",contractId:"contract",appViewId:"attendance",targetEntityTypeId:"attendance-entity",date:"2026-10-09"};

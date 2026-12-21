@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 // @ts-expect-error Node types are not part of the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -20,7 +21,7 @@ function handler(name: string, context: Record<string, unknown>) {
   function visit(node: ts.Node) { if (ts.isFunctionDeclaration(node) && node.name?.text === name) declaration = node; ts.forEachChild(node, visit); }
   visit(source);
   if (!declaration) throw Error(`Missing actual handler ${name}`);
-  return new Function(...Object.keys(context), ts.transpileModule(`${declaration.getText(source)};return ${name}`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), ts.transpileModule(`${declaration.getText(source)};return ${name}`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
 }
 const calendar: OperationalCalendar = { version: 1, timeZone: "America/Santiago", dayStart: "08:00", bands: [{ optionId: "a", start: "08:00", end: "20:00" }, { optionId: "b", start: "20:00", end: "08:00" }] };
 function fixture(policy = "MULTIPLE_WITH_WARNING", online = false) {

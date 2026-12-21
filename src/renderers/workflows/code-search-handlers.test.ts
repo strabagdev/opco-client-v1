@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../test/attendance-capture-handler-context";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -17,6 +18,7 @@ function actualHandler(kind: string, name: string, context: Record<string, unkno
  visit(source); if (!found) throw Error("Actual handler missing");
  const text = ts.isFunctionDeclaration(found) ? `${found.getText(source)};return ${name};` : `return ${found.getText(source)};`;
  const code = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+ context = withCaptureHandlerContext(context);
  return new Function(...Object.keys(context), code)(...Object.values(context)) as (...args: any[]) => any;
 }
 
@@ -39,7 +41,7 @@ describe.each(["attendance", "state-update"])("%s actual search input handler", 
 
 it("the actual Attendance read handler forwards the field to API/cache without calling writes", async () => {
  for (const online of [true, false]) {
-  const context = { calendar: undefined, authGeneration: 1, selectedContractId: "contract", ownerKey: "owner", token: "synthetic", isOnline: online, date: "2026-10-27", appView: { id: "view", config: { sourceEntityTypeId: "source", targetEntityTypeId: "target", statusFieldId: "status" } }, requestSequenceRef: { current: 1 }, beginSearchingRequest: vi.fn(() => 1), finishSearchingRequest: vi.fn(), setError: vi.fn(), setRefreshError: vi.fn(), setComparisonMetadataAvailable: vi.fn(), setPresentationDefinition: vi.fn(), setItems: vi.fn(), recordVisibleError: vi.fn(), clearVisibleError: vi.fn(), applyDayState: vi.fn(), refreshLocalDayState: vi.fn(), cacheAttendanceOnlineResponseInBackground: vi.fn(), stateUpdateItemToAttendanceItem: (item: unknown) => item,
+  const context = { calendar: undefined, authGeneration: 1, selectedContractId: "contract", ownerKey: "owner", token: "synthetic", isOnline: online, date: "2026-10-27", appView: { id: "view", config: { sourceEntityTypeId: "source", targetEntityTypeId: "target", statusFieldId: "status" } }, requestSequenceRef: { current: 1 }, beginSearchingRequest: vi.fn(() => 1), finishSearchingRequest: vi.fn(), setError: vi.fn(), setRefreshError: vi.fn(), setComparisonMetadataAvailable: vi.fn(), setPresentationDefinition: vi.fn(), setItems: vi.fn(), recordVisibleError: vi.fn(), clearVisibleError: vi.fn(), applyDayState: vi.fn(), applyAttendanceResponse: vi.fn(), refreshLocalDayState: vi.fn(), cacheAttendanceOnlineResponseInBackground: vi.fn(), stateUpdateItemToAttendanceItem: (item: unknown) => item,
    api: { isAuthSessionCurrent: (generation: number) => generation === 1, getAttendanceWorkflow: vi.fn(async () => ({ items: [] })) }, definitionCache: { searchStateUpdateSubjects: vi.fn(async () => []), getAppViewDefinition: vi.fn(async () => null) } };
   await actualHandler("attendance", "searchPeople", context)("TEST-PERSON-0001", "identifier-id");
   if (online) expect(context.api.getAttendanceWorkflow).toHaveBeenCalledExactlyOnceWith("synthetic", "contract", "view", { date: "2026-10-27", search: "TEST-PERSON-0001", searchFieldId: "identifier-id" });

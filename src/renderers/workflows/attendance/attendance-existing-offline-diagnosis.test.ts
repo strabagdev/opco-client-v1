@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 import { captureWorkflowWriteCommand, workflowWriteMetadata } from "../../../lib/workflow-write-contract";
 import {attendanceAttemptKey,attendanceCommandKey,attendanceContentChanged,copyAttendanceEntry} from "./attendance-edit-command";
 import {OpcoApiError} from "../../../lib/opco-api";
@@ -23,7 +24,7 @@ function handler(name: string, context: Record<string, unknown>) {
   visit(source);
   if (!declaration) throw new Error(`Renderer handler missing: ${name}`);
   const code = ts.transpileModule(declaration.getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(context), `${code}; return ${name};`)(...Object.values(context)) as (entry?: unknown) => Promise<void>;
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), `${code}; return ${name};`)(...Object.values(context)) as (entry?: unknown) => Promise<void>;
 }
 
 function context(online: boolean) {

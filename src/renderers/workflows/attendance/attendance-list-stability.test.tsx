@@ -1,3 +1,4 @@
+import { readAttendancePresentationBatch } from "./attendance-presentation-work";
 import { filterAttendanceDayGroups } from "./attendance-day-search";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { readFileSync } from "node:fs";
@@ -23,7 +24,7 @@ function mount() {
   const useEffect=(fn:()=>any,deps:any[])=>{const n=cursor++;if(!cells[n]||!same(cells[n].deps,deps)){const previous=cells[n];cells[n]={deps,cleanup:previous?.cleanup};effects.push(()=>{cells[n].cleanup?.();cells[n].cleanup=fn()})}};
   const Group=()=>null,Row=()=>null;
   const props:any={records:[record("one")],fields:[],statuses:[],scope:{ownerKey:"owner",contractId:"contract",appViewId:"view",targetEntityTypeId:"events",date:"2026-11-26"},store:{getCachedRecord:vi.fn(),getAttendanceDailyRecords:vi.fn()},grouped:true,isCurrent:()=>true};
-  const dep={filterAttendanceDayGroups,AttendanceDaySearchControl,React,revisionCanonical,subjectPresentationDiagnostic,useState,useRef,useEffect,useLayoutEffect:useEffect,View:"View",Text:"Text",s:{},AttendanceRecordGroup:Group,AttendanceRecordRow:Row,recordAttendanceLocalRead:vi.fn(),distinctAttendancePresentations,groupAttendancePresentations,
+  const dep={readAttendancePresentationBatch,filterAttendanceDayGroups,AttendanceDaySearchControl,React,revisionCanonical,subjectPresentationDiagnostic,useState,useRef,useEffect,useLayoutEffect:useEffect,View:"View",Text:"Text",s:{},AttendanceRecordGroup:Group,AttendanceRecordRow:Row,recordAttendanceLocalRead:vi.fn(),distinctAttendancePresentations,groupAttendancePresentations,
     readAttendancePresentedSubjects:vi.fn(async(...args:Parameters<typeof readAttendancePresentedSubjects>)=>{await gate;return args[2]}),loadAttendanceRecordPresentation:vi.fn(async(_s:any,_q:any,r:any)=>({record:r,reference:r.recordId,referenceKind:"local",serverId:r.serverId,fields:[],timestamps:[]}))};
   const fn=new Function(...Object.keys(dep),ts.transpileModule(node.getText(src).replace(/^export /,"" )+";return AttendanceRecordList;",{compilerOptions:{target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText)(...Object.values(dep));
   function render(){dirty=false;cursor=0;effects=[];value=fn(props);effects.forEach(f=>f())}

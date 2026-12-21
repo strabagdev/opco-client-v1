@@ -32,7 +32,7 @@ export type AttendanceRecordPresentation = {
   timestamps: { label: string; text: string }[];
   syncLabel?: string;
 };
-export type AttendancePresentationStore = Pick<LocalDatabase, "getCachedRecord" | "getAttendanceDailyRecords"> & Partial<Pick<LocalDatabase, "getSubjectPresentations">>;
+export type AttendancePresentationStore = Pick<LocalDatabase, "getCachedRecord" | "getAttendanceDailyRecords"> & Partial<Pick<LocalDatabase, "getSubjectPresentations" | "getCachedRecordBatch">>;
 /** One read batch through the existing hydrator; display data never changes record identity. */
 export async function readAttendancePresentedSubjects(store: AttendancePresentationStore, scope: AttendancePresentationScope,
   subjects: PresentedSubject[], config: unknown, metadata?: SubjectPresentationDefinition): Promise<PresentedSubject[]> {

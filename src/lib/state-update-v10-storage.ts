@@ -83,11 +83,60 @@ function compatibleConfiguration(stored: string, current: string) {
     return a[3] === null && a.slice(0, 3).every((value: unknown, index: number) => value === b[index]);
   } catch { return false; }
 }
-export async function stateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope): Promise<Envelope[]> {
+// This window belongs to one coordinated transaction view, never to a sync run or
+// a connection-wide cache. A different transaction/scope must use fresh reads.
+export type StateUpdateSnapshotReadWindow = {
+  db: SQLite.SQLiteDatabase;
+  scope: string;
+  values: Map<string, string | null>;
+  snapshots: Envelope[];
+};
+export async function readStateUpdateSnapshotWindow(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds: readonly string[]): Promise<StateUpdateSnapshotReadWindow> {
+  const window: StateUpdateSnapshotReadWindow = { db, scope: JSON.stringify(parts(scope)), values: new Map(), snapshots: [] };
+  window.snapshots = await selectStateUpdateSnapshots(db, scope, recordIds, window);
+  return window;
+}
+export async function stateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds?: readonly string[]): Promise<Envelope[]> {
+  return selectStateUpdateSnapshots(db, scope, recordIds);
+}
+async function selectStateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds?: readonly string[], window?: StateUpdateSnapshotReadWindow): Promise<Envelope[]> {
   const prefix = SNAPSHOT + JSON.stringify(parts(scope).slice(0, 4)).slice(0, -1) + ",";
-  const rows = await db.getAllAsync<{ key: string; value: string }>("SELECT key,value FROM app_metadata WHERE substr(key,1,length(?))=?", prefix, prefix);
+  const ids = recordIds ? [...new Set(recordIds)] : undefined;
+  if (ids?.length === 0) return [];
+  // A single-event refresh needs only that event's envelopes, not every historical
+  // value in the scope. Keep all compatible configuration representations: choosing
+  // just today's exact key plus one legacy alias would narrow the existing reader.
+  // The prefix ends in ASCII ','; '-' is its exclusive binary range successor.
+  // Guard malformed keys before JSON extraction and retain row order for the
+  // existing duplicate/configuration/freshness selection below. Full readers and
+  // destructive reconciliation still use the unbounded, unchanged path.
+  const bounded = ids && ids.length <= 200;
+  const remoteKeys = bounded && window ? ids.map(id => REMOTE + JSON.stringify([scope.ownerKey, scope.contractId, scope.targetEntityTypeId, id])) : [];
+  if (bounded && window) {
+    const legacy = JSON.parse(scope.configuration);
+    legacy[3] = null;
+    for (const id of ids) {
+      window.values.set(snapshotKey(scope, id), null);
+      window.values.set(snapshotKey({ ...scope, configuration: JSON.stringify(legacy) }, id), null);
+    }
+    for (const key of remoteKeys) window.values.set(key, null);
+  }
+  const selection = bounded
+    ? `key>=? AND key<? AND CASE WHEN json_valid(substr(key,?)) THEN json_extract(substr(key,?),'$[5]') IN (${ids.map(() => "?").join(",")}) ELSE 0 END`
+    : "";
+  const bindings = bounded ? [prefix, prefix.slice(0, -1) + "-", SNAPSHOT.length + 1, SNAPSHOT.length + 1, ...ids] : [];
+  const rows = bounded
+    ? await db.getAllAsync<{ key: string; value: string }>(
+      window
+        ? `SELECT key,value FROM (SELECT rowid AS position,key,value FROM app_metadata WHERE ${selection}
+           UNION ALL SELECT rowid AS position,key,value FROM app_metadata WHERE key IN (${remoteKeys.map(() => "?").join(",")})) ORDER BY position`
+        : `SELECT key,value FROM app_metadata WHERE ${selection} ORDER BY rowid`,
+      ...bindings, ...remoteKeys)
+    : await db.getAllAsync<{ key: string; value: string }>("SELECT key,value FROM app_metadata WHERE substr(key,1,length(?))=?", prefix, prefix);
   const found = new Map<string, Envelope>();
   for (const r of rows) {
+    if (window?.values.has(r.key)) window.values.set(r.key, r.value);
+    if (window && !r.key.startsWith(SNAPSHOT)) continue;
     try {
       const value = JSON.parse(r.value) as Envelope;
       const config = JSON.parse(r.key.slice(SNAPSHOT.length))[4] as string;
@@ -122,15 +171,65 @@ export async function stateUpdateVirtualRecord(db: SQLite.SQLiteDatabase, input:
   } catch { /* Unrecognized virtual identity is absent. */ }
   return null;
 }
+/** Resolve virtual physical references from one read-only transaction view. Keep
+ * first-envelope and exact-key fallback semantics of stateUpdateVirtualRecord. */
+export async function stateUpdateVirtualRecords(db: SQLite.SQLiteDatabase, input: {
+  ownerKey: string; contractId: string; entityTypeId: string; recordIds: readonly string[];
+}): Promise<Map<string, EntityRecordRow | null>> {
+  const requested = new Set(input.recordIds.filter(id => id.startsWith("state_update_snapshot_")));
+  const result = new Map<string, EntityRecordRow | null>();
+  if (!requested.size) return result;
+  const prefix = SNAPSHOT + JSON.stringify([input.ownerKey, input.contractId, input.entityTypeId]).slice(0, -1) + ",";
+  const rows = await db.getAllAsync<{key: string; value: string}>("SELECT key,value FROM app_metadata WHERE substr(key,1,length(?))=?", prefix, prefix);
+  const keys = new Map(rows.map(row => [row.key, row.value]));
+  for (const row of rows) {
+    try {
+      const value = JSON.parse(row.value) as Envelope;
+      if (value?.format === 1 && value.row && requested.has(value.row.local_id) && !result.has(value.row.local_id)) result.set(value.row.local_id, value.row);
+    } catch { /* Same malformed-cache exclusion as the individual resolver. */ }
+  }
+  for (const id of requested) {
+    if (result.has(id)) continue;
+    let selected: EntityRecordRow | null = null;
+    try {
+      const parts = JSON.parse(id.slice("state_update_snapshot_".length));
+      if (parts[0] === input.ownerKey && parts[1] === input.contractId && parts[2] === input.entityTypeId) {
+        const key = SNAPSHOT + JSON.stringify(parts);
+        // Unusual historical non-array keys are not covered by the prefix scan.
+        const cached = key.startsWith(prefix) ? (keys.has(key) ? JSON.parse(keys.get(key)!) as Envelope : null) : await read<Envelope>(db, key);
+        if (cached?.format === 1) selected = { ...cached.row, local_id: id };
+      }
+    } catch { /* An unrecognized virtual identity remains absent. */ }
+    result.set(id, selected);
+  }
+  return result;
+}
+
 export async function rememberStateUpdateRemote(db: SQLite.SQLiteDatabase, scope: StateUpdateScope, recordId: string) {
   const key = REMOTE + JSON.stringify([scope.ownerKey, scope.contractId, scope.targetEntityTypeId, recordId]);
   await db.runAsync("INSERT INTO app_metadata(key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING", key, JSON.stringify({ format: 1, recordId }));
 }
-export async function persistStateUpdateProjection(db: SQLite.SQLiteDatabase, scope: V10StateScope, row: EntityRecordRow, verified: boolean) {
+export async function persistStateUpdateProjection(db: SQLite.SQLiteDatabase, scope: V10StateScope, row: EntityRecordRow, verified: boolean, window?: StateUpdateSnapshotReadWindow) {
   const id = stateUpdateLogicalRemoteId(row);
   if (!id) throw new Error("El snapshot de estado no tiene identidad remota.");
-  await rememberStateUpdateRemote(db, scope, id);
-  const prior = await read<Envelope>(db, snapshotKey(scope, id));
+  const values = window?.db === db && window.scope === JSON.stringify(parts(scope)) ? window.values : undefined;
+  const take = (key: string) => {
+    const known = values?.has(key) ?? false;
+    const value = values?.get(key);
+    // Consume each proof once. A repeated write must observe the preceding write.
+    values?.delete(key);
+    return { known, value };
+  };
+  const remote = values ? take(REMOTE + JSON.stringify([scope.ownerKey, scope.contractId, scope.targetEntityTypeId, id])) : undefined;
+  const selectedPrior = values ? take(snapshotKey(scope, id)) : undefined;
+  // ON CONFLICT DO NOTHING changes nothing for any existing marker, including
+  // legacy values. Absence/unknown still executes the original durable insert.
+  if (!remote?.known || typeof remote.value !== "string") await rememberStateUpdateRemote(db, scope, id);
+  let prior: Envelope | null;
+  if (selectedPrior?.known) {
+    try { prior = selectedPrior.value ? JSON.parse(selectedPrior.value) as Envelope : null; }
+    catch { prior = null; }
+  } else prior = await read<Envelope>(db, snapshotKey(scope, id));
   // updatedAt resolves freshness of the SAME event, never selection of the workflow's current.
   if (prior?.format === 1 && Date.parse(prior.row.remote_updated_at ?? "") > Date.parse(row.remote_updated_at ?? "")) return;
   if (prior?.verified && !verified && prior.row.remote_updated_at === row.remote_updated_at) {
@@ -141,7 +240,10 @@ export async function persistStateUpdateProjection(db: SQLite.SQLiteDatabase, sc
   const configuration = JSON.parse(scope.configuration);
   if (verified && configuration[3] !== null) {
     configuration[3] = null;
-    await db.runAsync("DELETE FROM app_metadata WHERE key=?", snapshotKey({ ...scope, configuration: JSON.stringify(configuration) }, id));
+    const legacyKey = snapshotKey({ ...scope, configuration: JSON.stringify(configuration) }, id);
+    const selectedLegacy = values ? take(legacyKey) : undefined;
+    // Skip only a deletion proven to affect zero rows in this transaction.
+    if (!selectedLegacy?.known || selectedLegacy.value !== null) await db.runAsync("DELETE FROM app_metadata WHERE key=?", legacyKey);
   }
 }
 export async function persistStateUpdateAuthority(db: SQLite.SQLiteDatabase, scope: V10StateScope, subject: string, remoteId: string | null, verified: boolean, requiresCoverage = false) {

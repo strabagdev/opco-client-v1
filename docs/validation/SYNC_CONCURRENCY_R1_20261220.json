@@ -1,0 +1,6350 @@
+{
+  "stage": 2,
+  "scope": "R1",
+  "baseClient": "6de201a6e0ccb5d31c82eb2d25561be573e88531",
+  "coreUnchanged": "4fa0fa578e2844e2988a4ea471d9891991e5279e",
+  "committed": false,
+  "productionModified": false,
+  "runtimeAndGateHashes": {
+    "src/lib/local-db.ts": "9aa4ba2d264d63e4541f69e305d001a4e64eca152166109c14cabf48537bd28b",
+    "src/lib/state-update-v10-storage.ts": "d0c13f76036fd9221cdb4e174e31d2362c86bda6e9c04bd78f6b91645332e487",
+    "src/lib/state-update-prewarm-current-investigation.test.ts": "c1b86274ec888d2255337d7880e0e687be0386ca25a1b4ffeeed6b8ef7e92b03",
+    "package.json": "c7dd89be38244f6ee4abbaf6d4e7b1e2b5efaecd0ed473b5b95bb0e21d473925",
+    "package-lock.json": "ca1e8cee6c8f541a9cb6809f197a2f8ace92733d4968c15fa0477758660cc75f",
+    "vitest.config.mjs": "c1e384178f12fcc52d8a99e759d677c2db861e08cbc1043c639f97e5d71541b6"
+  },
+  "recovery": {
+    "branch": "perf/sync-concurrency-r1-20261220",
+    "base": "6de201a6e0ccb5d31c82eb2d25561be573e88531",
+    "patchSha256": "7be37eeee6f774c98cb3f8ecfc919994ac2446de231c467378c35ad6ee384c77",
+    "originalBackupAllFileHashesVerified": 23,
+    "runtimeAfterApplyMatchesOriginalR1": true,
+    "originalTestSha256": "c1b86274ec888d2255337d7880e0e687be0386ca25a1b4ffeeed6b8ef7e92b03",
+    "dependencyRealpath": "/home/dannysilver/dev2026/opco-client/.worktrees/sync-critical-rebuilt-20261218/node_modules",
+    "packageLockSha256": "ca1e8cee6c8f541a9cb6809f197a2f8ace92733d4968c15fa0477758660cc75f",
+    "V0": "/tmp/opco-r1-20261220/v0",
+    "V1": "/tmp/opco-r1-20261220/v1",
+    "runtimeFiles": [
+      "src/lib/local-db.ts",
+      "src/lib/state-update-v10-storage.ts"
+    ],
+    "schemaProtocolOutboxChange": false
+  },
+  "original30": {
+    "percentiles": "nearest rank; passed completions only, survivor bias when failures",
+    "tests": [
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "case": "A",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 236.71,
+        "successfulOnly": {
+          "p50": 3491.02,
+          "p95": 4327.54,
+          "p99": 4763.29,
+          "max": 4763.29
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "case": "B",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 400.1,
+        "successfulOnly": {
+          "p50": 3497.32,
+          "p95": 4505.98,
+          "p99": 4599.9,
+          "max": 4599.9
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "case": "A",
+        "attempts": 30,
+        "completedPassed": 0,
+        "timeouts": 30,
+        "failed": 30,
+        "failureRate": 1.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": null,
+        "successfulOnly": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "case": "B",
+        "attempts": 30,
+        "completedPassed": 0,
+        "timeouts": 30,
+        "failed": 30,
+        "failureRate": 1.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": null,
+        "successfulOnly": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "case": "A",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 2067.32,
+        "successfulOnly": {
+          "p50": 1382.33,
+          "p95": 2504.73,
+          "p99": 2932.68,
+          "max": 2932.68
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "case": "B",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 2529.15,
+        "successfulOnly": {
+          "p50": 1248.38,
+          "p95": 2032.94,
+          "p99": 2470.85,
+          "max": 2470.85
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "case": "A",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 213.33,
+        "successfulOnly": {
+          "p50": 3432.4,
+          "p95": 4535.83,
+          "p99": 4786.67,
+          "max": 4786.67
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "case": "B",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 85.26,
+        "successfulOnly": {
+          "p50": 3498.01,
+          "p95": 4348.45,
+          "p99": 4914.74,
+          "max": 4914.74
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "case": "A",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 3026.77,
+        "successfulOnly": {
+          "p50": 1333.46,
+          "p95": 1803.4,
+          "p99": 1973.23,
+          "max": 1973.23
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "case": "B",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 3056.06,
+        "successfulOnly": {
+          "p50": 1251.82,
+          "p95": 1887.01,
+          "p99": 1943.94,
+          "max": 1943.94
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "case": "A",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 1,
+        "minimumMarginAmongPassedMs": -50.49,
+        "successfulOnly": {
+          "p50": 3504.96,
+          "p95": 4477.02,
+          "p99": 5050.49,
+          "max": 5050.49
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "case": "B",
+        "attempts": 30,
+        "completedPassed": 30,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 497.35,
+        "successfulOnly": {
+          "p50": 3349.51,
+          "p95": 4325.01,
+          "p99": 4502.65,
+          "max": 4502.65
+        },
+        "censoredTimesExcluded": true
+      }
+    ],
+    "fileProcessResources": [
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 1,
+        "userCpuSeconds": 5.81,
+        "systemCpuSeconds": 1.51,
+        "maxRssKB": 308376.0,
+        "voluntarySwitches": 30284.0,
+        "involuntarySwitches": 79.0,
+        "processWallMs": 6716.371795999294
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 1,
+        "userCpuSeconds": 3.27,
+        "systemCpuSeconds": 0.83,
+        "maxRssKB": 302884.0,
+        "voluntarySwitches": 24994.0,
+        "involuntarySwitches": 7.0,
+        "processWallMs": 3732.840192002186
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 1,
+        "userCpuSeconds": 3.43,
+        "systemCpuSeconds": 0.76,
+        "maxRssKB": 302996.0,
+        "voluntarySwitches": 22262.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 3682.154376998369
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 2,
+        "userCpuSeconds": 8.56,
+        "systemCpuSeconds": 2.0,
+        "maxRssKB": 298300.0,
+        "voluntarySwitches": 30413.0,
+        "involuntarySwitches": 15.0,
+        "processWallMs": 9540.712703994359
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 2,
+        "userCpuSeconds": 4.34,
+        "systemCpuSeconds": 0.93,
+        "maxRssKB": 301988.0,
+        "voluntarySwitches": 22337.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 4891.8142069960595
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 2,
+        "userCpuSeconds": 4.61,
+        "systemCpuSeconds": 0.99,
+        "maxRssKB": 305104.0,
+        "voluntarySwitches": 24936.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 5193.430118000833
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 3,
+        "userCpuSeconds": 3.44,
+        "systemCpuSeconds": 0.91,
+        "maxRssKB": 304716.0,
+        "voluntarySwitches": 24892.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 3954.4232139960513
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 3,
+        "userCpuSeconds": 8.18,
+        "systemCpuSeconds": 1.88,
+        "maxRssKB": 310240.0,
+        "voluntarySwitches": 30181.0,
+        "involuntarySwitches": 25.0,
+        "processWallMs": 9217.358677997254
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 3,
+        "userCpuSeconds": 4.15,
+        "systemCpuSeconds": 1.15,
+        "maxRssKB": 300588.0,
+        "voluntarySwitches": 22189.0,
+        "involuntarySwitches": 6.0,
+        "processWallMs": 4755.316866998328
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 4,
+        "userCpuSeconds": 4.04,
+        "systemCpuSeconds": 0.89,
+        "maxRssKB": 299432.0,
+        "voluntarySwitches": 25045.0,
+        "involuntarySwitches": 14.0,
+        "processWallMs": 4494.922673002293
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 4,
+        "userCpuSeconds": 3.6,
+        "systemCpuSeconds": 0.81,
+        "maxRssKB": 310468.0,
+        "voluntarySwitches": 22329.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 3988.9495210009045
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 4,
+        "userCpuSeconds": 8.88,
+        "systemCpuSeconds": 2.11,
+        "maxRssKB": 304288.0,
+        "voluntarySwitches": 30225.0,
+        "involuntarySwitches": 25.0,
+        "processWallMs": 10082.493073998194
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 5,
+        "userCpuSeconds": 4.54,
+        "systemCpuSeconds": 1.07,
+        "maxRssKB": 293236.0,
+        "voluntarySwitches": 22106.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 5265.511010002228
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 5,
+        "userCpuSeconds": 8.16,
+        "systemCpuSeconds": 1.95,
+        "maxRssKB": 307268.0,
+        "voluntarySwitches": 30368.0,
+        "involuntarySwitches": 21.0,
+        "processWallMs": 9274.702321003133
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 5,
+        "userCpuSeconds": 4.4,
+        "systemCpuSeconds": 1.06,
+        "maxRssKB": 305148.0,
+        "voluntarySwitches": 25179.0,
+        "involuntarySwitches": 74.0,
+        "processWallMs": 5118.958235005266
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 6,
+        "userCpuSeconds": 4.97,
+        "systemCpuSeconds": 0.91,
+        "maxRssKB": 310092.0,
+        "voluntarySwitches": 22229.0,
+        "involuntarySwitches": 16.0,
+        "processWallMs": 5034.204849995149
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 6,
+        "userCpuSeconds": 3.89,
+        "systemCpuSeconds": 0.69,
+        "maxRssKB": 301912.0,
+        "voluntarySwitches": 25056.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 4067.232540000987
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 6,
+        "userCpuSeconds": 7.36,
+        "systemCpuSeconds": 1.87,
+        "maxRssKB": 291184.0,
+        "voluntarySwitches": 30483.0,
+        "involuntarySwitches": 18.0,
+        "processWallMs": 8476.384627996595
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 7,
+        "userCpuSeconds": 7.85,
+        "systemCpuSeconds": 2.06,
+        "maxRssKB": 313708.0,
+        "voluntarySwitches": 30927.0,
+        "involuntarySwitches": 49.0,
+        "processWallMs": 8981.062482002017
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 7,
+        "userCpuSeconds": 3.69,
+        "systemCpuSeconds": 0.84,
+        "maxRssKB": 298792.0,
+        "voluntarySwitches": 25093.0,
+        "involuntarySwitches": 71.0,
+        "processWallMs": 4148.856053005147
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 7,
+        "userCpuSeconds": 3.4,
+        "systemCpuSeconds": 0.68,
+        "maxRssKB": 309196.0,
+        "voluntarySwitches": 22416.0,
+        "involuntarySwitches": 7.0,
+        "processWallMs": 3660.9936649983865
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 8,
+        "userCpuSeconds": 6.25,
+        "systemCpuSeconds": 1.57,
+        "maxRssKB": 308752.0,
+        "voluntarySwitches": 29988.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 7302.314089996798
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 8,
+        "userCpuSeconds": 3.18,
+        "systemCpuSeconds": 0.62,
+        "maxRssKB": 292408.0,
+        "voluntarySwitches": 22238.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 3488.330877000408
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 8,
+        "userCpuSeconds": 3.37,
+        "systemCpuSeconds": 0.88,
+        "maxRssKB": 318408.0,
+        "voluntarySwitches": 25210.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 3946.579556002689
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 9,
+        "userCpuSeconds": 3.14,
+        "systemCpuSeconds": 0.8,
+        "maxRssKB": 297212.0,
+        "voluntarySwitches": 24919.0,
+        "involuntarySwitches": 7.0,
+        "processWallMs": 3736.4207970022107
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 9,
+        "userCpuSeconds": 8.86,
+        "systemCpuSeconds": 2.03,
+        "maxRssKB": 309776.0,
+        "voluntarySwitches": 30573.0,
+        "involuntarySwitches": 27.0,
+        "processWallMs": 10353.797044997918
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 9,
+        "userCpuSeconds": 3.53,
+        "systemCpuSeconds": 0.89,
+        "maxRssKB": 286436.0,
+        "voluntarySwitches": 22284.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 4090.566482998838
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 10,
+        "userCpuSeconds": 3.63,
+        "systemCpuSeconds": 0.94,
+        "maxRssKB": 297012.0,
+        "voluntarySwitches": 25100.0,
+        "involuntarySwitches": 5.0,
+        "processWallMs": 4253.4929840039695
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 10,
+        "userCpuSeconds": 3.57,
+        "systemCpuSeconds": 0.8,
+        "maxRssKB": 308792.0,
+        "voluntarySwitches": 22249.0,
+        "involuntarySwitches": 12.0,
+        "processWallMs": 3968.215715001861
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 10,
+        "userCpuSeconds": 7.03,
+        "systemCpuSeconds": 1.65,
+        "maxRssKB": 307480.0,
+        "voluntarySwitches": 30321.0,
+        "involuntarySwitches": 19.0,
+        "processWallMs": 8090.788950998103
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 11,
+        "userCpuSeconds": 4.14,
+        "systemCpuSeconds": 0.92,
+        "maxRssKB": 308952.0,
+        "voluntarySwitches": 22247.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 4700.910564999504
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 11,
+        "userCpuSeconds": 7.74,
+        "systemCpuSeconds": 1.81,
+        "maxRssKB": 286012.0,
+        "voluntarySwitches": 30668.0,
+        "involuntarySwitches": 81.0,
+        "processWallMs": 8466.031308998936
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 11,
+        "userCpuSeconds": 3.94,
+        "systemCpuSeconds": 0.97,
+        "maxRssKB": 305372.0,
+        "voluntarySwitches": 25057.0,
+        "involuntarySwitches": 8.0,
+        "processWallMs": 4268.286876002094
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 12,
+        "userCpuSeconds": 3.84,
+        "systemCpuSeconds": 0.76,
+        "maxRssKB": 295996.0,
+        "voluntarySwitches": 22268.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 4155.256522004493
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 12,
+        "userCpuSeconds": 3.36,
+        "systemCpuSeconds": 0.96,
+        "maxRssKB": 300596.0,
+        "voluntarySwitches": 25073.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 3941.5043350018095
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 12,
+        "userCpuSeconds": 6.78,
+        "systemCpuSeconds": 1.66,
+        "maxRssKB": 296152.0,
+        "voluntarySwitches": 30468.0,
+        "involuntarySwitches": 15.0,
+        "processWallMs": 7828.982340994116
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 13,
+        "userCpuSeconds": 6.97,
+        "systemCpuSeconds": 1.76,
+        "maxRssKB": 290716.0,
+        "voluntarySwitches": 30586.0,
+        "involuntarySwitches": 26.0,
+        "processWallMs": 8103.30553699896
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 13,
+        "userCpuSeconds": 3.66,
+        "systemCpuSeconds": 1.0,
+        "maxRssKB": 289272.0,
+        "voluntarySwitches": 25003.0,
+        "involuntarySwitches": 78.0,
+        "processWallMs": 4288.389861001633
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 13,
+        "userCpuSeconds": 3.65,
+        "systemCpuSeconds": 0.8,
+        "maxRssKB": 295848.0,
+        "voluntarySwitches": 22295.0,
+        "involuntarySwitches": 5.0,
+        "processWallMs": 4053.4518569984357
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 14,
+        "userCpuSeconds": 7.02,
+        "systemCpuSeconds": 1.68,
+        "maxRssKB": 301136.0,
+        "voluntarySwitches": 30638.0,
+        "involuntarySwitches": 20.0,
+        "processWallMs": 8021.046622998256
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 14,
+        "userCpuSeconds": 3.49,
+        "systemCpuSeconds": 0.82,
+        "maxRssKB": 302588.0,
+        "voluntarySwitches": 22343.0,
+        "involuntarySwitches": 8.0,
+        "processWallMs": 3837.8332260035677
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 14,
+        "userCpuSeconds": 3.53,
+        "systemCpuSeconds": 0.8,
+        "maxRssKB": 306176.0,
+        "voluntarySwitches": 24833.0,
+        "involuntarySwitches": 79.0,
+        "processWallMs": 3915.5220100001316
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 15,
+        "userCpuSeconds": 3.59,
+        "systemCpuSeconds": 0.81,
+        "maxRssKB": 308504.0,
+        "voluntarySwitches": 24986.0,
+        "involuntarySwitches": 16.0,
+        "processWallMs": 3977.8243340042536
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 15,
+        "userCpuSeconds": 7.93,
+        "systemCpuSeconds": 1.99,
+        "maxRssKB": 299268.0,
+        "voluntarySwitches": 30731.0,
+        "involuntarySwitches": 146.0,
+        "processWallMs": 8992.978099005995
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 15,
+        "userCpuSeconds": 3.7,
+        "systemCpuSeconds": 0.85,
+        "maxRssKB": 299832.0,
+        "voluntarySwitches": 22222.0,
+        "involuntarySwitches": 12.0,
+        "processWallMs": 4091.6906249985914
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 16,
+        "userCpuSeconds": 3.53,
+        "systemCpuSeconds": 0.81,
+        "maxRssKB": 293456.0,
+        "voluntarySwitches": 25012.0,
+        "involuntarySwitches": 6.0,
+        "processWallMs": 3952.9671229975065
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 16,
+        "userCpuSeconds": 3.65,
+        "systemCpuSeconds": 0.97,
+        "maxRssKB": 308016.0,
+        "voluntarySwitches": 22126.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 4256.880247005029
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 16,
+        "userCpuSeconds": 7.37,
+        "systemCpuSeconds": 2.04,
+        "maxRssKB": 306232.0,
+        "voluntarySwitches": 30231.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 9014.011268001923
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 17,
+        "userCpuSeconds": 3.46,
+        "systemCpuSeconds": 0.91,
+        "maxRssKB": 299948.0,
+        "voluntarySwitches": 22203.0,
+        "involuntarySwitches": 15.0,
+        "processWallMs": 4059.188309001911
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 17,
+        "userCpuSeconds": 7.09,
+        "systemCpuSeconds": 1.79,
+        "maxRssKB": 293480.0,
+        "voluntarySwitches": 30282.0,
+        "involuntarySwitches": 86.0,
+        "processWallMs": 8490.69429699739
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 17,
+        "userCpuSeconds": 5.71,
+        "systemCpuSeconds": 1.38,
+        "maxRssKB": 316096.0,
+        "voluntarySwitches": 25039.0,
+        "involuntarySwitches": 18.0,
+        "processWallMs": 6629.932659001497
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 18,
+        "userCpuSeconds": 3.16,
+        "systemCpuSeconds": 0.65,
+        "maxRssKB": 314516.0,
+        "voluntarySwitches": 22229.0,
+        "involuntarySwitches": 7.0,
+        "processWallMs": 3315.974141994957
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 18,
+        "userCpuSeconds": 3.19,
+        "systemCpuSeconds": 0.76,
+        "maxRssKB": 310524.0,
+        "voluntarySwitches": 24788.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 3548.0793270035065
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 18,
+        "userCpuSeconds": 6.66,
+        "systemCpuSeconds": 1.53,
+        "maxRssKB": 299660.0,
+        "voluntarySwitches": 30247.0,
+        "involuntarySwitches": 83.0,
+        "processWallMs": 7534.2856620045495
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 19,
+        "userCpuSeconds": 6.27,
+        "systemCpuSeconds": 1.49,
+        "maxRssKB": 308316.0,
+        "voluntarySwitches": 29944.0,
+        "involuntarySwitches": 78.0,
+        "processWallMs": 7102.976529000443
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 19,
+        "userCpuSeconds": 3.08,
+        "systemCpuSeconds": 0.78,
+        "maxRssKB": 305152.0,
+        "voluntarySwitches": 24796.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 3510.4379749973305
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 19,
+        "userCpuSeconds": 3.1,
+        "systemCpuSeconds": 0.75,
+        "maxRssKB": 314464.0,
+        "voluntarySwitches": 22316.0,
+        "involuntarySwitches": 78.0,
+        "processWallMs": 3454.6356900027604
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 20,
+        "userCpuSeconds": 6.23,
+        "systemCpuSeconds": 1.59,
+        "maxRssKB": 301780.0,
+        "voluntarySwitches": 29699.0,
+        "involuntarySwitches": 14.0,
+        "processWallMs": 7264.637127998867
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 20,
+        "userCpuSeconds": 3.28,
+        "systemCpuSeconds": 0.78,
+        "maxRssKB": 307712.0,
+        "voluntarySwitches": 22049.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 3662.839640994207
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 20,
+        "userCpuSeconds": 3.23,
+        "systemCpuSeconds": 0.68,
+        "maxRssKB": 303572.0,
+        "voluntarySwitches": 24856.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 3451.0276470027748
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 21,
+        "userCpuSeconds": 3.35,
+        "systemCpuSeconds": 0.92,
+        "maxRssKB": 303312.0,
+        "voluntarySwitches": 24962.0,
+        "involuntarySwitches": 6.0,
+        "processWallMs": 3997.2814089996973
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 21,
+        "userCpuSeconds": 7.15,
+        "systemCpuSeconds": 1.9,
+        "maxRssKB": 291712.0,
+        "voluntarySwitches": 30175.0,
+        "involuntarySwitches": 17.0,
+        "processWallMs": 8465.848610998364
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 21,
+        "userCpuSeconds": 4.01,
+        "systemCpuSeconds": 0.9,
+        "maxRssKB": 306508.0,
+        "voluntarySwitches": 22421.0,
+        "involuntarySwitches": 14.0,
+        "processWallMs": 4330.208088002109
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 22,
+        "userCpuSeconds": 4.84,
+        "systemCpuSeconds": 1.07,
+        "maxRssKB": 301100.0,
+        "voluntarySwitches": 25092.0,
+        "involuntarySwitches": 12.0,
+        "processWallMs": 5652.633261001029
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 22,
+        "userCpuSeconds": 4.23,
+        "systemCpuSeconds": 0.96,
+        "maxRssKB": 296968.0,
+        "voluntarySwitches": 22426.0,
+        "involuntarySwitches": 7.0,
+        "processWallMs": 4780.239396997786
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 22,
+        "userCpuSeconds": 7.35,
+        "systemCpuSeconds": 1.87,
+        "maxRssKB": 306500.0,
+        "voluntarySwitches": 30504.0,
+        "involuntarySwitches": 77.0,
+        "processWallMs": 8520.612754997273
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 23,
+        "userCpuSeconds": 3.56,
+        "systemCpuSeconds": 0.67,
+        "maxRssKB": 299168.0,
+        "voluntarySwitches": 22307.0,
+        "involuntarySwitches": 69.0,
+        "processWallMs": 3764.9603050012956
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 23,
+        "userCpuSeconds": 7.49,
+        "systemCpuSeconds": 1.8,
+        "maxRssKB": 301196.0,
+        "voluntarySwitches": 30184.0,
+        "involuntarySwitches": 19.0,
+        "processWallMs": 8757.799876999343
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 23,
+        "userCpuSeconds": 4.23,
+        "systemCpuSeconds": 1.02,
+        "maxRssKB": 314628.0,
+        "voluntarySwitches": 25036.0,
+        "involuntarySwitches": 17.0,
+        "processWallMs": 4675.273982997169
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 24,
+        "userCpuSeconds": 3.63,
+        "systemCpuSeconds": 0.86,
+        "maxRssKB": 305452.0,
+        "voluntarySwitches": 22179.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 4042.6559379993705
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 24,
+        "userCpuSeconds": 3.49,
+        "systemCpuSeconds": 0.82,
+        "maxRssKB": 300908.0,
+        "voluntarySwitches": 25000.0,
+        "involuntarySwitches": 6.0,
+        "processWallMs": 3912.545580002188
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 24,
+        "userCpuSeconds": 7.7,
+        "systemCpuSeconds": 1.99,
+        "maxRssKB": 304092.0,
+        "voluntarySwitches": 30268.0,
+        "involuntarySwitches": 87.0,
+        "processWallMs": 8968.483318996732
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 25,
+        "userCpuSeconds": 9.17,
+        "systemCpuSeconds": 2.34,
+        "maxRssKB": 296952.0,
+        "voluntarySwitches": 30712.0,
+        "involuntarySwitches": 91.0,
+        "processWallMs": 10761.475295999844
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 25,
+        "userCpuSeconds": 4.84,
+        "systemCpuSeconds": 1.24,
+        "maxRssKB": 307780.0,
+        "voluntarySwitches": 25075.0,
+        "involuntarySwitches": 89.0,
+        "processWallMs": 5632.070512001519
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 25,
+        "userCpuSeconds": 3.79,
+        "systemCpuSeconds": 0.9,
+        "maxRssKB": 298064.0,
+        "voluntarySwitches": 22291.0,
+        "involuntarySwitches": 12.0,
+        "processWallMs": 4264.093154997681
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 26,
+        "userCpuSeconds": 7.6,
+        "systemCpuSeconds": 1.85,
+        "maxRssKB": 292576.0,
+        "voluntarySwitches": 30452.0,
+        "involuntarySwitches": 21.0,
+        "processWallMs": 8651.491676995647
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 26,
+        "userCpuSeconds": 3.58,
+        "systemCpuSeconds": 0.66,
+        "maxRssKB": 301096.0,
+        "voluntarySwitches": 22050.0,
+        "involuntarySwitches": 12.0,
+        "processWallMs": 3782.3831959976815
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 26,
+        "userCpuSeconds": 4.01,
+        "systemCpuSeconds": 0.9,
+        "maxRssKB": 299092.0,
+        "voluntarySwitches": 25020.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 4637.327765994996
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 27,
+        "userCpuSeconds": 3.99,
+        "systemCpuSeconds": 0.88,
+        "maxRssKB": 305228.0,
+        "voluntarySwitches": 25087.0,
+        "involuntarySwitches": 79.0,
+        "processWallMs": 4500.799692999863
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 27,
+        "userCpuSeconds": 8.07,
+        "systemCpuSeconds": 1.89,
+        "maxRssKB": 297916.0,
+        "voluntarySwitches": 30713.0,
+        "involuntarySwitches": 88.0,
+        "processWallMs": 9202.58505599486
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 27,
+        "userCpuSeconds": 3.69,
+        "systemCpuSeconds": 0.79,
+        "maxRssKB": 305140.0,
+        "voluntarySwitches": 22338.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 4039.230923001014
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 28,
+        "userCpuSeconds": 3.58,
+        "systemCpuSeconds": 0.79,
+        "maxRssKB": 305648.0,
+        "voluntarySwitches": 24908.0,
+        "involuntarySwitches": 7.0,
+        "processWallMs": 3984.9517539987573
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 28,
+        "userCpuSeconds": 3.75,
+        "systemCpuSeconds": 0.77,
+        "maxRssKB": 306736.0,
+        "voluntarySwitches": 22189.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 4075.7346370010055
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 28,
+        "userCpuSeconds": 7.23,
+        "systemCpuSeconds": 1.8,
+        "maxRssKB": 290424.0,
+        "voluntarySwitches": 30258.0,
+        "involuntarySwitches": 23.0,
+        "processWallMs": 8533.157407000544
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 29,
+        "userCpuSeconds": 3.55,
+        "systemCpuSeconds": 0.92,
+        "maxRssKB": 293972.0,
+        "voluntarySwitches": 22072.0,
+        "involuntarySwitches": 10.0,
+        "processWallMs": 4140.125780002563
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 29,
+        "userCpuSeconds": 7.69,
+        "systemCpuSeconds": 1.69,
+        "maxRssKB": 294024.0,
+        "voluntarySwitches": 30085.0,
+        "involuntarySwitches": 87.0,
+        "processWallMs": 8675.180853999336
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 29,
+        "userCpuSeconds": 4.32,
+        "systemCpuSeconds": 1.02,
+        "maxRssKB": 296112.0,
+        "voluntarySwitches": 25118.0,
+        "involuntarySwitches": 16.0,
+        "processWallMs": 4676.71869800688
+      },
+      {
+        "variant": "V2",
+        "mode": "isolated",
+        "iteration": 30,
+        "userCpuSeconds": 4.27,
+        "systemCpuSeconds": 1.02,
+        "maxRssKB": 301468.0,
+        "voluntarySwitches": 22288.0,
+        "involuntarySwitches": 9.0,
+        "processWallMs": 4858.917591001955
+      },
+      {
+        "variant": "V1",
+        "mode": "isolated",
+        "iteration": 30,
+        "userCpuSeconds": 4.15,
+        "systemCpuSeconds": 0.98,
+        "maxRssKB": 294592.0,
+        "voluntarySwitches": 25075.0,
+        "involuntarySwitches": 11.0,
+        "processWallMs": 4751.329824001004
+      },
+      {
+        "variant": "V0",
+        "mode": "isolated",
+        "iteration": 30,
+        "userCpuSeconds": 7.43,
+        "systemCpuSeconds": 1.83,
+        "maxRssKB": 308732.0,
+        "voluntarySwitches": 30600.0,
+        "involuntarySwitches": 82.0,
+        "processWallMs": 8648.928914000862
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 1,
+        "userCpuSeconds": 10.93,
+        "systemCpuSeconds": 5.02,
+        "maxRssKB": 296764.0,
+        "voluntarySwitches": 16898.0,
+        "involuntarySwitches": 43.0,
+        "processWallMs": 14012.08708199556
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 1,
+        "userCpuSeconds": 10.18,
+        "systemCpuSeconds": 3.53,
+        "maxRssKB": 304120.0,
+        "voluntarySwitches": 24966.0,
+        "involuntarySwitches": 41.0,
+        "processWallMs": 12749.287974998879
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 1,
+        "userCpuSeconds": 8.42,
+        "systemCpuSeconds": 2.4,
+        "maxRssKB": 298352.0,
+        "voluntarySwitches": 22363.0,
+        "involuntarySwitches": 151.0,
+        "processWallMs": 10152.844385003846
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 2,
+        "userCpuSeconds": 10.78,
+        "systemCpuSeconds": 2.95,
+        "maxRssKB": 317268.0,
+        "voluntarySwitches": 23493.0,
+        "involuntarySwitches": 102.0,
+        "processWallMs": 12699.800734000746
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 2,
+        "userCpuSeconds": 8.73,
+        "systemCpuSeconds": 2.58,
+        "maxRssKB": 294284.0,
+        "voluntarySwitches": 22149.0,
+        "involuntarySwitches": 29.0,
+        "processWallMs": 11407.012908995966
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 2,
+        "userCpuSeconds": 7.6,
+        "systemCpuSeconds": 2.01,
+        "maxRssKB": 308356.0,
+        "voluntarySwitches": 25108.0,
+        "involuntarySwitches": 141.0,
+        "processWallMs": 9217.097984001157
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 3,
+        "userCpuSeconds": 8.36,
+        "systemCpuSeconds": 2.35,
+        "maxRssKB": 300156.0,
+        "voluntarySwitches": 25037.0,
+        "involuntarySwitches": 21.0,
+        "processWallMs": 10404.334819999349
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 3,
+        "userCpuSeconds": 11.3,
+        "systemCpuSeconds": 2.77,
+        "maxRssKB": 303476.0,
+        "voluntarySwitches": 24573.0,
+        "involuntarySwitches": 301.0,
+        "processWallMs": 13084.46807799919
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 3,
+        "userCpuSeconds": 6.3,
+        "systemCpuSeconds": 1.85,
+        "maxRssKB": 288060.0,
+        "voluntarySwitches": 22026.0,
+        "involuntarySwitches": 22.0,
+        "processWallMs": 7899.351091000426
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 4,
+        "userCpuSeconds": 9.39,
+        "systemCpuSeconds": 2.71,
+        "maxRssKB": 292272.0,
+        "voluntarySwitches": 25062.0,
+        "involuntarySwitches": 601.0,
+        "processWallMs": 11656.260755000403
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 4,
+        "userCpuSeconds": 8.97,
+        "systemCpuSeconds": 2.64,
+        "maxRssKB": 291360.0,
+        "voluntarySwitches": 22326.0,
+        "involuntarySwitches": 388.0,
+        "processWallMs": 11148.935868004628
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 4,
+        "userCpuSeconds": 12.17,
+        "systemCpuSeconds": 3.32,
+        "maxRssKB": 278316.0,
+        "voluntarySwitches": 24573.0,
+        "involuntarySwitches": 394.0,
+        "processWallMs": 13897.047386002669
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 5,
+        "userCpuSeconds": 10.52,
+        "systemCpuSeconds": 3.23,
+        "maxRssKB": 303720.0,
+        "voluntarySwitches": 22444.0,
+        "involuntarySwitches": 105.0,
+        "processWallMs": 12839.299810002558
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 5,
+        "userCpuSeconds": 11.57,
+        "systemCpuSeconds": 3.23,
+        "maxRssKB": 302596.0,
+        "voluntarySwitches": 22985.0,
+        "involuntarySwitches": 39.0,
+        "processWallMs": 13761.16393799748
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 5,
+        "userCpuSeconds": 8.54,
+        "systemCpuSeconds": 2.75,
+        "maxRssKB": 307424.0,
+        "voluntarySwitches": 24933.0,
+        "involuntarySwitches": 32.0,
+        "processWallMs": 11016.625709002255
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 6,
+        "userCpuSeconds": 8.28,
+        "systemCpuSeconds": 2.2,
+        "maxRssKB": 292584.0,
+        "voluntarySwitches": 22119.0,
+        "involuntarySwitches": 26.0,
+        "processWallMs": 10062.903083999117
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 6,
+        "userCpuSeconds": 7.24,
+        "systemCpuSeconds": 1.85,
+        "maxRssKB": 306728.0,
+        "voluntarySwitches": 24974.0,
+        "involuntarySwitches": 275.0,
+        "processWallMs": 9124.561867000011
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 6,
+        "userCpuSeconds": 10.42,
+        "systemCpuSeconds": 2.68,
+        "maxRssKB": 301244.0,
+        "voluntarySwitches": 21093.0,
+        "involuntarySwitches": 227.0,
+        "processWallMs": 12588.565261998156
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 7,
+        "userCpuSeconds": 11.51,
+        "systemCpuSeconds": 3.17,
+        "maxRssKB": 297636.0,
+        "voluntarySwitches": 23359.0,
+        "involuntarySwitches": 527.0,
+        "processWallMs": 13799.449013000412
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 7,
+        "userCpuSeconds": 7.93,
+        "systemCpuSeconds": 2.31,
+        "maxRssKB": 304744.0,
+        "voluntarySwitches": 24841.0,
+        "involuntarySwitches": 202.0,
+        "processWallMs": 9904.80208700319
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 7,
+        "userCpuSeconds": 7.31,
+        "systemCpuSeconds": 2.11,
+        "maxRssKB": 308288.0,
+        "voluntarySwitches": 22236.0,
+        "involuntarySwitches": 159.0,
+        "processWallMs": 9314.540644998488
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 8,
+        "userCpuSeconds": 11.41,
+        "systemCpuSeconds": 3.12,
+        "maxRssKB": 303808.0,
+        "voluntarySwitches": 22803.0,
+        "involuntarySwitches": 33.0,
+        "processWallMs": 13420.732389997283
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 8,
+        "userCpuSeconds": 7.92,
+        "systemCpuSeconds": 1.92,
+        "maxRssKB": 296704.0,
+        "voluntarySwitches": 22229.0,
+        "involuntarySwitches": 236.0,
+        "processWallMs": 9442.223213998659
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 8,
+        "userCpuSeconds": 9.07,
+        "systemCpuSeconds": 2.6,
+        "maxRssKB": 292780.0,
+        "voluntarySwitches": 25039.0,
+        "involuntarySwitches": 29.0,
+        "processWallMs": 11321.460498998931
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 9,
+        "userCpuSeconds": 7.79,
+        "systemCpuSeconds": 2.32,
+        "maxRssKB": 293824.0,
+        "voluntarySwitches": 24994.0,
+        "involuntarySwitches": 227.0,
+        "processWallMs": 9750.449949002359
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 9,
+        "userCpuSeconds": 11.12,
+        "systemCpuSeconds": 2.82,
+        "maxRssKB": 288288.0,
+        "voluntarySwitches": 23739.0,
+        "involuntarySwitches": 37.0,
+        "processWallMs": 13053.771506005432
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 9,
+        "userCpuSeconds": 8.18,
+        "systemCpuSeconds": 2.06,
+        "maxRssKB": 304308.0,
+        "voluntarySwitches": 22209.0,
+        "involuntarySwitches": 1273.0,
+        "processWallMs": 9938.903127003869
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 10,
+        "userCpuSeconds": 7.28,
+        "systemCpuSeconds": 1.89,
+        "maxRssKB": 299292.0,
+        "voluntarySwitches": 24948.0,
+        "involuntarySwitches": 1023.0,
+        "processWallMs": 8805.237640000996
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 10,
+        "userCpuSeconds": 6.77,
+        "systemCpuSeconds": 1.64,
+        "maxRssKB": 314996.0,
+        "voluntarySwitches": 22133.0,
+        "involuntarySwitches": 80.0,
+        "processWallMs": 8049.0397899993695
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 10,
+        "userCpuSeconds": 11.78,
+        "systemCpuSeconds": 2.98,
+        "maxRssKB": 286072.0,
+        "voluntarySwitches": 23406.0,
+        "involuntarySwitches": 294.0,
+        "processWallMs": 13479.017802004819
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 11,
+        "userCpuSeconds": 7.54,
+        "systemCpuSeconds": 2.12,
+        "maxRssKB": 309304.0,
+        "voluntarySwitches": 22119.0,
+        "involuntarySwitches": 164.0,
+        "processWallMs": 9501.663039998675
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 11,
+        "userCpuSeconds": 11.26,
+        "systemCpuSeconds": 3.07,
+        "maxRssKB": 296288.0,
+        "voluntarySwitches": 23672.0,
+        "involuntarySwitches": 848.0,
+        "processWallMs": 13089.635796997754
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 11,
+        "userCpuSeconds": 8.08,
+        "systemCpuSeconds": 2.01,
+        "maxRssKB": 302072.0,
+        "voluntarySwitches": 25040.0,
+        "involuntarySwitches": 757.0,
+        "processWallMs": 9695.618666999508
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 12,
+        "userCpuSeconds": 7.87,
+        "systemCpuSeconds": 2.04,
+        "maxRssKB": 293772.0,
+        "voluntarySwitches": 22243.0,
+        "involuntarySwitches": 344.0,
+        "processWallMs": 9557.621198000561
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 12,
+        "userCpuSeconds": 8.62,
+        "systemCpuSeconds": 2.4,
+        "maxRssKB": 291352.0,
+        "voluntarySwitches": 25178.0,
+        "involuntarySwitches": 84.0,
+        "processWallMs": 10796.968902999652
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 12,
+        "userCpuSeconds": 11.15,
+        "systemCpuSeconds": 2.98,
+        "maxRssKB": 294520.0,
+        "voluntarySwitches": 25248.0,
+        "involuntarySwitches": 34.0,
+        "processWallMs": 12880.073648004327
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 13,
+        "userCpuSeconds": 11.02,
+        "systemCpuSeconds": 3.0,
+        "maxRssKB": 320824.0,
+        "voluntarySwitches": 22943.0,
+        "involuntarySwitches": 30.0,
+        "processWallMs": 12674.064931998146
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 13,
+        "userCpuSeconds": 9.99,
+        "systemCpuSeconds": 3.23,
+        "maxRssKB": 300728.0,
+        "voluntarySwitches": 25203.0,
+        "involuntarySwitches": 202.0,
+        "processWallMs": 12421.304866002174
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 13,
+        "userCpuSeconds": 7.9,
+        "systemCpuSeconds": 1.95,
+        "maxRssKB": 308208.0,
+        "voluntarySwitches": 22260.0,
+        "involuntarySwitches": 258.0,
+        "processWallMs": 9549.532227996679
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 14,
+        "userCpuSeconds": 11.09,
+        "systemCpuSeconds": 2.97,
+        "maxRssKB": 311120.0,
+        "voluntarySwitches": 22826.0,
+        "involuntarySwitches": 165.0,
+        "processWallMs": 12905.040496996662
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 14,
+        "userCpuSeconds": 9.52,
+        "systemCpuSeconds": 2.55,
+        "maxRssKB": 305164.0,
+        "voluntarySwitches": 22198.0,
+        "involuntarySwitches": 357.0,
+        "processWallMs": 11203.68149800197
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 14,
+        "userCpuSeconds": 7.95,
+        "systemCpuSeconds": 2.33,
+        "maxRssKB": 313648.0,
+        "voluntarySwitches": 25061.0,
+        "involuntarySwitches": 112.0,
+        "processWallMs": 10162.319897004636
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 15,
+        "userCpuSeconds": 8.26,
+        "systemCpuSeconds": 2.1,
+        "maxRssKB": 294772.0,
+        "voluntarySwitches": 25097.0,
+        "involuntarySwitches": 893.0,
+        "processWallMs": 10137.280876995646
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 15,
+        "userCpuSeconds": 11.33,
+        "systemCpuSeconds": 2.81,
+        "maxRssKB": 296696.0,
+        "voluntarySwitches": 22854.0,
+        "involuntarySwitches": 30.0,
+        "processWallMs": 12987.173594003252
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 15,
+        "userCpuSeconds": 7.1,
+        "systemCpuSeconds": 1.68,
+        "maxRssKB": 310900.0,
+        "voluntarySwitches": 22091.0,
+        "involuntarySwitches": 185.0,
+        "processWallMs": 8454.326040999149
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 16,
+        "userCpuSeconds": 7.47,
+        "systemCpuSeconds": 2.11,
+        "maxRssKB": 298720.0,
+        "voluntarySwitches": 25003.0,
+        "involuntarySwitches": 15.0,
+        "processWallMs": 9200.680124005885
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 16,
+        "userCpuSeconds": 9.09,
+        "systemCpuSeconds": 2.49,
+        "maxRssKB": 300036.0,
+        "voluntarySwitches": 22270.0,
+        "involuntarySwitches": 34.0,
+        "processWallMs": 11188.909356002114
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 16,
+        "userCpuSeconds": 10.9,
+        "systemCpuSeconds": 2.71,
+        "maxRssKB": 310232.0,
+        "voluntarySwitches": 22805.0,
+        "involuntarySwitches": 549.0,
+        "processWallMs": 12518.510720998165
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 17,
+        "userCpuSeconds": 7.93,
+        "systemCpuSeconds": 2.03,
+        "maxRssKB": 316580.0,
+        "voluntarySwitches": 22071.0,
+        "involuntarySwitches": 24.0,
+        "processWallMs": 9416.157578998536
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 17,
+        "userCpuSeconds": 11.63,
+        "systemCpuSeconds": 2.68,
+        "maxRssKB": 295884.0,
+        "voluntarySwitches": 24322.0,
+        "involuntarySwitches": 772.0,
+        "processWallMs": 13034.775284999341
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 17,
+        "userCpuSeconds": 7.73,
+        "systemCpuSeconds": 1.83,
+        "maxRssKB": 303496.0,
+        "voluntarySwitches": 24826.0,
+        "involuntarySwitches": 167.0,
+        "processWallMs": 9142.809142998885
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 18,
+        "userCpuSeconds": 8.71,
+        "systemCpuSeconds": 2.38,
+        "maxRssKB": 297608.0,
+        "voluntarySwitches": 22364.0,
+        "involuntarySwitches": 35.0,
+        "processWallMs": 10714.966823004943
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 18,
+        "userCpuSeconds": 7.12,
+        "systemCpuSeconds": 1.94,
+        "maxRssKB": 294068.0,
+        "voluntarySwitches": 25051.0,
+        "involuntarySwitches": 283.0,
+        "processWallMs": 8355.035661006696
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 18,
+        "userCpuSeconds": 11.43,
+        "systemCpuSeconds": 3.28,
+        "maxRssKB": 294828.0,
+        "voluntarySwitches": 24404.0,
+        "involuntarySwitches": 226.0,
+        "processWallMs": 13408.405588001187
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 19,
+        "userCpuSeconds": 11.36,
+        "systemCpuSeconds": 2.95,
+        "maxRssKB": 297468.0,
+        "voluntarySwitches": 22877.0,
+        "involuntarySwitches": 39.0,
+        "processWallMs": 13249.407276998681
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 19,
+        "userCpuSeconds": 7.43,
+        "systemCpuSeconds": 2.2,
+        "maxRssKB": 302640.0,
+        "voluntarySwitches": 25127.0,
+        "involuntarySwitches": 23.0,
+        "processWallMs": 9285.249872002169
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 19,
+        "userCpuSeconds": 6.98,
+        "systemCpuSeconds": 1.92,
+        "maxRssKB": 302196.0,
+        "voluntarySwitches": 22186.0,
+        "involuntarySwitches": 346.0,
+        "processWallMs": 8625.281438995444
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 20,
+        "userCpuSeconds": 11.21,
+        "systemCpuSeconds": 2.87,
+        "maxRssKB": 303416.0,
+        "voluntarySwitches": 23183.0,
+        "involuntarySwitches": 526.0,
+        "processWallMs": 13028.307082997344
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 20,
+        "userCpuSeconds": 7.63,
+        "systemCpuSeconds": 1.67,
+        "maxRssKB": 292200.0,
+        "voluntarySwitches": 22239.0,
+        "involuntarySwitches": 149.0,
+        "processWallMs": 8846.146339004918
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 20,
+        "userCpuSeconds": 7.22,
+        "systemCpuSeconds": 2.01,
+        "maxRssKB": 307592.0,
+        "voluntarySwitches": 24910.0,
+        "involuntarySwitches": 127.0,
+        "processWallMs": 9171.25013799523
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 21,
+        "userCpuSeconds": 7.3,
+        "systemCpuSeconds": 1.73,
+        "maxRssKB": 289936.0,
+        "voluntarySwitches": 24939.0,
+        "involuntarySwitches": 99.0,
+        "processWallMs": 8613.885973994911
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 21,
+        "userCpuSeconds": 10.95,
+        "systemCpuSeconds": 2.62,
+        "maxRssKB": 304868.0,
+        "voluntarySwitches": 25055.0,
+        "involuntarySwitches": 464.0,
+        "processWallMs": 12602.999750997697
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 21,
+        "userCpuSeconds": 8.9,
+        "systemCpuSeconds": 2.37,
+        "maxRssKB": 299012.0,
+        "voluntarySwitches": 22392.0,
+        "involuntarySwitches": 116.0,
+        "processWallMs": 11034.29529099958
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 22,
+        "userCpuSeconds": 7.61,
+        "systemCpuSeconds": 1.91,
+        "maxRssKB": 302880.0,
+        "voluntarySwitches": 24967.0,
+        "involuntarySwitches": 25.0,
+        "processWallMs": 9259.690469996713
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 22,
+        "userCpuSeconds": 6.75,
+        "systemCpuSeconds": 1.51,
+        "maxRssKB": 304636.0,
+        "voluntarySwitches": 22141.0,
+        "involuntarySwitches": 35.0,
+        "processWallMs": 7894.122013000015
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 22,
+        "userCpuSeconds": 11.17,
+        "systemCpuSeconds": 2.99,
+        "maxRssKB": 293068.0,
+        "voluntarySwitches": 22987.0,
+        "involuntarySwitches": 269.0,
+        "processWallMs": 13111.511864997738
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 23,
+        "userCpuSeconds": 8.1,
+        "systemCpuSeconds": 2.03,
+        "maxRssKB": 306812.0,
+        "voluntarySwitches": 22040.0,
+        "involuntarySwitches": 224.0,
+        "processWallMs": 9994.017913006246
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 23,
+        "userCpuSeconds": 11.15,
+        "systemCpuSeconds": 3.15,
+        "maxRssKB": 306088.0,
+        "voluntarySwitches": 22387.0,
+        "involuntarySwitches": 235.0,
+        "processWallMs": 12995.709625000018
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 23,
+        "userCpuSeconds": 9.6,
+        "systemCpuSeconds": 2.77,
+        "maxRssKB": 278424.0,
+        "voluntarySwitches": 24826.0,
+        "involuntarySwitches": 1815.0,
+        "processWallMs": 11495.855331995699
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 24,
+        "userCpuSeconds": 7.45,
+        "systemCpuSeconds": 1.94,
+        "maxRssKB": 314244.0,
+        "voluntarySwitches": 22209.0,
+        "involuntarySwitches": 1197.0,
+        "processWallMs": 8950.720774999354
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 24,
+        "userCpuSeconds": 8.79,
+        "systemCpuSeconds": 2.53,
+        "maxRssKB": 293028.0,
+        "voluntarySwitches": 24962.0,
+        "involuntarySwitches": 95.0,
+        "processWallMs": 11014.951495002606
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 24,
+        "userCpuSeconds": 12.4,
+        "systemCpuSeconds": 3.4,
+        "maxRssKB": 305960.0,
+        "voluntarySwitches": 22523.0,
+        "involuntarySwitches": 384.0,
+        "processWallMs": 14384.521914995275
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 25,
+        "userCpuSeconds": 11.35,
+        "systemCpuSeconds": 2.82,
+        "maxRssKB": 303084.0,
+        "voluntarySwitches": 23919.0,
+        "involuntarySwitches": 195.0,
+        "processWallMs": 12977.80229300406
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 25,
+        "userCpuSeconds": 9.45,
+        "systemCpuSeconds": 2.64,
+        "maxRssKB": 299344.0,
+        "voluntarySwitches": 25169.0,
+        "involuntarySwitches": 550.0,
+        "processWallMs": 11403.892365000502
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 25,
+        "userCpuSeconds": 8.08,
+        "systemCpuSeconds": 1.92,
+        "maxRssKB": 292428.0,
+        "voluntarySwitches": 22092.0,
+        "involuntarySwitches": 287.0,
+        "processWallMs": 9341.473786000279
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 26,
+        "userCpuSeconds": 11.41,
+        "systemCpuSeconds": 2.88,
+        "maxRssKB": 305928.0,
+        "voluntarySwitches": 23315.0,
+        "involuntarySwitches": 305.0,
+        "processWallMs": 12995.358993000991
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 26,
+        "userCpuSeconds": 7.81,
+        "systemCpuSeconds": 1.95,
+        "maxRssKB": 277376.0,
+        "voluntarySwitches": 22256.0,
+        "involuntarySwitches": 81.0,
+        "processWallMs": 9263.910657005908
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 26,
+        "userCpuSeconds": 7.93,
+        "systemCpuSeconds": 2.1,
+        "maxRssKB": 301936.0,
+        "voluntarySwitches": 25164.0,
+        "involuntarySwitches": 145.0,
+        "processWallMs": 9525.000575005834
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 27,
+        "userCpuSeconds": 7.67,
+        "systemCpuSeconds": 2.13,
+        "maxRssKB": 298572.0,
+        "voluntarySwitches": 25083.0,
+        "involuntarySwitches": 24.0,
+        "processWallMs": 9350.055374998192
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 27,
+        "userCpuSeconds": 11.55,
+        "systemCpuSeconds": 2.83,
+        "maxRssKB": 311508.0,
+        "voluntarySwitches": 22662.0,
+        "involuntarySwitches": 104.0,
+        "processWallMs": 13323.36126199516
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 27,
+        "userCpuSeconds": 8.63,
+        "systemCpuSeconds": 2.19,
+        "maxRssKB": 310852.0,
+        "voluntarySwitches": 22387.0,
+        "involuntarySwitches": 97.0,
+        "processWallMs": 10566.560706000018
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 28,
+        "userCpuSeconds": 7.44,
+        "systemCpuSeconds": 2.08,
+        "maxRssKB": 298680.0,
+        "voluntarySwitches": 25039.0,
+        "involuntarySwitches": 35.0,
+        "processWallMs": 9166.309053005534
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 28,
+        "userCpuSeconds": 8.75,
+        "systemCpuSeconds": 2.34,
+        "maxRssKB": 277760.0,
+        "voluntarySwitches": 22325.0,
+        "involuntarySwitches": 95.0,
+        "processWallMs": 10826.284259004751
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 28,
+        "userCpuSeconds": 10.86,
+        "systemCpuSeconds": 2.89,
+        "maxRssKB": 303904.0,
+        "voluntarySwitches": 21610.0,
+        "involuntarySwitches": 175.0,
+        "processWallMs": 12967.620711002382
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 29,
+        "userCpuSeconds": 7.01,
+        "systemCpuSeconds": 1.68,
+        "maxRssKB": 313180.0,
+        "voluntarySwitches": 22283.0,
+        "involuntarySwitches": 92.0,
+        "processWallMs": 8458.029240005999
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 29,
+        "userCpuSeconds": 11.08,
+        "systemCpuSeconds": 2.95,
+        "maxRssKB": 295484.0,
+        "voluntarySwitches": 23350.0,
+        "involuntarySwitches": 228.0,
+        "processWallMs": 13035.025580000365
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 29,
+        "userCpuSeconds": 7.55,
+        "systemCpuSeconds": 1.97,
+        "maxRssKB": 303616.0,
+        "voluntarySwitches": 24742.0,
+        "involuntarySwitches": 302.0,
+        "processWallMs": 8945.566064001468
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 30,
+        "userCpuSeconds": 8.18,
+        "systemCpuSeconds": 2.08,
+        "maxRssKB": 310064.0,
+        "voluntarySwitches": 22173.0,
+        "involuntarySwitches": 259.0,
+        "processWallMs": 9842.865818995051
+      },
+      {
+        "variant": "V1",
+        "mode": "concurrent",
+        "iteration": 30,
+        "userCpuSeconds": 7.76,
+        "systemCpuSeconds": 2.27,
+        "maxRssKB": 305728.0,
+        "voluntarySwitches": 25057.0,
+        "involuntarySwitches": 83.0,
+        "processWallMs": 9818.44948700018
+      },
+      {
+        "variant": "V0",
+        "mode": "concurrent",
+        "iteration": 30,
+        "userCpuSeconds": 10.8,
+        "systemCpuSeconds": 2.65,
+        "maxRssKB": 316720.0,
+        "voluntarySwitches": 24655.0,
+        "involuntarySwitches": 27.0,
+        "processWallMs": 12525.214017005055
+      }
+    ]
+  },
+  "additional100": {
+    "percentiles": "nearest rank; passed completions only, survivor bias when failures",
+    "tests": [
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "case": "A",
+        "attempts": 100,
+        "completedPassed": 100,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 309.6,
+        "successfulOnly": {
+          "p50": 3239.22,
+          "p95": 4046.27,
+          "p99": 4420.0,
+          "max": 4690.4
+        },
+        "censoredTimesExcluded": true
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "case": "B",
+        "attempts": 100,
+        "completedPassed": 100,
+        "timeouts": 0,
+        "failed": 0,
+        "failureRate": 0.0,
+        "passedReportedDurationsAtOrOver5000": 0,
+        "minimumMarginAmongPassedMs": 278.8,
+        "successfulOnly": {
+          "p50": 3108.08,
+          "p95": 3896.9,
+          "p99": 4545.36,
+          "max": 4721.2
+        },
+        "censoredTimesExcluded": true
+      }
+    ],
+    "fileProcessResources": [
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 1,
+        "userCpuSeconds": 8.37,
+        "systemCpuSeconds": 2.43,
+        "maxRssKB": 292616.0,
+        "voluntarySwitches": 22168.0,
+        "involuntarySwitches": 154.0,
+        "processWallMs": 10375.547439994989
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 2,
+        "userCpuSeconds": 7.91,
+        "systemCpuSeconds": 2.07,
+        "maxRssKB": 299048.0,
+        "voluntarySwitches": 22356.0,
+        "involuntarySwitches": 92.0,
+        "processWallMs": 9715.84118699684
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 3,
+        "userCpuSeconds": 8.54,
+        "systemCpuSeconds": 2.03,
+        "maxRssKB": 301248.0,
+        "voluntarySwitches": 22326.0,
+        "involuntarySwitches": 92.0,
+        "processWallMs": 9563.290607999079
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 4,
+        "userCpuSeconds": 7.75,
+        "systemCpuSeconds": 2.06,
+        "maxRssKB": 308148.0,
+        "voluntarySwitches": 22370.0,
+        "involuntarySwitches": 108.0,
+        "processWallMs": 9641.369384000427
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 5,
+        "userCpuSeconds": 8.13,
+        "systemCpuSeconds": 2.56,
+        "maxRssKB": 293504.0,
+        "voluntarySwitches": 22223.0,
+        "involuntarySwitches": 26.0,
+        "processWallMs": 10147.555780997209
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 6,
+        "userCpuSeconds": 7.11,
+        "systemCpuSeconds": 1.71,
+        "maxRssKB": 309144.0,
+        "voluntarySwitches": 22233.0,
+        "involuntarySwitches": 263.0,
+        "processWallMs": 8459.896897998988
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 7,
+        "userCpuSeconds": 8.09,
+        "systemCpuSeconds": 2.26,
+        "maxRssKB": 308468.0,
+        "voluntarySwitches": 22328.0,
+        "involuntarySwitches": 566.0,
+        "processWallMs": 9911.508525001409
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 8,
+        "userCpuSeconds": 7.9,
+        "systemCpuSeconds": 1.89,
+        "maxRssKB": 299956.0,
+        "voluntarySwitches": 22196.0,
+        "involuntarySwitches": 151.0,
+        "processWallMs": 9271.594560996164
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 9,
+        "userCpuSeconds": 7.2,
+        "systemCpuSeconds": 1.71,
+        "maxRssKB": 308932.0,
+        "voluntarySwitches": 22319.0,
+        "involuntarySwitches": 31.0,
+        "processWallMs": 8623.52778299828
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 10,
+        "userCpuSeconds": 7.69,
+        "systemCpuSeconds": 1.95,
+        "maxRssKB": 311372.0,
+        "voluntarySwitches": 21964.0,
+        "involuntarySwitches": 22.0,
+        "processWallMs": 9153.623357997276
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 11,
+        "userCpuSeconds": 9.91,
+        "systemCpuSeconds": 2.57,
+        "maxRssKB": 305076.0,
+        "voluntarySwitches": 22122.0,
+        "involuntarySwitches": 95.0,
+        "processWallMs": 11775.377028003277
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 12,
+        "userCpuSeconds": 10.56,
+        "systemCpuSeconds": 2.91,
+        "maxRssKB": 296872.0,
+        "voluntarySwitches": 22467.0,
+        "involuntarySwitches": 636.0,
+        "processWallMs": 12439.805072004674
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 13,
+        "userCpuSeconds": 8.46,
+        "systemCpuSeconds": 2.24,
+        "maxRssKB": 297604.0,
+        "voluntarySwitches": 22255.0,
+        "involuntarySwitches": 1120.0,
+        "processWallMs": 9801.313759999175
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 14,
+        "userCpuSeconds": 8.89,
+        "systemCpuSeconds": 2.3,
+        "maxRssKB": 306296.0,
+        "voluntarySwitches": 22253.0,
+        "involuntarySwitches": 228.0,
+        "processWallMs": 10876.188945003378
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 15,
+        "userCpuSeconds": 9.42,
+        "systemCpuSeconds": 2.4,
+        "maxRssKB": 304108.0,
+        "voluntarySwitches": 22302.0,
+        "involuntarySwitches": 27.0,
+        "processWallMs": 10762.416583995218
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 16,
+        "userCpuSeconds": 8.9,
+        "systemCpuSeconds": 2.45,
+        "maxRssKB": 281488.0,
+        "voluntarySwitches": 22323.0,
+        "involuntarySwitches": 507.0,
+        "processWallMs": 10828.812150000886
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 17,
+        "userCpuSeconds": 8.88,
+        "systemCpuSeconds": 2.6,
+        "maxRssKB": 290304.0,
+        "voluntarySwitches": 22439.0,
+        "involuntarySwitches": 301.0,
+        "processWallMs": 11237.504699995043
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 18,
+        "userCpuSeconds": 7.39,
+        "systemCpuSeconds": 1.86,
+        "maxRssKB": 302816.0,
+        "voluntarySwitches": 22160.0,
+        "involuntarySwitches": 96.0,
+        "processWallMs": 8904.65883500292
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 19,
+        "userCpuSeconds": 8.06,
+        "systemCpuSeconds": 2.15,
+        "maxRssKB": 304724.0,
+        "voluntarySwitches": 22092.0,
+        "involuntarySwitches": 24.0,
+        "processWallMs": 9725.629410997499
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 20,
+        "userCpuSeconds": 9.94,
+        "systemCpuSeconds": 2.4,
+        "maxRssKB": 282112.0,
+        "voluntarySwitches": 22458.0,
+        "involuntarySwitches": 272.0,
+        "processWallMs": 11109.835932998976
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 21,
+        "userCpuSeconds": 7.76,
+        "systemCpuSeconds": 2.07,
+        "maxRssKB": 311100.0,
+        "voluntarySwitches": 22086.0,
+        "involuntarySwitches": 1700.0,
+        "processWallMs": 9509.356387003209
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 22,
+        "userCpuSeconds": 7.2,
+        "systemCpuSeconds": 1.6,
+        "maxRssKB": 301208.0,
+        "voluntarySwitches": 21871.0,
+        "involuntarySwitches": 1274.0,
+        "processWallMs": 8378.810718997556
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 23,
+        "userCpuSeconds": 5.94,
+        "systemCpuSeconds": 1.76,
+        "maxRssKB": 306564.0,
+        "voluntarySwitches": 22141.0,
+        "involuntarySwitches": 16.0,
+        "processWallMs": 7477.207144998829
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 24,
+        "userCpuSeconds": 7.93,
+        "systemCpuSeconds": 1.98,
+        "maxRssKB": 294664.0,
+        "voluntarySwitches": 22255.0,
+        "involuntarySwitches": 26.0,
+        "processWallMs": 9519.902528001694
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 25,
+        "userCpuSeconds": 7.26,
+        "systemCpuSeconds": 1.68,
+        "maxRssKB": 303816.0,
+        "voluntarySwitches": 22159.0,
+        "involuntarySwitches": 18.0,
+        "processWallMs": 8494.748183999036
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 26,
+        "userCpuSeconds": 7.04,
+        "systemCpuSeconds": 1.76,
+        "maxRssKB": 303484.0,
+        "voluntarySwitches": 22429.0,
+        "involuntarySwitches": 23.0,
+        "processWallMs": 8508.588372002123
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 27,
+        "userCpuSeconds": 7.73,
+        "systemCpuSeconds": 2.02,
+        "maxRssKB": 281540.0,
+        "voluntarySwitches": 22222.0,
+        "involuntarySwitches": 448.0,
+        "processWallMs": 9232.224667000992
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 28,
+        "userCpuSeconds": 7.84,
+        "systemCpuSeconds": 1.83,
+        "maxRssKB": 295492.0,
+        "voluntarySwitches": 22211.0,
+        "involuntarySwitches": 19.0,
+        "processWallMs": 9247.74869599787
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 29,
+        "userCpuSeconds": 8.85,
+        "systemCpuSeconds": 2.42,
+        "maxRssKB": 298268.0,
+        "voluntarySwitches": 22352.0,
+        "involuntarySwitches": 109.0,
+        "processWallMs": 10988.155357001233
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 30,
+        "userCpuSeconds": 8.19,
+        "systemCpuSeconds": 2.07,
+        "maxRssKB": 299356.0,
+        "voluntarySwitches": 22258.0,
+        "involuntarySwitches": 449.0,
+        "processWallMs": 9763.748802004557
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 31,
+        "userCpuSeconds": 7.41,
+        "systemCpuSeconds": 1.79,
+        "maxRssKB": 304636.0,
+        "voluntarySwitches": 22328.0,
+        "involuntarySwitches": 21.0,
+        "processWallMs": 8700.583044002997
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 32,
+        "userCpuSeconds": 6.19,
+        "systemCpuSeconds": 1.65,
+        "maxRssKB": 306576.0,
+        "voluntarySwitches": 22126.0,
+        "involuntarySwitches": 15.0,
+        "processWallMs": 7476.975272002164
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 33,
+        "userCpuSeconds": 7.21,
+        "systemCpuSeconds": 2.05,
+        "maxRssKB": 309076.0,
+        "voluntarySwitches": 22203.0,
+        "involuntarySwitches": 22.0,
+        "processWallMs": 8888.976325004478
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 34,
+        "userCpuSeconds": 8.49,
+        "systemCpuSeconds": 2.15,
+        "maxRssKB": 313276.0,
+        "voluntarySwitches": 22238.0,
+        "involuntarySwitches": 31.0,
+        "processWallMs": 10139.731426999788
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 35,
+        "userCpuSeconds": 8.05,
+        "systemCpuSeconds": 2.01,
+        "maxRssKB": 312620.0,
+        "voluntarySwitches": 22141.0,
+        "involuntarySwitches": 40.0,
+        "processWallMs": 9461.73325899872
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 36,
+        "userCpuSeconds": 7.5,
+        "systemCpuSeconds": 1.62,
+        "maxRssKB": 299204.0,
+        "voluntarySwitches": 22236.0,
+        "involuntarySwitches": 88.0,
+        "processWallMs": 8716.884800996922
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 37,
+        "userCpuSeconds": 8.99,
+        "systemCpuSeconds": 2.35,
+        "maxRssKB": 300192.0,
+        "voluntarySwitches": 22422.0,
+        "involuntarySwitches": 115.0,
+        "processWallMs": 10675.48523699952
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 38,
+        "userCpuSeconds": 8.24,
+        "systemCpuSeconds": 2.14,
+        "maxRssKB": 301952.0,
+        "voluntarySwitches": 22334.0,
+        "involuntarySwitches": 158.0,
+        "processWallMs": 9693.471991995466
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 39,
+        "userCpuSeconds": 8.96,
+        "systemCpuSeconds": 2.25,
+        "maxRssKB": 283044.0,
+        "voluntarySwitches": 22168.0,
+        "involuntarySwitches": 1503.0,
+        "processWallMs": 10651.725723997515
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 40,
+        "userCpuSeconds": 8.11,
+        "systemCpuSeconds": 2.19,
+        "maxRssKB": 304272.0,
+        "voluntarySwitches": 22318.0,
+        "involuntarySwitches": 34.0,
+        "processWallMs": 9835.235958998965
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 41,
+        "userCpuSeconds": 7.24,
+        "systemCpuSeconds": 1.78,
+        "maxRssKB": 299072.0,
+        "voluntarySwitches": 22215.0,
+        "involuntarySwitches": 16.0,
+        "processWallMs": 8441.437172004953
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 42,
+        "userCpuSeconds": 6.36,
+        "systemCpuSeconds": 1.72,
+        "maxRssKB": 309564.0,
+        "voluntarySwitches": 22072.0,
+        "involuntarySwitches": 22.0,
+        "processWallMs": 7841.532796002866
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 43,
+        "userCpuSeconds": 7.93,
+        "systemCpuSeconds": 2.18,
+        "maxRssKB": 309052.0,
+        "voluntarySwitches": 22290.0,
+        "involuntarySwitches": 329.0,
+        "processWallMs": 9804.301091004163
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 44,
+        "userCpuSeconds": 7.54,
+        "systemCpuSeconds": 1.65,
+        "maxRssKB": 295420.0,
+        "voluntarySwitches": 22038.0,
+        "involuntarySwitches": 89.0,
+        "processWallMs": 8750.977948999207
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 45,
+        "userCpuSeconds": 7.04,
+        "systemCpuSeconds": 1.75,
+        "maxRssKB": 309964.0,
+        "voluntarySwitches": 22207.0,
+        "involuntarySwitches": 264.0,
+        "processWallMs": 8436.447829997633
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 46,
+        "userCpuSeconds": 7.26,
+        "systemCpuSeconds": 1.71,
+        "maxRssKB": 301500.0,
+        "voluntarySwitches": 22272.0,
+        "involuntarySwitches": 88.0,
+        "processWallMs": 8790.312431003258
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 47,
+        "userCpuSeconds": 7.26,
+        "systemCpuSeconds": 1.64,
+        "maxRssKB": 310312.0,
+        "voluntarySwitches": 22161.0,
+        "involuntarySwitches": 24.0,
+        "processWallMs": 8663.552010002604
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 48,
+        "userCpuSeconds": 6.91,
+        "systemCpuSeconds": 1.83,
+        "maxRssKB": 311276.0,
+        "voluntarySwitches": 22218.0,
+        "involuntarySwitches": 242.0,
+        "processWallMs": 8652.4106700017
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 49,
+        "userCpuSeconds": 7.87,
+        "systemCpuSeconds": 1.95,
+        "maxRssKB": 307428.0,
+        "voluntarySwitches": 22150.0,
+        "involuntarySwitches": 219.0,
+        "processWallMs": 9230.321243994695
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 50,
+        "userCpuSeconds": 7.66,
+        "systemCpuSeconds": 2.14,
+        "maxRssKB": 295456.0,
+        "voluntarySwitches": 22372.0,
+        "involuntarySwitches": 87.0,
+        "processWallMs": 9353.686813999957
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 51,
+        "userCpuSeconds": 6.46,
+        "systemCpuSeconds": 1.53,
+        "maxRssKB": 304492.0,
+        "voluntarySwitches": 22075.0,
+        "involuntarySwitches": 83.0,
+        "processWallMs": 7534.399226999085
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 52,
+        "userCpuSeconds": 7.43,
+        "systemCpuSeconds": 2.06,
+        "maxRssKB": 303584.0,
+        "voluntarySwitches": 22134.0,
+        "involuntarySwitches": 18.0,
+        "processWallMs": 9004.604109002685
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 53,
+        "userCpuSeconds": 8.18,
+        "systemCpuSeconds": 2.2,
+        "maxRssKB": 299952.0,
+        "voluntarySwitches": 22099.0,
+        "involuntarySwitches": 882.0,
+        "processWallMs": 9702.381024995702
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 54,
+        "userCpuSeconds": 7.41,
+        "systemCpuSeconds": 1.82,
+        "maxRssKB": 308476.0,
+        "voluntarySwitches": 22098.0,
+        "involuntarySwitches": 97.0,
+        "processWallMs": 8971.426923002582
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 55,
+        "userCpuSeconds": 6.98,
+        "systemCpuSeconds": 1.65,
+        "maxRssKB": 308316.0,
+        "voluntarySwitches": 22031.0,
+        "involuntarySwitches": 19.0,
+        "processWallMs": 8235.897485996247
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 56,
+        "userCpuSeconds": 7.79,
+        "systemCpuSeconds": 1.96,
+        "maxRssKB": 304028.0,
+        "voluntarySwitches": 22291.0,
+        "involuntarySwitches": 108.0,
+        "processWallMs": 9416.915888999938
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 57,
+        "userCpuSeconds": 6.77,
+        "systemCpuSeconds": 1.7,
+        "maxRssKB": 307280.0,
+        "voluntarySwitches": 22166.0,
+        "involuntarySwitches": 23.0,
+        "processWallMs": 8227.994647000742
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 58,
+        "userCpuSeconds": 7.38,
+        "systemCpuSeconds": 1.71,
+        "maxRssKB": 305236.0,
+        "voluntarySwitches": 22183.0,
+        "involuntarySwitches": 147.0,
+        "processWallMs": 8892.232077996596
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 59,
+        "userCpuSeconds": 8.88,
+        "systemCpuSeconds": 2.37,
+        "maxRssKB": 285916.0,
+        "voluntarySwitches": 22053.0,
+        "involuntarySwitches": 877.0,
+        "processWallMs": 10802.729257004103
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 60,
+        "userCpuSeconds": 7.02,
+        "systemCpuSeconds": 1.71,
+        "maxRssKB": 296844.0,
+        "voluntarySwitches": 22137.0,
+        "involuntarySwitches": 86.0,
+        "processWallMs": 8017.769500002032
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 61,
+        "userCpuSeconds": 6.59,
+        "systemCpuSeconds": 1.79,
+        "maxRssKB": 313940.0,
+        "voluntarySwitches": 22107.0,
+        "involuntarySwitches": 147.0,
+        "processWallMs": 8001.458250000724
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 62,
+        "userCpuSeconds": 8.07,
+        "systemCpuSeconds": 1.98,
+        "maxRssKB": 306244.0,
+        "voluntarySwitches": 22285.0,
+        "involuntarySwitches": 154.0,
+        "processWallMs": 9600.851164999767
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 63,
+        "userCpuSeconds": 7.62,
+        "systemCpuSeconds": 1.79,
+        "maxRssKB": 295192.0,
+        "voluntarySwitches": 22354.0,
+        "involuntarySwitches": 1600.0,
+        "processWallMs": 9044.84122300346
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 64,
+        "userCpuSeconds": 7.26,
+        "systemCpuSeconds": 1.82,
+        "maxRssKB": 305104.0,
+        "voluntarySwitches": 22181.0,
+        "involuntarySwitches": 145.0,
+        "processWallMs": 8917.399167003168
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 65,
+        "userCpuSeconds": 7.03,
+        "systemCpuSeconds": 1.8,
+        "maxRssKB": 302532.0,
+        "voluntarySwitches": 22286.0,
+        "involuntarySwitches": 378.0,
+        "processWallMs": 8547.80356399715
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 66,
+        "userCpuSeconds": 6.91,
+        "systemCpuSeconds": 1.66,
+        "maxRssKB": 297532.0,
+        "voluntarySwitches": 22247.0,
+        "involuntarySwitches": 302.0,
+        "processWallMs": 8194.875778004644
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 67,
+        "userCpuSeconds": 7.19,
+        "systemCpuSeconds": 1.8,
+        "maxRssKB": 290576.0,
+        "voluntarySwitches": 22242.0,
+        "involuntarySwitches": 220.0,
+        "processWallMs": 8985.967541004356
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 68,
+        "userCpuSeconds": 6.75,
+        "systemCpuSeconds": 1.64,
+        "maxRssKB": 306024.0,
+        "voluntarySwitches": 22170.0,
+        "involuntarySwitches": 855.0,
+        "processWallMs": 8206.913314999838
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 69,
+        "userCpuSeconds": 7.21,
+        "systemCpuSeconds": 1.6,
+        "maxRssKB": 293736.0,
+        "voluntarySwitches": 22279.0,
+        "involuntarySwitches": 85.0,
+        "processWallMs": 8519.43429899984
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 70,
+        "userCpuSeconds": 6.55,
+        "systemCpuSeconds": 1.46,
+        "maxRssKB": 300684.0,
+        "voluntarySwitches": 22104.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 7813.108491005551
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 71,
+        "userCpuSeconds": 6.89,
+        "systemCpuSeconds": 1.68,
+        "maxRssKB": 304380.0,
+        "voluntarySwitches": 21989.0,
+        "involuntarySwitches": 768.0,
+        "processWallMs": 8294.446161999076
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 72,
+        "userCpuSeconds": 7.7,
+        "systemCpuSeconds": 2.01,
+        "maxRssKB": 300076.0,
+        "voluntarySwitches": 22183.0,
+        "involuntarySwitches": 189.0,
+        "processWallMs": 9454.289982000773
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 73,
+        "userCpuSeconds": 7.31,
+        "systemCpuSeconds": 1.65,
+        "maxRssKB": 311368.0,
+        "voluntarySwitches": 22081.0,
+        "involuntarySwitches": 79.0,
+        "processWallMs": 8713.18002899352
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 74,
+        "userCpuSeconds": 7.13,
+        "systemCpuSeconds": 1.74,
+        "maxRssKB": 305576.0,
+        "voluntarySwitches": 22270.0,
+        "involuntarySwitches": 82.0,
+        "processWallMs": 8647.265059000347
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 75,
+        "userCpuSeconds": 7.69,
+        "systemCpuSeconds": 1.9,
+        "maxRssKB": 299736.0,
+        "voluntarySwitches": 22318.0,
+        "involuntarySwitches": 148.0,
+        "processWallMs": 9249.188794005022
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 76,
+        "userCpuSeconds": 7.28,
+        "systemCpuSeconds": 1.81,
+        "maxRssKB": 312784.0,
+        "voluntarySwitches": 22085.0,
+        "involuntarySwitches": 105.0,
+        "processWallMs": 8950.17642800667
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 77,
+        "userCpuSeconds": 6.5,
+        "systemCpuSeconds": 1.6,
+        "maxRssKB": 307600.0,
+        "voluntarySwitches": 22152.0,
+        "involuntarySwitches": 16.0,
+        "processWallMs": 7795.871504997194
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 78,
+        "userCpuSeconds": 7.71,
+        "systemCpuSeconds": 1.66,
+        "maxRssKB": 308484.0,
+        "voluntarySwitches": 22230.0,
+        "involuntarySwitches": 1105.0,
+        "processWallMs": 9212.045387001126
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 79,
+        "userCpuSeconds": 6.63,
+        "systemCpuSeconds": 1.74,
+        "maxRssKB": 295588.0,
+        "voluntarySwitches": 22042.0,
+        "involuntarySwitches": 89.0,
+        "processWallMs": 7883.897709005396
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 80,
+        "userCpuSeconds": 7.06,
+        "systemCpuSeconds": 1.64,
+        "maxRssKB": 300856.0,
+        "voluntarySwitches": 22139.0,
+        "involuntarySwitches": 152.0,
+        "processWallMs": 8279.260535993672
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 81,
+        "userCpuSeconds": 8.44,
+        "systemCpuSeconds": 2.07,
+        "maxRssKB": 298896.0,
+        "voluntarySwitches": 22224.0,
+        "involuntarySwitches": 22.0,
+        "processWallMs": 10176.047542998276
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 82,
+        "userCpuSeconds": 7.61,
+        "systemCpuSeconds": 1.86,
+        "maxRssKB": 304764.0,
+        "voluntarySwitches": 22147.0,
+        "involuntarySwitches": 221.0,
+        "processWallMs": 9070.219079003436
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 83,
+        "userCpuSeconds": 6.64,
+        "systemCpuSeconds": 1.6,
+        "maxRssKB": 312912.0,
+        "voluntarySwitches": 22102.0,
+        "involuntarySwitches": 577.0,
+        "processWallMs": 8026.634702000592
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 84,
+        "userCpuSeconds": 6.85,
+        "systemCpuSeconds": 1.65,
+        "maxRssKB": 298984.0,
+        "voluntarySwitches": 22082.0,
+        "involuntarySwitches": 92.0,
+        "processWallMs": 8511.271089999354
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 85,
+        "userCpuSeconds": 7.1,
+        "systemCpuSeconds": 1.59,
+        "maxRssKB": 312400.0,
+        "voluntarySwitches": 22201.0,
+        "involuntarySwitches": 15.0,
+        "processWallMs": 8383.445683997707
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 86,
+        "userCpuSeconds": 6.98,
+        "systemCpuSeconds": 1.7,
+        "maxRssKB": 309160.0,
+        "voluntarySwitches": 22015.0,
+        "involuntarySwitches": 24.0,
+        "processWallMs": 8604.993092994846
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 87,
+        "userCpuSeconds": 6.95,
+        "systemCpuSeconds": 1.75,
+        "maxRssKB": 302900.0,
+        "voluntarySwitches": 22205.0,
+        "involuntarySwitches": 20.0,
+        "processWallMs": 8864.184370999283
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 88,
+        "userCpuSeconds": 7.54,
+        "systemCpuSeconds": 2.05,
+        "maxRssKB": 310260.0,
+        "voluntarySwitches": 22174.0,
+        "involuntarySwitches": 93.0,
+        "processWallMs": 9277.774088004662
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 89,
+        "userCpuSeconds": 7.72,
+        "systemCpuSeconds": 1.96,
+        "maxRssKB": 313712.0,
+        "voluntarySwitches": 22058.0,
+        "involuntarySwitches": 222.0,
+        "processWallMs": 9189.369636995252
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 90,
+        "userCpuSeconds": 7.16,
+        "systemCpuSeconds": 1.58,
+        "maxRssKB": 298300.0,
+        "voluntarySwitches": 22053.0,
+        "involuntarySwitches": 219.0,
+        "processWallMs": 8300.999856997805
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 91,
+        "userCpuSeconds": 7.76,
+        "systemCpuSeconds": 1.79,
+        "maxRssKB": 292928.0,
+        "voluntarySwitches": 22232.0,
+        "involuntarySwitches": 96.0,
+        "processWallMs": 9341.223970004648
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 92,
+        "userCpuSeconds": 6.7,
+        "systemCpuSeconds": 1.68,
+        "maxRssKB": 308528.0,
+        "voluntarySwitches": 22187.0,
+        "involuntarySwitches": 146.0,
+        "processWallMs": 8225.37882799952
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 93,
+        "userCpuSeconds": 6.54,
+        "systemCpuSeconds": 1.44,
+        "maxRssKB": 296564.0,
+        "voluntarySwitches": 21959.0,
+        "involuntarySwitches": 1483.0,
+        "processWallMs": 7528.637383002206
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 94,
+        "userCpuSeconds": 7.27,
+        "systemCpuSeconds": 1.6,
+        "maxRssKB": 305528.0,
+        "voluntarySwitches": 22099.0,
+        "involuntarySwitches": 17.0,
+        "processWallMs": 8793.31473899947
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 95,
+        "userCpuSeconds": 7.75,
+        "systemCpuSeconds": 1.7,
+        "maxRssKB": 298796.0,
+        "voluntarySwitches": 22261.0,
+        "involuntarySwitches": 23.0,
+        "processWallMs": 9148.273298000277
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 96,
+        "userCpuSeconds": 8.1,
+        "systemCpuSeconds": 2.25,
+        "maxRssKB": 300720.0,
+        "voluntarySwitches": 22310.0,
+        "involuntarySwitches": 149.0,
+        "processWallMs": 9957.9573230003
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 97,
+        "userCpuSeconds": 8.72,
+        "systemCpuSeconds": 2.09,
+        "maxRssKB": 273628.0,
+        "voluntarySwitches": 22156.0,
+        "involuntarySwitches": 168.0,
+        "processWallMs": 10117.587843997171
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 98,
+        "userCpuSeconds": 6.04,
+        "systemCpuSeconds": 1.42,
+        "maxRssKB": 307292.0,
+        "voluntarySwitches": 22128.0,
+        "involuntarySwitches": 24.0,
+        "processWallMs": 7010.78125499771
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 99,
+        "userCpuSeconds": 6.62,
+        "systemCpuSeconds": 1.61,
+        "maxRssKB": 311404.0,
+        "voluntarySwitches": 22185.0,
+        "involuntarySwitches": 13.0,
+        "processWallMs": 7919.85162999481
+      },
+      {
+        "variant": "V2",
+        "mode": "concurrent",
+        "iteration": 100,
+        "userCpuSeconds": 8.29,
+        "systemCpuSeconds": 2.28,
+        "maxRssKB": 307816.0,
+        "voluntarySwitches": 22375.0,
+        "involuntarySwitches": 27.0,
+        "processWallMs": 10088.913892999699
+      }
+    ]
+  },
+  "browserCanonical": [
+    {
+      "variant": "v0",
+      "mode": "isolated",
+      "scenario": "A",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 5680.740000002086,
+      "p95": 7187.155000001192,
+      "p99": 7638.839999996126,
+      "max": 7638.839999996126,
+      "completedOver5000NotTimeout": 28,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3987.0,
+      "sqliteMaxQueueWaitMsMedian": 180.84000000357628,
+      "sqliteMaxQueueWaitMsMax": 1642.3500000014901,
+      "cdpTaskDurationMsMedian": 1740.4775,
+      "jsHeapBytesMedian": 29086340.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v0",
+      "mode": "isolated",
+      "scenario": "B",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 5666.190000005066,
+      "p95": 6975.804999999702,
+      "p99": 7549.814999997616,
+      "max": 7549.814999997616,
+      "completedOver5000NotTimeout": 27,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 4016.0,
+      "sqliteMaxQueueWaitMsMedian": 231.44499999657273,
+      "sqliteMaxQueueWaitMsMax": 1519.1899999976158,
+      "cdpTaskDurationMsMedian": 1764.5945000000002,
+      "jsHeapBytesMedian": 28093294.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v0",
+      "mode": "concurrent",
+      "scenario": "A",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 14437.344999998808,
+      "p95": 17526.855000004172,
+      "p99": 18134.02499999851,
+      "max": 18134.02499999851,
+      "completedOver5000NotTimeout": 30,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3987.0,
+      "sqliteMaxQueueWaitMsMedian": 418.14000000059605,
+      "sqliteMaxQueueWaitMsMax": 1258.3850000053644,
+      "cdpTaskDurationMsMedian": 4234.541499999999,
+      "jsHeapBytesMedian": 41667580.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v0",
+      "mode": "concurrent",
+      "scenario": "B",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 14641.740000002086,
+      "p95": 16689.530000001192,
+      "p99": 17294.064999997616,
+      "max": 17294.064999997616,
+      "completedOver5000NotTimeout": 30,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 4016.0,
+      "sqliteMaxQueueWaitMsMedian": 382.7925000041723,
+      "sqliteMaxQueueWaitMsMax": 1315.1150000020862,
+      "cdpTaskDurationMsMedian": 4227.468000000001,
+      "jsHeapBytesMedian": 44295746.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v1",
+      "mode": "isolated",
+      "scenario": "A",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 4375.2900000065565,
+      "p95": 6609.409999996424,
+      "p99": 6891.755000002682,
+      "max": 6891.755000002682,
+      "completedOver5000NotTimeout": 6,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3935.0,
+      "sqliteMaxQueueWaitMsMedian": 59.377500001341105,
+      "sqliteMaxQueueWaitMsMax": 799.1449999958277,
+      "cdpTaskDurationMsMedian": 993.0935000000001,
+      "jsHeapBytesMedian": 25698496.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v1",
+      "mode": "isolated",
+      "scenario": "B",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 4499.539999999106,
+      "p95": 5930.285000003874,
+      "p99": 6183.629999995232,
+      "max": 6183.629999995232,
+      "completedOver5000NotTimeout": 8,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3964.0,
+      "sqliteMaxQueueWaitMsMedian": 53.64250000193715,
+      "sqliteMaxQueueWaitMsMax": 324.98499999940395,
+      "cdpTaskDurationMsMedian": 1029.859,
+      "jsHeapBytesMedian": 24089968.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v1",
+      "mode": "concurrent",
+      "scenario": "A",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 12324.454999998212,
+      "p95": 14768.535000003874,
+      "p99": 15253.625,
+      "max": 15253.625,
+      "completedOver5000NotTimeout": 30,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3935.0,
+      "sqliteMaxQueueWaitMsMedian": 346.9124999977648,
+      "sqliteMaxQueueWaitMsMax": 1191.7550000026822,
+      "cdpTaskDurationMsMedian": 2725.801,
+      "jsHeapBytesMedian": 25968830.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v1",
+      "mode": "concurrent",
+      "scenario": "B",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 12208.089999996126,
+      "p95": 14195.375,
+      "p99": 15065.839999996126,
+      "max": 15065.839999996126,
+      "completedOver5000NotTimeout": 30,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3964.0,
+      "sqliteMaxQueueWaitMsMedian": 376.13499999791384,
+      "sqliteMaxQueueWaitMsMax": 1302.5799999982119,
+      "cdpTaskDurationMsMedian": 2593.5895,
+      "jsHeapBytesMedian": 24474756.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v2",
+      "mode": "isolated",
+      "scenario": "A",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 4151.914999999106,
+      "p95": 5273.419999994338,
+      "p99": 5416.865000002086,
+      "max": 5416.865000002086,
+      "completedOver5000NotTimeout": 2,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3246.0,
+      "sqliteMaxQueueWaitMsMedian": 57.30750000104308,
+      "sqliteMaxQueueWaitMsMax": 1116.9800000041723,
+      "cdpTaskDurationMsMedian": 910.816,
+      "jsHeapBytesMedian": 23389652.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v2",
+      "mode": "isolated",
+      "scenario": "B",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 4293.27499999851,
+      "p95": 5202.159999996424,
+      "p99": 5432.189999997616,
+      "max": 5432.189999997616,
+      "completedOver5000NotTimeout": 6,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3278.0,
+      "sqliteMaxQueueWaitMsMedian": 61.582499999552965,
+      "sqliteMaxQueueWaitMsMax": 985.7299999967217,
+      "cdpTaskDurationMsMedian": 951.7460000000001,
+      "jsHeapBytesMedian": 26580496.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v2",
+      "mode": "concurrent",
+      "scenario": "A",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 11054.515000000596,
+      "p95": 13121.22500000149,
+      "p99": 13242.890000000596,
+      "max": 13242.890000000596,
+      "completedOver5000NotTimeout": 30,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3246.0,
+      "sqliteMaxQueueWaitMsMedian": 197.53749999776483,
+      "sqliteMaxQueueWaitMsMax": 1014.0949999988079,
+      "cdpTaskDurationMsMedian": 2361.107,
+      "jsHeapBytesMedian": 23441982.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    },
+    {
+      "variant": "v2",
+      "mode": "concurrent",
+      "scenario": "B",
+      "attempts": 30,
+      "completed": 30,
+      "failed": 0,
+      "p50": 11427.294999994338,
+      "p95": 14028.894999995828,
+      "p99": 14918.239999994636,
+      "max": 14918.239999994636,
+      "completedOver5000NotTimeout": 30,
+      "originalTests": false,
+      "uncensored": true,
+      "sqlCallsMedian": 3278.0,
+      "sqliteMaxQueueWaitMsMedian": 210.8674999959767,
+      "sqliteMaxQueueWaitMsMax": 1256.8699999973178,
+      "cdpTaskDurationMsMedian": 2411.1735,
+      "jsHeapBytesMedian": 26603174.0,
+      "sqliteVersions": [
+        "3.50.3"
+      ],
+      "errors": 0
+    }
+  ],
+  "browserStress": [
+    {
+      "completed": true,
+      "subjects": 1000,
+      "events": 217,
+      "elapsedMs": 81087,
+      "pending": 1,
+      "errors": [],
+      "cpu": null,
+      "variant": "v0"
+    },
+    {
+      "completed": true,
+      "subjects": 1000,
+      "events": 217,
+      "elapsedMs": 55348.285000003874,
+      "pending": 1,
+      "errors": [],
+      "cpu": null,
+      "variant": "v1"
+    },
+    {
+      "completed": true,
+      "subjects": 1000,
+      "events": 217,
+      "elapsedMs": 55840.58499999344,
+      "pending": 1,
+      "errors": [],
+      "cpu": null,
+      "variant": "v2"
+    }
+  ],
+  "operator": null,
+  "exactPhasePressure": [
+    {
+      "variant": "v0",
+      "phase": "catalog",
+      "allVerifiedPhaseHits": true,
+      "commit": {
+        "n": 6,
+        "p50": 294.0300000011921,
+        "p95": 611.8299999982119,
+        "p99": 611.8299999982119,
+        "max": 611.8299999982119
+      },
+      "next": {
+        "n": 6,
+        "p50": 10.064999997615814,
+        "p95": 13.064999997615814,
+        "p99": 13.064999997615814,
+        "max": 13.064999997615814
+      },
+      "coordinatorWait": {
+        "n": 6,
+        "p50": 265.4350000023842,
+        "p95": 575.6050000041723,
+        "p99": 575.6050000041723,
+        "max": 575.6050000041723
+      },
+      "transactionExecution": {
+        "n": 6,
+        "p50": 14.174999997019768,
+        "p95": 21.339999996125698,
+        "p99": 21.339999996125698,
+        "max": 21.339999996125698
+      }
+    },
+    {
+      "variant": "v1",
+      "phase": "catalog",
+      "allVerifiedPhaseHits": true,
+      "commit": {
+        "n": 6,
+        "p50": 273.28999999910593,
+        "p95": 685.0400000065565,
+        "p99": 685.0400000065565,
+        "max": 685.0400000065565
+      },
+      "next": {
+        "n": 6,
+        "p50": 9.594999998807907,
+        "p95": 13.139999993145466,
+        "p99": 13.139999993145466,
+        "max": 13.139999993145466
+      },
+      "coordinatorWait": {
+        "n": 6,
+        "p50": 247.69500000029802,
+        "p95": 632.4400000050664,
+        "p99": 632.4400000050664,
+        "max": 632.4400000050664
+      },
+      "transactionExecution": {
+        "n": 6,
+        "p50": 13.185000002384186,
+        "p95": 29.309999994933605,
+        "p99": 29.309999994933605,
+        "max": 29.309999994933605
+      }
+    },
+    {
+      "variant": "v2",
+      "phase": "catalog",
+      "allVerifiedPhaseHits": true,
+      "commit": {
+        "n": 6,
+        "p50": 280.6350000053644,
+        "p95": 340.41499999910593,
+        "p99": 340.41499999910593,
+        "max": 340.41499999910593
+      },
+      "next": {
+        "n": 6,
+        "p50": 9.865000002086163,
+        "p95": 12.240000002086163,
+        "p99": 12.240000002086163,
+        "max": 12.240000002086163
+      },
+      "coordinatorWait": {
+        "n": 6,
+        "p50": 253.54500000178814,
+        "p95": 316.78999999910593,
+        "p99": 316.78999999910593,
+        "max": 316.78999999910593
+      },
+      "transactionExecution": {
+        "n": 6,
+        "p50": 12.755000002682209,
+        "p95": 17.03499999642372,
+        "p99": 17.03499999642372,
+        "max": 17.03499999642372
+      }
+    },
+    {
+      "variant": "v0",
+      "phase": "state",
+      "allVerifiedPhaseHits": true,
+      "commit": {
+        "n": 6,
+        "p50": 110.23499999940395,
+        "p95": 169.625,
+        "p99": 169.625,
+        "max": 169.625
+      },
+      "next": {
+        "n": 6,
+        "p50": 9.324999995529652,
+        "p95": 12.405000001192093,
+        "p99": 12.405000001192093,
+        "max": 12.405000001192093
+      },
+      "coordinatorWait": {
+        "n": 6,
+        "p50": 90.02499999850988,
+        "p95": 136.78999999910593,
+        "p99": 136.78999999910593,
+        "max": 136.78999999910593
+      },
+      "transactionExecution": {
+        "n": 6,
+        "p50": 10.174999997019768,
+        "p95": 16.660000003874302,
+        "p99": 16.660000003874302,
+        "max": 16.660000003874302
+      }
+    },
+    {
+      "variant": "v1",
+      "phase": "state",
+      "allVerifiedPhaseHits": true,
+      "commit": {
+        "n": 6,
+        "p50": 108.80499999970198,
+        "p95": 166.57999999821186,
+        "p99": 166.57999999821186,
+        "max": 166.57999999821186
+      },
+      "next": {
+        "n": 6,
+        "p50": 10.264999993145466,
+        "p95": 11.369999997317791,
+        "p99": 11.369999997317791,
+        "max": 11.369999997317791
+      },
+      "coordinatorWait": {
+        "n": 6,
+        "p50": 83.49000000208616,
+        "p95": 139.01500000059605,
+        "p99": 139.01500000059605,
+        "max": 139.01500000059605
+      },
+      "transactionExecution": {
+        "n": 6,
+        "p50": 11.725000001490116,
+        "p95": 16.16499999910593,
+        "p99": 16.16499999910593,
+        "max": 16.16499999910593
+      }
+    },
+    {
+      "variant": "v2",
+      "phase": "state",
+      "allVerifiedPhaseHits": true,
+      "commit": {
+        "n": 6,
+        "p50": 81.5,
+        "p95": 106.16499999910593,
+        "p99": 106.16499999910593,
+        "max": 106.16499999910593
+      },
+      "next": {
+        "n": 6,
+        "p50": 9.355000004172325,
+        "p95": 13.839999996125698,
+        "p99": 13.839999996125698,
+        "max": 13.839999996125698
+      },
+      "coordinatorWait": {
+        "n": 6,
+        "p50": 59.44500000029802,
+        "p95": 73.90999999642372,
+        "p99": 73.90999999642372,
+        "max": 73.90999999642372
+      },
+      "transactionExecution": {
+        "n": 6,
+        "p50": 11.780000001192093,
+        "p95": 18.490000002086163,
+        "p99": 18.490000002086163,
+        "max": 18.490000002086163
+      }
+    }
+  ],
+  "pressurePassed": true,
+  "pressureCounts": [
+    {
+      "variant": "v0",
+      "intents": 12,
+      "matchingRemoteRecords": 12,
+      "matchingReceipts": 12,
+      "pending": 0,
+      "integrity": "ok"
+    },
+    {
+      "variant": "v1",
+      "intents": 12,
+      "matchingRemoteRecords": 12,
+      "matchingReceipts": 12,
+      "pending": 0,
+      "integrity": "ok"
+    },
+    {
+      "variant": "v2",
+      "intents": 12,
+      "matchingRemoteRecords": 12,
+      "matchingReceipts": 12,
+      "pending": 0,
+      "integrity": "ok"
+    }
+  ],
+  "operationalRecovery": [],
+  "operatorCompleted": null,
+  "twoDevices": {
+    "passed": true,
+    "independentProfiles": 2,
+    "clientVariants": [
+      "v0",
+      "v2"
+    ],
+    "tabsPerProfile": 1,
+    "localIntentAndKeyPreserved": true,
+    "originalBasePreserved": true,
+    "legitimateConflictsPending": 1,
+    "remoteUnchangedByConflict": true,
+    "observedExecutables": {
+      "aResources": [
+        "http://localhost:25730/_expo/static/js/web/entry-e49e824fd7fc497730206754c638f25e.js"
+      ],
+      "bResources": [
+        "http://localhost:25730/_expo/static/js/web/entry-cb2be7fc13ba6f7292efe06b54f151ae.js"
+      ]
+    }
+  },
+  "rollback": {
+    "passed": true,
+    "steps": [
+      {
+        "label": "v2",
+        "previous": "0a2438885de044c27922924b4c733e1e54a4f59b72ecf4b09e9207e6169662eb",
+        "current": "460c1cbfe47a8e464902d9087bb5f64aa147371baa033f65bc7c1af8f6b461f4",
+        "shellReady": true,
+        "pendingPreserved": 5,
+        "rowsIdentical": true
+      },
+      {
+        "label": "v0",
+        "previous": "460c1cbfe47a8e464902d9087bb5f64aa147371baa033f65bc7c1af8f6b461f4",
+        "current": "0a2438885de044c27922924b4c733e1e54a4f59b72ecf4b09e9207e6169662eb",
+        "shellReady": true,
+        "pendingPreserved": 5,
+        "rowsIdentical": true
+      },
+      {
+        "label": "v2",
+        "previous": "0a2438885de044c27922924b4c733e1e54a4f59b72ecf4b09e9207e6169662eb",
+        "current": "460c1cbfe47a8e464902d9087bb5f64aa147371baa033f65bc7c1af8f6b461f4",
+        "shellReady": true,
+        "pendingPreserved": 5,
+        "rowsIdentical": true
+      }
+    ],
+    "pendingKeysAndIntentsPreserved": true,
+    "confirmedAfterRestore": 5,
+    "matchingPostgresRecordsAndReceipts": 5,
+    "tabsPerProfile": 1
+  },
+  "quality": [
+    {
+      "check": "typecheck",
+      "exit": 0
+    },
+    {
+      "check": "full-suite",
+      "exit": 0
+    },
+    {
+      "check": "lint",
+      "exit": 0
+    },
+    {
+      "check": "production-build",
+      "exit": 0
+    },
+    {
+      "check": "diff-check",
+      "exit": 0
+    }
+  ],
+  "optins": [
+    {
+      "group": "catalog",
+      "exit": 0,
+      "seconds": 20.55849365299946,
+      "numPassedTests": 21,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTotalTests": 21,
+      "success": true
+    },
+    {
+      "group": "preparation",
+      "exit": 0,
+      "seconds": 59.52583674000198,
+      "numPassedTests": 24,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTotalTests": 24,
+      "success": true
+    },
+    {
+      "group": "attendance-day",
+      "exit": 0,
+      "seconds": 9.734801074999268,
+      "numPassedTests": 17,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTotalTests": 17,
+      "success": true
+    },
+    {
+      "group": "receipts",
+      "exit": 0,
+      "seconds": 10.58825968799647,
+      "numPassedTests": 22,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTotalTests": 22,
+      "success": true
+    },
+    {
+      "group": "records",
+      "exit": 0,
+      "seconds": 15.117954307002947,
+      "numPassedTests": 28,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTotalTests": 28,
+      "success": true
+    }
+  ],
+  "remainingPhases": [
+    {
+      "phase": "operational-recovery",
+      "exit": 1
+    },
+    {
+      "phase": "cpu-clean",
+      "exit": 1
+    },
+    {
+      "phase": "cpu-attribution",
+      "exit": 1
+    },
+    {
+      "phase": "relevant-optins",
+      "exit": 0
+    }
+  ],
+  "cpuAttribution": [
+    {
+      "profile": "CPU.20261220.035607.362105.0.001.cpuprofile",
+      "bodyClockCompatible": true,
+      "selectedMicroseconds": 9291281,
+      "bodySpanMicroseconds": 9294814,
+      "coverageRatio": 0.9996198955675714,
+      "cases": 10,
+      "percentSampledThreadTime": {
+        "fixture/test-harness": 13.484,
+        "Node/V8-unattributed": 5.774,
+        "OPCO-application": 15.303,
+        "idle/wait": 63.992,
+        "V8-GC": 1.024,
+        "Vitest/dependencies": 0.423
+      },
+      "milliseconds": {
+        "fixture/test-harness": 1252.871,
+        "Node/V8-unattributed": 536.502,
+        "OPCO-application": 1421.813,
+        "idle/wait": 5945.674,
+        "V8-GC": 95.136,
+        "Vitest/dependencies": 39.285
+      },
+      "topFrames": [
+        {
+          "function": "(idle)",
+          "url": "",
+          "ms": 5945.674
+        },
+        {
+          "function": "writeUtf8String",
+          "url": "",
+          "ms": 574.811
+        },
+        {
+          "function": "",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/opco-clean-cpu.bench.ts",
+          "ms": 360.417
+        },
+        {
+          "function": "",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/local-db.ts",
+          "ms": 183.318
+        },
+        {
+          "function": "selectStateUpdateSnapshots",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/state-update-v10-storage.ts",
+          "ms": 181.332
+        },
+        {
+          "function": "runMicrotasks",
+          "url": "",
+          "ms": 149.211
+        },
+        {
+          "function": "(program)",
+          "url": "",
+          "ms": 129.336
+        },
+        {
+          "function": "(garbage collector)",
+          "url": "",
+          "ms": 95.136
+        },
+        {
+          "function": "stateUpdateV10Scope",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/state-update-v10-storage.ts",
+          "ms": 69.506
+        },
+        {
+          "function": "setStateUpdateCurrentCoverage",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/local-db.ts",
+          "ms": 59.079
+        },
+        {
+          "function": "nextTick",
+          "url": "node:internal/process/task_queues",
+          "ms": 53.911
+        },
+        {
+          "function": "fetcher",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/opco-clean-cpu.bench.ts",
+          "ms": 50.321
+        },
+        {
+          "function": "request",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/opco-api.ts",
+          "ms": 47.885
+        },
+        {
+          "function": "stateUpdateLogicalRemoteId",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/state-update-v10-storage.ts",
+          "ms": 46.425
+        },
+        {
+          "function": "",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/state-update-current-prewarm.ts",
+          "ms": 44.941
+        },
+        {
+          "function": "writeCoverage",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/state-update-current-prewarm.ts",
+          "ms": 44.267
+        },
+        {
+          "function": "parseJSONFromBytes",
+          "url": "node:internal/deps/undici/undici",
+          "ms": 40.18
+        },
+        {
+          "function": "completeSQLiteCoordinatorOperation",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/local-db.ts",
+          "ms": 38.156
+        },
+        {
+          "function": "persistStateUpdateProjection",
+          "url": "file:///tmp/opco-r1-20261220/cpu-clean-corrected/runtime/src/lib/state-update-v10-storage.ts",
+          "ms": 36.339
+        },
+        {
+          "function": "onStreamRead",
+          "url": "node:internal/stream_base_commons",
+          "ms": 35.052
+        }
+      ],
+      "limitations": "Main Node/V8 thread sampling, not an exclusive wall-time partition across Python, disk, OS scheduling or all processes. Async runtime and GC remain separate; includes profiler overhead. Independent uncensored diagnostic, not original-test approval."
+    }
+  ],
+  "firstOperationalFailure": {
+    "message": "No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.\n+ actual - expected\n\n+ 'failed'\n- 'completed'",
+    "stack": "AssertionError [ERR_ASSERTION]: No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.\n+ actual - expected\n\n+ 'failed'\n- 'completed'\n    at reconnect (file:///tmp/opco-r1-20261220/browser/operational-fair.mjs:37:1242)\n    at async file:///tmp/opco-r1-20261220/browser/operational-fair.mjs:43:456"
+  },
+  "notes": [
+    "Original Vitest deadline 5000 ms unchanged; reported test duration includes hooks.",
+    "OPFS diagnostic is uncensored, not original-test approval.",
+    "CPU samples, SQL facade elapsed and queue waits are overlapping measurements, not an exclusive wall partition.",
+    "First refresh failure retained; recovery profiles/database reused without reset.",
+    "No production data, credentials, tokens, database files or browser profiles included."
+  ],
+  "normal": {
+    "passed": true,
+    "summary": [
+      {
+        "variant": "v0",
+        "completed": 30,
+        "metrics": {
+          "searchMs": {
+            "n": 30,
+            "p50": 389.554999999702,
+            "p95": 441.25999999791384,
+            "p99": 1125.0049999952316,
+            "max": 1125.0049999952316
+          },
+          "selectionMs": {
+            "n": 30,
+            "p50": 71.64999999850988,
+            "p95": 374.0949999988079,
+            "p99": 382.38999999314547,
+            "max": 382.38999999314547
+          },
+          "durableMs": {
+            "n": 30,
+            "p50": 39.230000004172325,
+            "p95": 94.79500000178814,
+            "p99": 272.3649999946356,
+            "max": 272.3649999946356
+          },
+          "nextMs": {
+            "n": 30,
+            "p50": 9.709999993443489,
+            "p95": 13.270000003278255,
+            "p99": 13.530000001192093,
+            "max": 13.530000001192093
+          },
+          "ackMs": {
+            "n": 30,
+            "p50": 455.929999999702,
+            "p95": 645.4700000062585,
+            "p99": 743.9050000011921,
+            "max": 743.9050000011921
+          },
+          "visibleMs": {
+            "n": 30,
+            "p50": 1178.7350000068545,
+            "p95": 2006.094999998808,
+            "p99": 2269.585000000894,
+            "max": 2269.585000000894
+          },
+          "visibleViewportMs": {
+            "n": 0
+          },
+          "automatedInteractionMs": {
+            "n": 30,
+            "p50": 64.66499999910593,
+            "p95": 89.67000000178814,
+            "p99": 90.07999999821186,
+            "max": 90.07999999821186
+          }
+        },
+        "viewportConfirmed": 24,
+        "allViewportProofsValid": null,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 12,
+          "records": 0
+        },
+        "pageErrors": []
+      },
+      {
+        "variant": "v1",
+        "completed": 30,
+        "metrics": {
+          "searchMs": {
+            "n": 30,
+            "p50": 389.10499999672174,
+            "p95": 459.125,
+            "p99": 465.94999999552965,
+            "max": 465.94999999552965
+          },
+          "selectionMs": {
+            "n": 30,
+            "p50": 70.34000000357628,
+            "p95": 275.42000000178814,
+            "p99": 351.36500000208616,
+            "max": 351.36500000208616
+          },
+          "durableMs": {
+            "n": 30,
+            "p50": 38.69500000029802,
+            "p95": 82.53999999910593,
+            "p99": 313.4100000038743,
+            "max": 313.4100000038743
+          },
+          "nextMs": {
+            "n": 30,
+            "p50": 9.064999997615814,
+            "p95": 13.740000002086163,
+            "p99": 19.654999993741512,
+            "max": 19.654999993741512
+          },
+          "ackMs": {
+            "n": 30,
+            "p50": 414.85999999940395,
+            "p95": 693.3950000032783,
+            "p99": 820.9799999967217,
+            "max": 820.9799999967217
+          },
+          "visibleMs": {
+            "n": 30,
+            "p50": 1181.594999998808,
+            "p95": 1902.9500000029802,
+            "p99": 3009.6749999970198,
+            "max": 3009.6749999970198
+          },
+          "visibleViewportMs": {
+            "n": 0
+          },
+          "automatedInteractionMs": {
+            "n": 30,
+            "p50": 62.96999999880791,
+            "p95": 108.17000000178814,
+            "p99": 114.52499999850988,
+            "max": 114.52499999850988
+          }
+        },
+        "viewportConfirmed": 25,
+        "allViewportProofsValid": null,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 12,
+          "records": 0
+        },
+        "pageErrors": []
+      },
+      {
+        "variant": "v2",
+        "completed": 30,
+        "metrics": {
+          "searchMs": {
+            "n": 30,
+            "p50": 396.42000000178814,
+            "p95": 478.96000000089407,
+            "p99": 505.6299999952316,
+            "max": 505.6299999952316
+          },
+          "selectionMs": {
+            "n": 30,
+            "p50": 77.02499999850988,
+            "p95": 261.4750000014901,
+            "p99": 310.2550000026822,
+            "max": 310.2550000026822
+          },
+          "durableMs": {
+            "n": 30,
+            "p50": 40.514999993145466,
+            "p95": 94.6600000038743,
+            "p99": 99.04500000178814,
+            "max": 99.04500000178814
+          },
+          "nextMs": {
+            "n": 30,
+            "p50": 9.53999999910593,
+            "p95": 24.489999994635582,
+            "p99": 29.024999998509884,
+            "max": 29.024999998509884
+          },
+          "ackMs": {
+            "n": 30,
+            "p50": 435.10499999672174,
+            "p95": 769.984999999404,
+            "p99": 811.5800000056624,
+            "max": 811.5800000056624
+          },
+          "visibleMs": {
+            "n": 30,
+            "p50": 1025.9800000041723,
+            "p95": 1909.3899999931455,
+            "p99": 2842.9349999949336,
+            "max": 2842.9349999949336
+          },
+          "visibleViewportMs": {
+            "n": 0
+          },
+          "automatedInteractionMs": {
+            "n": 30,
+            "p50": 50.07499999552965,
+            "p95": 104.5599999949336,
+            "p99": 126.14000000059605,
+            "max": 126.14000000059605
+          }
+        },
+        "viewportConfirmed": 27,
+        "allViewportProofsValid": null,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 12,
+          "records": 0
+        },
+        "pageErrors": []
+      }
+    ],
+    "verification": [
+      {
+        "variant": "v0",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 12,
+          "records": 0
+        },
+        "captures": 30,
+        "matchingPostgresAndReceipts": 30,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      },
+      {
+        "variant": "v1",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 12,
+          "records": 0
+        },
+        "captures": 30,
+        "matchingPostgresAndReceipts": 30,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      },
+      {
+        "variant": "v2",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 12,
+          "records": 0
+        },
+        "captures": 30,
+        "matchingPostgresAndReceipts": 30,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      }
+    ],
+    "note": "ACK\u2192visible includes explicit existing group reopening and technical detail inspection; not an automatic toast."
+  },
+  "normal-stress": {
+    "passed": true,
+    "summary": [
+      {
+        "variant": "v0",
+        "completed": 30,
+        "metrics": {
+          "searchMs": {
+            "n": 30,
+            "p50": 424.054999999702,
+            "p95": 1931.530000001192,
+            "p99": 2046.3250000029802,
+            "max": 2046.3250000029802
+          },
+          "selectionMs": {
+            "n": 30,
+            "p50": 86.07000000029802,
+            "p95": 364.0300000011921,
+            "p99": 499.2199999988079,
+            "max": 499.2199999988079
+          },
+          "durableMs": {
+            "n": 30,
+            "p50": 35.895000003278255,
+            "p95": 67.89000000059605,
+            "p99": 77.25500000268221,
+            "max": 77.25500000268221
+          },
+          "nextMs": {
+            "n": 30,
+            "p50": 10.905000001192093,
+            "p95": 12.600000001490116,
+            "p99": 14.535000003874302,
+            "max": 14.535000003874302
+          },
+          "ackMs": {
+            "n": 30,
+            "p50": 601.0600000023842,
+            "p95": 728.0949999988079,
+            "p99": 788.445000000298,
+            "max": 788.445000000298
+          },
+          "visibleMs": {
+            "n": 30,
+            "p50": 6820.990000002086,
+            "p95": 7866.935000002384,
+            "p99": 8566.27500000596,
+            "max": 8566.27500000596
+          },
+          "visibleViewportMs": {
+            "n": 0
+          },
+          "automatedInteractionMs": {
+            "n": 30,
+            "p50": 67.56000000238419,
+            "p95": 101.35499999672174,
+            "p99": 497.97999999672174,
+            "max": 497.97999999672174
+          }
+        },
+        "viewportConfirmed": 13,
+        "allViewportProofsValid": null,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 142,
+          "records": 0
+        },
+        "pageErrors": []
+      },
+      {
+        "variant": "v1",
+        "completed": 30,
+        "metrics": {
+          "searchMs": {
+            "n": 30,
+            "p50": 417.75999999791384,
+            "p95": 1951.030000001192,
+            "p99": 1979.140000000596,
+            "max": 1979.140000000596
+          },
+          "selectionMs": {
+            "n": 30,
+            "p50": 87.21500000357628,
+            "p95": 322.6499999985099,
+            "p99": 614.4500000029802,
+            "max": 614.4500000029802
+          },
+          "durableMs": {
+            "n": 30,
+            "p50": 36.80499999970198,
+            "p95": 48.85999999940395,
+            "p99": 51.0350000038743,
+            "max": 51.0350000038743
+          },
+          "nextMs": {
+            "n": 30,
+            "p50": 10.559999994933605,
+            "p95": 13.119999997317791,
+            "p99": 14.625,
+            "max": 14.625
+          },
+          "ackMs": {
+            "n": 30,
+            "p50": 614.4699999988079,
+            "p95": 827.109999999404,
+            "p99": 1025.4650000035763,
+            "max": 1025.4650000035763
+          },
+          "visibleMs": {
+            "n": 30,
+            "p50": 6802.634999997914,
+            "p95": 7705.210000000894,
+            "p99": 10914.560000002384,
+            "max": 10914.560000002384
+          },
+          "visibleViewportMs": {
+            "n": 0
+          },
+          "automatedInteractionMs": {
+            "n": 30,
+            "p50": 67.18500000238419,
+            "p95": 98.9050000011921,
+            "p99": 367.8699999973178,
+            "max": 367.8699999973178
+          }
+        },
+        "viewportConfirmed": 15,
+        "allViewportProofsValid": null,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 142,
+          "records": 0
+        },
+        "pageErrors": []
+      },
+      {
+        "variant": "v2",
+        "completed": 30,
+        "metrics": {
+          "searchMs": {
+            "n": 30,
+            "p50": 414.14500000327826,
+            "p95": 436.375,
+            "p99": 475.64000000059605,
+            "max": 475.64000000059605
+          },
+          "selectionMs": {
+            "n": 30,
+            "p50": 85.59500000625849,
+            "p95": 113.70000000298023,
+            "p99": 167.62000000476837,
+            "max": 167.62000000476837
+          },
+          "durableMs": {
+            "n": 30,
+            "p50": 37.37000000476837,
+            "p95": 56.34499999880791,
+            "p99": 57.92999999970198,
+            "max": 57.92999999970198
+          },
+          "nextMs": {
+            "n": 30,
+            "p50": 10.625,
+            "p95": 13.594999998807907,
+            "p99": 16.815000005066395,
+            "max": 16.815000005066395
+          },
+          "ackMs": {
+            "n": 30,
+            "p50": 608.2450000047684,
+            "p95": 810.5399999991059,
+            "p99": 920.7100000008941,
+            "max": 920.7100000008941
+          },
+          "visibleMs": {
+            "n": 30,
+            "p50": 6519.32500000298,
+            "p95": 7757.810000002384,
+            "p99": 9557.079999998212,
+            "max": 9557.079999998212
+          },
+          "visibleViewportMs": {
+            "n": 0
+          },
+          "automatedInteractionMs": {
+            "n": 30,
+            "p50": 67.9050000011921,
+            "p95": 84.53499999642372,
+            "p99": 85.94500000029802,
+            "max": 85.94500000029802
+          }
+        },
+        "viewportConfirmed": 17,
+        "allViewportProofsValid": null,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 142,
+          "records": 0
+        },
+        "pageErrors": []
+      }
+    ],
+    "verification": [
+      {
+        "variant": "v0",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 142,
+          "records": 0
+        },
+        "captures": 30,
+        "matchingPostgresAndReceipts": 30,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      },
+      {
+        "variant": "v1",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 142,
+          "records": 0
+        },
+        "captures": 30,
+        "matchingPostgresAndReceipts": 30,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      },
+      {
+        "variant": "v2",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 142,
+          "records": 0
+        },
+        "captures": 30,
+        "matchingPostgresAndReceipts": 30,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      }
+    ],
+    "note": "ACK\u2192visible includes explicit existing group reopening and technical detail inspection; not an automatic toast."
+  },
+  "viewport-final": {
+    "passed": true,
+    "summary": [
+      {
+        "variant": "v0",
+        "completed": 6,
+        "metrics": {
+          "searchMs": {
+            "n": 6,
+            "p50": 412.27500000596046,
+            "p95": 466.554999999702,
+            "p99": 466.554999999702,
+            "max": 466.554999999702
+          },
+          "selectionMs": {
+            "n": 6,
+            "p50": 86.4050000011921,
+            "p95": 88.21000000089407,
+            "p99": 88.21000000089407,
+            "max": 88.21000000089407
+          },
+          "durableMs": {
+            "n": 6,
+            "p50": 37.314999997615814,
+            "p95": 83.22500000149012,
+            "p99": 83.22500000149012,
+            "max": 83.22500000149012
+          },
+          "nextMs": {
+            "n": 6,
+            "p50": 12.609999999403954,
+            "p95": 13.945000000298023,
+            "p99": 13.945000000298023,
+            "max": 13.945000000298023
+          },
+          "ackMs": {
+            "n": 6,
+            "p50": 713.6700000017881,
+            "p95": 851.5749999955297,
+            "p99": 851.5749999955297,
+            "max": 851.5749999955297
+          },
+          "visibleMs": {
+            "n": 6,
+            "p50": 7967.609999999404,
+            "p95": 9992.930000007153,
+            "p99": 9992.930000007153,
+            "max": 9992.930000007153
+          },
+          "visibleViewportMs": {
+            "n": 6,
+            "p50": 8062.484999999404,
+            "p95": 10079.030000001192,
+            "p99": 10079.030000001192,
+            "max": 10079.030000001192
+          },
+          "automatedInteractionMs": {
+            "n": 6,
+            "p50": 70.94500000029802,
+            "p95": 83.71000000089407,
+            "p99": 83.71000000089407,
+            "max": 83.71000000089407
+          }
+        },
+        "viewportConfirmed": 6,
+        "allViewportProofsValid": true,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 172,
+          "records": 0
+        },
+        "pageErrors": []
+      },
+      {
+        "variant": "v1",
+        "completed": 6,
+        "metrics": {
+          "searchMs": {
+            "n": 6,
+            "p50": 428.9099999964237,
+            "p95": 2021.155000001192,
+            "p99": 2021.155000001192,
+            "max": 2021.155000001192
+          },
+          "selectionMs": {
+            "n": 6,
+            "p50": 86.1600000038743,
+            "p95": 293.35999999940395,
+            "p99": 293.35999999940395,
+            "max": 293.35999999940395
+          },
+          "durableMs": {
+            "n": 6,
+            "p50": 34.54500000178814,
+            "p95": 53.439999997615814,
+            "p99": 53.439999997615814,
+            "max": 53.439999997615814
+          },
+          "nextMs": {
+            "n": 6,
+            "p50": 11.844999998807907,
+            "p95": 20.759999997913837,
+            "p99": 20.759999997913837,
+            "max": 20.759999997913837
+          },
+          "ackMs": {
+            "n": 6,
+            "p50": 680.25,
+            "p95": 1097.210000000894,
+            "p99": 1097.210000000894,
+            "max": 1097.210000000894
+          },
+          "visibleMs": {
+            "n": 6,
+            "p50": 7721.835000000894,
+            "p95": 12233.67499999702,
+            "p99": 12233.67499999702,
+            "max": 12233.67499999702
+          },
+          "visibleViewportMs": {
+            "n": 6,
+            "p50": 7821.079999998212,
+            "p95": 12327.64999999851,
+            "p99": 12327.64999999851,
+            "max": 12327.64999999851
+          },
+          "automatedInteractionMs": {
+            "n": 6,
+            "p50": 45.939999997615814,
+            "p95": 70.00999999791384,
+            "p99": 70.00999999791384,
+            "max": 70.00999999791384
+          }
+        },
+        "viewportConfirmed": 6,
+        "allViewportProofsValid": true,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 172,
+          "records": 0
+        },
+        "pageErrors": []
+      },
+      {
+        "variant": "v2",
+        "completed": 6,
+        "metrics": {
+          "searchMs": {
+            "n": 6,
+            "p50": 420.40000000596046,
+            "p95": 441.5949999988079,
+            "p99": 441.5949999988079,
+            "max": 441.5949999988079
+          },
+          "selectionMs": {
+            "n": 6,
+            "p50": 86.49499999731779,
+            "p95": 90.33500000089407,
+            "p99": 90.33500000089407,
+            "max": 90.33500000089407
+          },
+          "durableMs": {
+            "n": 6,
+            "p50": 44.26500000059605,
+            "p95": 59.30499999970198,
+            "p99": 59.30499999970198,
+            "max": 59.30499999970198
+          },
+          "nextMs": {
+            "n": 6,
+            "p50": 11.759999997913837,
+            "p95": 14.310000002384186,
+            "p99": 14.310000002384186,
+            "max": 14.310000002384186
+          },
+          "ackMs": {
+            "n": 6,
+            "p50": 651.5349999964237,
+            "p95": 1021.2750000059605,
+            "p99": 1021.2750000059605,
+            "max": 1021.2750000059605
+          },
+          "visibleMs": {
+            "n": 6,
+            "p50": 7637.25,
+            "p95": 11673.314999997616,
+            "p99": 11673.314999997616,
+            "max": 11673.314999997616
+          },
+          "visibleViewportMs": {
+            "n": 6,
+            "p50": 7734.539999999106,
+            "p95": 11783.214999996126,
+            "p99": 11783.214999996126,
+            "max": 11783.214999996126
+          },
+          "automatedInteractionMs": {
+            "n": 6,
+            "p50": 71.58000000566244,
+            "p95": 83.06000000238419,
+            "p99": 83.06000000238419,
+            "max": 83.06000000238419
+          }
+        },
+        "viewportConfirmed": 6,
+        "allViewportProofsValid": true,
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 172,
+          "records": 0
+        },
+        "pageErrors": []
+      }
+    ],
+    "verification": [
+      {
+        "variant": "v0",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 172,
+          "records": 0
+        },
+        "captures": 6,
+        "matchingPostgresAndReceipts": 6,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      },
+      {
+        "variant": "v1",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 172,
+          "records": 0
+        },
+        "captures": 6,
+        "matchingPostgresAndReceipts": 6,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      },
+      {
+        "variant": "v2",
+        "initialCounts": {
+          "subjects": 130,
+          "events": 217,
+          "attendance": 172,
+          "records": 0
+        },
+        "captures": 6,
+        "matchingPostgresAndReceipts": 6,
+        "pending": 0,
+        "errors": [],
+        "integrity": "ok"
+      }
+    ],
+    "note": "ACK\u2192visible includes explicit existing group reopening and technical detail inspection; not an automatic toast."
+  },
+  "mainOperational": [
+    {
+      "variant": "v0",
+      "mode": "held-online",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 353.92000000178814,
+          "p95": 470.21000000089407,
+          "p99": 623.4249999970198,
+          "max": 623.4249999970198
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 48.625,
+          "p95": 211.67000000178814,
+          "p99": 347.94999999552965,
+          "max": 347.94999999552965
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 38.28499999642372,
+          "p95": 88.47500000149012,
+          "p99": 379.0249999985099,
+          "max": 379.0249999985099
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 8,
+          "p95": 11.945000000298023,
+          "p99": 12.769999995827675,
+          "max": 12.769999995827675
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 10,
+        "read:app_metadata": 3,
+        "write:app_metadata": 1,
+        "read:entity_records": 11
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v0",
+      "mode": "prepare-concurrent",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 354.26500000059605,
+          "p95": 370.6850000023842,
+          "p99": 386.125,
+          "max": 386.125
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 49.810000002384186,
+          "p95": 72.25999999791384,
+          "p99": 93.20499999821186,
+          "max": 93.20499999821186
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 47.899999998509884,
+          "p95": 80.78999999910593,
+          "p99": 86.46500000357628,
+          "max": 86.46500000357628
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 7.030000001192093,
+          "p95": 9.28999999910593,
+          "p99": 10.115000002086163,
+          "max": 10.115000002086163
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 17,
+        "read:app_metadata": 1,
+        "write:app_metadata": 5,
+        "read:entity_records": 7
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v0",
+      "mode": "offline",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 311.61500000208616,
+          "p95": 357.5599999949336,
+          "p99": 377.1000000014901,
+          "max": 377.1000000014901
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 28.984999999403954,
+          "p95": 70.08500000089407,
+          "p99": 402.73499999940395,
+          "max": 402.73499999940395
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 25.91500000655651,
+          "p95": 70.375,
+          "p99": 70.9050000011921,
+          "max": 70.9050000011921
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 9.17000000178814,
+          "p95": 21.145000003278255,
+          "p99": 35.060000002384186,
+          "max": 35.060000002384186
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 1,
+        "write:sync_telemetry": 1
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v0",
+      "mode": "sync-concurrent",
+      "completed": 3,
+      "metrics": {
+        "searchMs": {
+          "n": 3,
+          "p50": 681.9050000011921,
+          "p95": 802.6149999946356,
+          "p99": 802.6149999946356,
+          "max": 802.6149999946356
+        },
+        "selectionMs": {
+          "n": 3,
+          "p50": 533.5199999958277,
+          "p95": 701.8600000068545,
+          "p99": 701.8600000068545,
+          "max": 701.8600000068545
+        },
+        "durableMs": {
+          "n": 3,
+          "p50": 189.2550000026822,
+          "p95": 252.0599999949336,
+          "p99": 252.0599999949336,
+          "max": 252.0599999949336
+        },
+        "nextMs": {
+          "n": 3,
+          "p50": 8.804999999701977,
+          "p95": 11.16499999910593,
+          "p99": 11.16499999910593,
+          "max": 11.16499999910593
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "transaction:attendance-snapshot": 1,
+        "transaction:records-reconcile-snapshot": 1,
+        "read:entity_records": 1
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v1",
+      "mode": "held-online",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 351.695000000298,
+          "p95": 448.9399999976158,
+          "p99": 981.2899999991059,
+          "max": 981.2899999991059
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 50.1600000038743,
+          "p95": 220.95500000566244,
+          "p99": 656.3950000032783,
+          "max": 656.3950000032783
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 35.310000002384186,
+          "p95": 83.625,
+          "p99": 236.11500000208616,
+          "max": 236.11500000208616
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 7.659999996423721,
+          "p95": 16.644999995827675,
+          "p99": 18.594999998807907,
+          "max": 18.594999998807907
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 10,
+        "read:app_metadata": 7,
+        "write:app_metadata": 4,
+        "read:entity_records": 5
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v1",
+      "mode": "prepare-concurrent",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 350.24000000208616,
+          "p95": 376.2450000047684,
+          "p99": 383.695000000298,
+          "max": 383.695000000298
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 48.980000004172325,
+          "p95": 81.57000000029802,
+          "p99": 106.67999999970198,
+          "max": 106.67999999970198
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 46.67000000178814,
+          "p95": 124.0650000050664,
+          "p99": 187.0650000050664,
+          "max": 187.0650000050664
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 6.78999999910593,
+          "p95": 9.200000002980232,
+          "p99": 22.269999995827675,
+          "max": 22.269999995827675
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:pending_operations": 2,
+        "transaction:revision-receipt-session": 4,
+        "read:app_view_definitions": 14,
+        "write:app_metadata": 4,
+        "read:entity_records": 6
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v1",
+      "mode": "offline",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 312.9399999976158,
+          "p95": 361.0649999976158,
+          "p99": 597.1000000014901,
+          "max": 597.1000000014901
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 29.060000002384186,
+          "p95": 61.225000001490116,
+          "p99": 67.73999999463558,
+          "max": 67.73999999463558
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 26.899999998509884,
+          "p95": 51.020000003278255,
+          "p99": 55.73499999940395,
+          "max": 55.73499999940395
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 8.589999996125698,
+          "p95": 19.640000000596046,
+          "p99": 22.695000000298023,
+          "max": 22.695000000298023
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 1
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v1",
+      "mode": "sync-concurrent",
+      "completed": 3,
+      "metrics": {
+        "searchMs": {
+          "n": 3,
+          "p50": 700.2800000011921,
+          "p95": 907.9200000017881,
+          "p99": 907.9200000017881,
+          "max": 907.9200000017881
+        },
+        "selectionMs": {
+          "n": 3,
+          "p50": 519.4549999982119,
+          "p95": 527.6499999985099,
+          "p99": 527.6499999985099,
+          "max": 527.6499999985099
+        },
+        "durableMs": {
+          "n": 3,
+          "p50": 130.71000000089407,
+          "p95": 227.32000000029802,
+          "p99": 227.32000000029802,
+          "max": 227.32000000029802
+        },
+        "nextMs": {
+          "n": 3,
+          "p50": 10.390000000596046,
+          "p95": 10.435000002384186,
+          "p99": 10.435000002384186,
+          "max": 10.435000002384186
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_metadata": 1,
+        "read:entity_records": 2
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v2",
+      "mode": "held-online",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 355.8699999973178,
+          "p95": 410.4650000035763,
+          "p99": 801.1349999979138,
+          "max": 801.1349999979138
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 48.32499999552965,
+          "p95": 376.6550000011921,
+          "p99": 444.08500000089407,
+          "max": 444.08500000089407
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 35.60999999940395,
+          "p95": 54.71999999880791,
+          "p99": 117.32999999821186,
+          "max": 117.32999999821186
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 6.83500000089407,
+          "p95": 11.064999997615814,
+          "p99": 20.650000005960464,
+          "max": 20.650000005960464
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 5,
+        "read:app_metadata": 5,
+        "read:entity_records": 13
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v2",
+      "mode": "prepare-concurrent",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 351.695000000298,
+          "p95": 374.5100000053644,
+          "p99": 409.4050000011921,
+          "max": 409.4050000011921
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 49.00500000268221,
+          "p95": 70.88499999791384,
+          "p99": 75.32000000029802,
+          "max": 75.32000000029802
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 47.45499999821186,
+          "p95": 76.13499999791384,
+          "p99": 98.93500000238419,
+          "max": 98.93500000238419
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 6.83500000089407,
+          "p95": 8.390000000596046,
+          "p99": 8.525000005960464,
+          "max": 8.525000005960464
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:pending_operations": 3,
+        "transaction:revision-receipt-session": 1,
+        "read:app_view_definitions": 17,
+        "read:app_metadata": 1,
+        "write:app_metadata": 3,
+        "read:entity_records": 5
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v2",
+      "mode": "offline",
+      "completed": 30,
+      "metrics": {
+        "searchMs": {
+          "n": 30,
+          "p50": 311.6149999946356,
+          "p95": 335.77000000327826,
+          "p99": 344.95499999821186,
+          "max": 344.95499999821186
+        },
+        "selectionMs": {
+          "n": 30,
+          "p50": 28.45499999821186,
+          "p95": 67.74000000208616,
+          "p99": 82.67999999970198,
+          "max": 82.67999999970198
+        },
+        "durableMs": {
+          "n": 30,
+          "p50": 26.599999994039536,
+          "p95": 55.79999999701977,
+          "p99": 58.54999999701977,
+          "max": 58.54999999701977
+        },
+        "nextMs": {
+          "n": 30,
+          "p50": 8.759999997913837,
+          "p95": 23.814999997615814,
+          "p99": 24.910000003874302,
+          "max": 24.910000003874302
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 1,
+        "transaction:state-update-mark-syncing": 1
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    },
+    {
+      "variant": "v2",
+      "mode": "sync-concurrent",
+      "completed": 3,
+      "metrics": {
+        "searchMs": {
+          "n": 3,
+          "p50": 732.2050000056624,
+          "p95": 820.070000000298,
+          "p99": 820.070000000298,
+          "max": 820.070000000298
+        },
+        "selectionMs": {
+          "n": 3,
+          "p50": 404.6299999952316,
+          "p95": 728.2550000026822,
+          "p99": 728.2550000026822,
+          "max": 728.2550000026822
+        },
+        "durableMs": {
+          "n": 3,
+          "p50": 103.0599999949336,
+          "p95": 155.5350000038743,
+          "p99": 155.5350000038743,
+          "max": 155.5350000038743
+        },
+        "nextMs": {
+          "n": 3,
+          "p50": 9.96000000089407,
+          "p95": 10.219999998807907,
+          "p99": 10.219999998807907,
+          "max": 10.219999998807907
+        },
+        "ackMs": {
+          "n": 0
+        },
+        "visibleMs": {
+          "n": 0
+        }
+      },
+      "observedActiveCoordinatorAtRegistrar": {
+        "read:app_view_definitions": 1,
+        "read:entity_records": 1,
+        "transaction:state-update-mark-syncing": 1
+      },
+      "note": "Initial phase valid; interrupted later checks preserved separately."
+    }
+  ],
+  "preservedOperationalIntegrity": {
+    "passed": true,
+    "inventories": [
+      {
+        "variant": "v0",
+        "captures": 99,
+        "verification": {
+          "attendanceVerified": 99,
+          "recordsVerified": 100,
+          "versionsAndReceiptsMatch": true,
+          "pending": 0
+        },
+        "errors": []
+      },
+      {
+        "variant": "v1",
+        "captures": 100,
+        "verification": {
+          "attendanceVerified": 100,
+          "recordsVerified": 100,
+          "versionsAndReceiptsMatch": true,
+          "pending": 0
+        },
+        "errors": []
+      },
+      {
+        "variant": "v2",
+        "captures": 100,
+        "verification": {
+          "attendanceVerified": 100,
+          "recordsVerified": 100,
+          "versionsAndReceiptsMatch": true,
+          "pending": 0
+        },
+        "errors": []
+      }
+    ]
+  },
+  "reconnectionProbes": [
+    {
+      "variant": "v0",
+      "passed": true,
+      "operations": 105,
+      "records": 100,
+      "retirements": 5,
+      "offlineColdReopenBytewiseIdentical": true,
+      "keysPreserved": true,
+      "postgresReceiptsAndVersionsVerified": 105,
+      "firstEngineStartMs": 121.75500000268221,
+      "firstDurableMarkMs": 944.945000000298,
+      "allConfirmedMs": 6999.760000005364,
+      "pollResolutionMs": 25,
+      "auth": {
+        "syntheticLoginPerformed": false,
+        "sessionRestored": true
+      },
+      "errors": [],
+      "requestCount": 210,
+      "captures": [
+        {
+          "note": "RECONNECT-v0-probe-000",
+          "mode": "offline",
+          "key": "deda026a-c520-4dd1-a472-43809fb8b537",
+          "personId": "closure_person_one",
+          "personName": "Persona Uno",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v0-probe-000",
+            "personName": "Persona Uno",
+            "note": "RECONNECT-v0-probe-000",
+            "condition": "offline",
+            "beginAt": 11103.429999999702,
+            "rutInputAt": 11350.140000000596,
+            "searchResultAt": 12265.780000001192,
+            "selectionAt": 12667.390000000596,
+            "registrarEnabledAt": 12714.734999999404,
+            "registrarAt": 12816.664999999106,
+            "coordinatorAtRegistrar": "read:app_view_definitions",
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 12873.044999994338,
+            "nextCaptureAt": 12886.125,
+            "clientRequestId": "deda026a-c520-4dd1-a472-43809fb8b537"
+          },
+          "metrics": {
+            "searchMs": 915.640000000596,
+            "selectionMs": 47.34499999880791,
+            "durableMs": 56.37999999523163,
+            "nextMs": 13.080000005662441,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 101.92999999970198
+          }
+        },
+        {
+          "note": "RECONNECT-v0-probe-001",
+          "mode": "offline",
+          "key": "eeb9cdc0-374b-40ff-9127-8c79e1d3b14b",
+          "personId": "closure_person_two",
+          "personName": "Persona Dos",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v0-probe-001",
+            "personName": "Persona Dos",
+            "note": "RECONNECT-v0-probe-001",
+            "condition": "offline",
+            "beginAt": 12997.52499999851,
+            "rutInputAt": 13018.394999995828,
+            "searchResultAt": 13555.809999994934,
+            "selectionAt": 13834.394999995828,
+            "registrarEnabledAt": 14649.60000000149,
+            "registrarAt": 14833.489999994636,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 14865.07499999553,
+            "nextCaptureAt": 14877.304999999702,
+            "clientRequestId": "eeb9cdc0-374b-40ff-9127-8c79e1d3b14b"
+          },
+          "metrics": {
+            "searchMs": 537.4149999991059,
+            "selectionMs": 815.2050000056624,
+            "durableMs": 31.58500000089407,
+            "nextMs": 12.230000004172325,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 183.88999999314547
+          }
+        },
+        {
+          "note": "RECONNECT-v0-probe-002",
+          "mode": "offline",
+          "key": "2ef55c93-2aab-4fee-a192-b1794dd2dde7",
+          "personId": "closure_person_three",
+          "personName": "Persona Tres cat\u00e1logo v0",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v0-probe-002",
+            "personName": "Persona Tres cat\u00e1logo v0",
+            "note": "RECONNECT-v0-probe-002",
+            "condition": "offline",
+            "beginAt": 14916.77499999851,
+            "rutInputAt": 14938.960000000894,
+            "searchResultAt": 15890.544999994338,
+            "selectionAt": 16250.189999997616,
+            "registrarEnabledAt": 16285.344999998808,
+            "registrarAt": 16384.625,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 16411.265000000596,
+            "nextCaptureAt": 16422.434999994934,
+            "clientRequestId": "2ef55c93-2aab-4fee-a192-b1794dd2dde7"
+          },
+          "metrics": {
+            "searchMs": 951.5849999934435,
+            "selectionMs": 35.15500000119209,
+            "durableMs": 26.640000000596046,
+            "nextMs": 11.169999994337559,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 99.2800000011921
+          }
+        },
+        {
+          "note": "RECONNECT-v0-probe-003",
+          "mode": "offline",
+          "key": "2f352ac0-789d-4ea3-8286-fcbc2a012f05",
+          "personId": "closure_person_3",
+          "personName": "Persona sint\u00e9tica 3",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v0-probe-003",
+            "personName": "Persona sint\u00e9tica 3",
+            "note": "RECONNECT-v0-probe-003",
+            "condition": "offline",
+            "beginAt": 16466.97500000149,
+            "rutInputAt": 16490.559999994934,
+            "searchResultAt": 16803.030000001192,
+            "selectionAt": 17299.984999999404,
+            "registrarEnabledAt": 17803.494999997318,
+            "registrarAt": 18299.72500000149,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 18327.195000000298,
+            "nextCaptureAt": 18338.739999994636,
+            "clientRequestId": "2f352ac0-789d-4ea3-8286-fcbc2a012f05"
+          },
+          "metrics": {
+            "searchMs": 312.4700000062585,
+            "selectionMs": 503.50999999791384,
+            "durableMs": 27.469999998807907,
+            "nextMs": 11.544999994337559,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 496.2300000041723
+          }
+        },
+        {
+          "note": "RECONNECT-v0-probe-004",
+          "mode": "offline",
+          "key": "7671a10f-c560-4605-8c36-278152e0018c",
+          "personId": "closure_person_4",
+          "personName": "Persona sint\u00e9tica 4",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v0-probe-004",
+            "personName": "Persona sint\u00e9tica 4",
+            "note": "RECONNECT-v0-probe-004",
+            "condition": "offline",
+            "beginAt": 18372.159999996424,
+            "rutInputAt": 18391.609999999404,
+            "searchResultAt": 18707.534999996424,
+            "selectionAt": 19200.134999997914,
+            "registrarEnabledAt": 19761.814999997616,
+            "registrarAt": 20199.539999999106,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 20226.015000000596,
+            "nextCaptureAt": 20236.765000000596,
+            "clientRequestId": "7671a10f-c560-4605-8c36-278152e0018c"
+          },
+          "metrics": {
+            "searchMs": 315.92499999701977,
+            "selectionMs": 561.679999999702,
+            "durableMs": 26.475000001490116,
+            "nextMs": 10.75,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 437.7250000014901
+          }
+        }
+      ],
+      "postSyncWaitMs": 7083.446208000001
+    },
+    {
+      "variant": "v1",
+      "passed": true,
+      "operations": 105,
+      "records": 100,
+      "retirements": 5,
+      "offlineColdReopenBytewiseIdentical": true,
+      "keysPreserved": true,
+      "postgresReceiptsAndVersionsVerified": 105,
+      "firstEngineStartMs": 121.95499999821186,
+      "firstDurableMarkMs": 458.28999999910593,
+      "allConfirmedMs": 6524.125,
+      "pollResolutionMs": 25,
+      "auth": {
+        "syntheticLoginPerformed": false,
+        "sessionRestored": true
+      },
+      "errors": [],
+      "requestCount": 210,
+      "captures": [
+        {
+          "note": "RECONNECT-v1-probe-000",
+          "mode": "offline",
+          "key": "c9f6075f-e26d-4326-9c12-3be2386f48b3",
+          "personId": "closure_person_one",
+          "personName": "Persona Uno",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v1-probe-000",
+            "personName": "Persona Uno",
+            "note": "RECONNECT-v1-probe-000",
+            "condition": "offline",
+            "beginAt": 10471.30000000447,
+            "rutInputAt": 10717.704999998212,
+            "searchResultAt": 11817.259999997914,
+            "selectionAt": 12019.509999997914,
+            "registrarEnabledAt": 12057.72500000149,
+            "registrarAt": 12150.80000000447,
+            "coordinatorAtRegistrar": "read:app_view_definitions",
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 12218.70000000298,
+            "nextCaptureAt": 12234.920000001788,
+            "clientRequestId": "c9f6075f-e26d-4326-9c12-3be2386f48b3"
+          },
+          "metrics": {
+            "searchMs": 1099.554999999702,
+            "selectionMs": 38.21500000357628,
+            "durableMs": 67.89999999850988,
+            "nextMs": 16.219999998807907,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 93.07500000298023
+          }
+        },
+        {
+          "note": "RECONNECT-v1-probe-001",
+          "mode": "offline",
+          "key": "7601ee1b-40f3-41b4-b80c-6f76226e2d4a",
+          "personId": "closure_person_two",
+          "personName": "Persona Dos",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v1-probe-001",
+            "personName": "Persona Dos",
+            "note": "RECONNECT-v1-probe-001",
+            "condition": "offline",
+            "beginAt": 12315.594999998808,
+            "rutInputAt": 12335.145000003278,
+            "searchResultAt": 12948.554999999702,
+            "selectionAt": 13134.655000001192,
+            "registrarEnabledAt": 13798.27499999851,
+            "registrarAt": 14173.460000000894,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 14206.965000003576,
+            "nextCaptureAt": 14221.410000003874,
+            "clientRequestId": "7601ee1b-40f3-41b4-b80c-6f76226e2d4a"
+          },
+          "metrics": {
+            "searchMs": 613.4099999964237,
+            "selectionMs": 663.6199999973178,
+            "durableMs": 33.50500000268221,
+            "nextMs": 14.445000000298023,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 375.1850000023842
+          }
+        },
+        {
+          "note": "RECONNECT-v1-probe-002",
+          "mode": "offline",
+          "key": "900de469-13c9-4dad-af60-851d1891411a",
+          "personId": "closure_person_three",
+          "personName": "Persona Tres cat\u00e1logo v1",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v1-probe-002",
+            "personName": "Persona Tres cat\u00e1logo v1",
+            "note": "RECONNECT-v1-probe-002",
+            "condition": "offline",
+            "beginAt": 14265.785000003874,
+            "rutInputAt": 14290.45000000298,
+            "searchResultAt": 14604.77499999851,
+            "selectionAt": 15100.285000003874,
+            "registrarEnabledAt": 15640.039999999106,
+            "registrarAt": 16100.094999998808,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 16130.255000002682,
+            "nextCaptureAt": 16142.05000000447,
+            "clientRequestId": "900de469-13c9-4dad-af60-851d1891411a"
+          },
+          "metrics": {
+            "searchMs": 314.32499999552965,
+            "selectionMs": 539.7549999952316,
+            "durableMs": 30.160000003874302,
+            "nextMs": 11.79500000178814,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 460.054999999702
+          }
+        },
+        {
+          "note": "RECONNECT-v1-probe-003",
+          "mode": "offline",
+          "key": "2c81f43b-a01b-44cd-9bc2-222daf4ef275",
+          "personId": "closure_person_3",
+          "personName": "Persona sint\u00e9tica 3",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v1-probe-003",
+            "personName": "Persona sint\u00e9tica 3",
+            "note": "RECONNECT-v1-probe-003",
+            "condition": "offline",
+            "beginAt": 16181.460000000894,
+            "rutInputAt": 16200.875,
+            "searchResultAt": 16513.320000000298,
+            "selectionAt": 17000.844999998808,
+            "registrarEnabledAt": 17526.155000001192,
+            "registrarAt": 17999.920000001788,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 18029.905000001192,
+            "nextCaptureAt": 18041.259999997914,
+            "clientRequestId": "2c81f43b-a01b-44cd-9bc2-222daf4ef275"
+          },
+          "metrics": {
+            "searchMs": 312.445000000298,
+            "selectionMs": 525.3100000023842,
+            "durableMs": 29.984999999403954,
+            "nextMs": 11.354999996721745,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 473.76500000059605
+          }
+        },
+        {
+          "note": "RECONNECT-v1-probe-004",
+          "mode": "offline",
+          "key": "f2e971d6-be9e-4d74-9b73-222792b30f91",
+          "personId": "closure_person_4",
+          "personName": "Persona sint\u00e9tica 4",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v1-probe-004",
+            "personName": "Persona sint\u00e9tica 4",
+            "note": "RECONNECT-v1-probe-004",
+            "condition": "offline",
+            "beginAt": 18078.795000001788,
+            "rutInputAt": 18099.410000003874,
+            "searchResultAt": 19114.405000001192,
+            "selectionAt": 19415.670000001788,
+            "registrarEnabledAt": 19452.460000000894,
+            "registrarAt": 19533.009999997914,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 19560.070000000298,
+            "nextCaptureAt": 19571.49500000477,
+            "clientRequestId": "f2e971d6-be9e-4d74-9b73-222792b30f91"
+          },
+          "metrics": {
+            "searchMs": 1014.9949999973178,
+            "selectionMs": 36.78999999910593,
+            "durableMs": 27.060000002384186,
+            "nextMs": 11.425000004470348,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 80.54999999701977
+          }
+        }
+      ],
+      "postSyncWaitMs": 6565.660575999995
+    },
+    {
+      "variant": "v2",
+      "passed": true,
+      "operations": 105,
+      "records": 100,
+      "retirements": 5,
+      "offlineColdReopenBytewiseIdentical": true,
+      "keysPreserved": true,
+      "postgresReceiptsAndVersionsVerified": 105,
+      "firstEngineStartMs": 130.54499999433756,
+      "firstDurableMarkMs": 472.4349999949336,
+      "allConfirmedMs": 6455.979999996722,
+      "pollResolutionMs": 25,
+      "auth": {
+        "syntheticLoginPerformed": false,
+        "sessionRestored": true
+      },
+      "errors": [],
+      "requestCount": 210,
+      "captures": [
+        {
+          "note": "RECONNECT-v2-probe-000",
+          "mode": "offline",
+          "key": "3e5b3a24-ba57-4743-955c-7eec2c359529",
+          "personId": "closure_person_one",
+          "personName": "Persona Uno",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v2-probe-000",
+            "personName": "Persona Uno",
+            "note": "RECONNECT-v2-probe-000",
+            "condition": "offline",
+            "beginAt": 10075.804999999702,
+            "rutInputAt": 10322.364999994636,
+            "searchResultAt": 11464.219999998808,
+            "selectionAt": 11637.869999997318,
+            "registrarEnabledAt": 11673.284999996424,
+            "registrarAt": 11771.484999999404,
+            "coordinatorAtRegistrar": "read:app_view_definitions",
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 11829.59999999404,
+            "nextCaptureAt": 11843.814999997616,
+            "clientRequestId": "3e5b3a24-ba57-4743-955c-7eec2c359529"
+          },
+          "metrics": {
+            "searchMs": 1141.8550000041723,
+            "selectionMs": 35.41499999910593,
+            "durableMs": 58.11499999463558,
+            "nextMs": 14.215000003576279,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 98.20000000298023
+          }
+        },
+        {
+          "note": "RECONNECT-v2-probe-001",
+          "mode": "offline",
+          "key": "16ef3f15-21cf-442f-9ed8-8bf3571a472d",
+          "personId": "closure_person_two",
+          "personName": "Persona Dos",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v2-probe-001",
+            "personName": "Persona Dos",
+            "note": "RECONNECT-v2-probe-001",
+            "condition": "offline",
+            "beginAt": 11914.994999997318,
+            "rutInputAt": 11934.844999998808,
+            "searchResultAt": 12479.594999998808,
+            "selectionAt": 12739.509999997914,
+            "registrarEnabledAt": 13599.59999999404,
+            "registrarAt": 13755.694999992847,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 13790.194999992847,
+            "nextCaptureAt": 13803.194999992847,
+            "clientRequestId": "16ef3f15-21cf-442f-9ed8-8bf3571a472d"
+          },
+          "metrics": {
+            "searchMs": 544.75,
+            "selectionMs": 860.0899999961257,
+            "durableMs": 34.5,
+            "nextMs": 13,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 156.0949999988079
+          }
+        },
+        {
+          "note": "RECONNECT-v2-probe-002",
+          "mode": "offline",
+          "key": "fd60f771-9fcf-4949-8fbe-b916b97e6992",
+          "personId": "closure_person_three",
+          "personName": "Persona Tres cat\u00e1logo v2",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v2-probe-002",
+            "personName": "Persona Tres cat\u00e1logo v2",
+            "note": "RECONNECT-v2-probe-002",
+            "condition": "offline",
+            "beginAt": 13843.579999998212,
+            "rutInputAt": 13863.869999997318,
+            "searchResultAt": 14176.784999996424,
+            "selectionAt": 14673.79999999702,
+            "registrarEnabledAt": 15195.954999998212,
+            "registrarAt": 15687.5,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 15715.964999996126,
+            "nextCaptureAt": 15727.39999999851,
+            "clientRequestId": "fd60f771-9fcf-4949-8fbe-b916b97e6992"
+          },
+          "metrics": {
+            "searchMs": 312.91499999910593,
+            "selectionMs": 522.1550000011921,
+            "durableMs": 28.464999996125698,
+            "nextMs": 11.435000002384186,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 491.54500000178814
+          }
+        },
+        {
+          "note": "RECONNECT-v2-probe-003",
+          "mode": "offline",
+          "key": "1ef606d6-2073-4b7e-9a41-898a88c20c46",
+          "personId": "closure_person_3",
+          "personName": "Persona sint\u00e9tica 3",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v2-probe-003",
+            "personName": "Persona sint\u00e9tica 3",
+            "note": "RECONNECT-v2-probe-003",
+            "condition": "offline",
+            "beginAt": 15761.19999999553,
+            "rutInputAt": 15779.929999999702,
+            "searchResultAt": 16096.769999995828,
+            "selectionAt": 16591.744999997318,
+            "registrarEnabledAt": 17172.589999996126,
+            "registrarAt": 17587.739999994636,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 17615.564999997616,
+            "nextCaptureAt": 17626.964999996126,
+            "clientRequestId": "1ef606d6-2073-4b7e-9a41-898a88c20c46"
+          },
+          "metrics": {
+            "searchMs": 316.8399999961257,
+            "selectionMs": 580.8449999988079,
+            "durableMs": 27.825000002980232,
+            "nextMs": 11.399999998509884,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 415.1499999985099
+          }
+        },
+        {
+          "note": "RECONNECT-v2-probe-004",
+          "mode": "offline",
+          "key": "29af86f1-b60b-4487-bcea-e9a8e6f068e9",
+          "personId": "closure_person_4",
+          "personName": "Persona sint\u00e9tica 4",
+          "expandedBeforeCapture": false,
+          "overlap": false,
+          "timing": {
+            "label": "RECONNECT-v2-probe-004",
+            "personName": "Persona sint\u00e9tica 4",
+            "note": "RECONNECT-v2-probe-004",
+            "condition": "offline",
+            "beginAt": 17666.12999999523,
+            "rutInputAt": 17686.089999996126,
+            "searchResultAt": 17998.37999999523,
+            "selectionAt": 18487.579999998212,
+            "registrarEnabledAt": 19022.864999994636,
+            "registrarAt": 19504.019999995828,
+            "coordinatorAtRegistrar": null,
+            "inFlightAtRegistrar": 0,
+            "localCommitAt": 19532.044999994338,
+            "nextCaptureAt": 19543.214999996126,
+            "clientRequestId": "29af86f1-b60b-4487-bcea-e9a8e6f068e9"
+          },
+          "metrics": {
+            "searchMs": 312.28999999910593,
+            "selectionMs": 535.2849999964237,
+            "durableMs": 28.024999998509884,
+            "nextMs": 11.17000000178814,
+            "ackMs": null,
+            "visibleMs": null,
+            "automatedInteractionMs": 481.1550000011921
+          }
+        }
+      ],
+      "postSyncWaitMs": 6544.599065000002
+    }
+  ],
+  "reconnectionComplete": {
+    "passed": true,
+    "variants": 3,
+    "confirmed": 315,
+    "coldBytewise": 3
+  },
+  "finalGit": [
+    {
+      "repository": "client",
+      "fetchExit": 0,
+      "expectedBase": "6de201a6e0ccb5d31c82eb2d25561be573e88531",
+      "originMain": "6de201a6e0ccb5d31c82eb2d25561be573e88531",
+      "localMain": "6de201a6e0ccb5d31c82eb2d25561be573e88531",
+      "mainDivergence": "0\t0",
+      "mainUpstream": "origin/main",
+      "pullFF": "only",
+      "candidateHead": "6de201a6e0ccb5d31c82eb2d25561be573e88531",
+      "mainWorktrees": "worktree /home/dannysilver/dev2026/opco-client\nHEAD 7c1b7a46e1172790c5331c5fb2d6d3a62e57a395\nbranch refs/heads/fix/sync-critical-20261218\n\nworktree /home/dannysilver/dev2026/opco-catalog-delta-new-20261213/integration-attendance-p2-20261215/client\nHEAD 50a3008b2efbea3dc364561398c4575e37964d61\nbranch refs/heads/codex/integrate-attendance-background-refresh-p2-client-20261215\n\nworktree /home/dannysilver/dev2026/opco-client-attendance-background-refresh-20261215\nHEAD 31febc2de2312fb09c6a8a3fa2610ff5bbcc5cb9\nbranch refs/heads/codex/attendance-next-capture-after-durable-20261217\n\nworktree /home/dannysilver/dev2026/opco-client/.worktrees/sync-concurrency-r1-20261220\nHEAD 6de201a6e0ccb5d31c82eb2d25561be573e88531\nbranch refs/heads/perf/sync-concurrency-r1-20261220\n\nworktree /home/dannysilver/dev2026/opco-client/.worktrees/sync-critical-rebuilt-20261218\nHEAD 6de201a6e0ccb5d31c82eb2d25561be573e88531\nbranch refs/heads/fix/sync-critical-rebuilt-20261218\n\nworktree /tmp/opco-client-dev-local-environment\nHEAD 26820cea97f29b88b5142bec1702601c03e1ceb6\nbranch refs/heads/dev/local-environment\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-docs-closure\nHEAD 23c27434eb65e590acc993d1f7bc6ae56b142b4d\nbranch refs/heads/docs/stabilization-closure-2026-09-19\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-docs-daily-activity\nHEAD 351005db9ee8e3b7fb31011a12f3e986d58b5e24\nbranch refs/heads/docs/daily-contract-activity-review-2026-09-20\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-docs-final-closure\nHEAD d6142589656d5282be0c6f62f36019d0da5aafe0\nbranch refs/heads/docs/stabilization-closure-publish-2026-09-20\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-release-selective\nHEAD 2833b7becb922d6c0476d8841958b81e3c6d5c0c\nbranch refs/heads/release/selective-stabilization-2026-09-19\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-review-attendance\nHEAD a296690a217f30ad50f9095b56995dc2f2a0ffc9\nbranch refs/heads/review/attendance-date\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-review-diagnostics-stacked\nHEAD b94558c14fcb300d7db187891f5563ce059fb460\nbranch refs/heads/review/diagnostics-loading-stacked\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-review-header-feedback\nHEAD 351005db9ee8e3b7fb31011a12f3e986d58b5e24\nbranch refs/heads/review/header-write-feedback-2026-09-20\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-review-offline-preparation-2026-09-21\nHEAD d6142589656d5282be0c6f62f36019d0da5aafe0\ndetached\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-review-sqlite\nHEAD aafd629c489004c80df5d561645c59a273f74340\nbranch refs/heads/review/sqlite-coordination\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-client-status-visibility\nHEAD 943c29aac8a43aab30db728e0da28220dad78ae6\nbranch refs/heads/status-visibility-client-2026-09-21\nprunable gitdir file points to non-existent location",
+      "baseIsAncestorOfOrigin": true
+    },
+    {
+      "repository": "core",
+      "fetchExit": 0,
+      "expectedBase": "4fa0fa578e2844e2988a4ea471d9891991e5279e",
+      "originMain": "4fa0fa578e2844e2988a4ea471d9891991e5279e",
+      "localMain": "4fa0fa578e2844e2988a4ea471d9891991e5279e",
+      "mainDivergence": "0\t0",
+      "mainUpstream": "origin/main",
+      "pullFF": "only",
+      "candidateHead": "4fa0fa578e2844e2988a4ea471d9891991e5279e",
+      "mainWorktrees": "worktree /home/dannysilver/dev2026/operational-core\nHEAD f97ea494593e1df00df909faaf719549fe1851d8\nbranch refs/heads/fix/sync-critical-20261218\n\nworktree /home/dannysilver/dev2026/opco-catalog-delta-new-20261213/integration-attendance-p2-20261215/core\nHEAD 3a6ad013cfaddaa1bd0ef1bf4a7b06d6101dd68f\nbranch refs/heads/codex/integrate-attendance-background-refresh-p2-core-20261215\n\nworktree /home/dannysilver/dev2026/operational-core-release-validation\nHEAD 6d08fe87615b95aaede9230f7d9e9c46aadab73f\ndetached\n\nworktree /home/dannysilver/dev2026/operational-core/.worktrees/sync-critical-rebuilt-20261218\nHEAD 4fa0fa578e2844e2988a4ea471d9891991e5279e\nbranch refs/heads/fix/sync-critical-rebuilt-20261218\n\nworktree /tmp/opco-core-dev-local-environment\nHEAD a5c035a08c6ca932b0957e5036eaa753fe243e16\nbranch refs/heads/dev/local-environment\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-core-docs-closure\nHEAD f86864a70d0f6fbb6864053c393f8851f61d5b2b\nbranch refs/heads/docs/stabilization-closure-2026-09-19\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-core-docs-final-closure\nHEAD aae812b97907f5b8e8b9754dcfa16b892404d0ab\nbranch refs/heads/docs/stabilization-closure-publish-2026-09-20\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-core-release-selective\nHEAD 62e349089ff5faadc39fef74282b4b60387800a6\nbranch refs/heads/release/selective-stabilization-2026-09-19\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-core-review-auth\nHEAD 69a4f66680c435fa9186ae9a2910f9f1cc807e84\nbranch refs/heads/review/auth-025\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-core-review-editor\nHEAD 8d6ee62f4c77225743b43d3caba5194d25838d2f\nbranch refs/heads/review/editor-boundary\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-core-status-visibility\nHEAD 997558aa2139b79a499662d5479b5cbaff25216a\nbranch refs/heads/status-visibility-core-2026-09-21\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-excel-preview\nHEAD 772f84224eea956cc569415cab5f38a86ac48ece\nbranch refs/heads/fix/excel-import-preview\nprunable gitdir file points to non-existent location\n\nworktree /tmp/opco-excel-round-trip-main\nHEAD 4cf3a3797797d1b42a40905d8830c18022388ded\nbranch refs/heads/integrate/excel-round-trip-main-20261214\nprunable gitdir file points to non-existent location",
+      "baseIsAncestorOfOrigin": true
+    }
+  ],
+  "lastPhases": [
+    {
+      "phase": "normal-stress",
+      "exit": 0
+    },
+    {
+      "phase": "final-integrity",
+      "exit": 0
+    }
+  ],
+  "finalQuality": [
+    {
+      "check": "lint",
+      "exit": 0
+    },
+    {
+      "check": "diff-check",
+      "exit": 0
+    },
+    {
+      "check": "frozen-runtime-original-tests-and-lock",
+      "matched": true,
+      "actual": {
+        "src/lib/local-db.ts": "9aa4ba2d264d63e4541f69e305d001a4e64eca152166109c14cabf48537bd28b",
+        "src/lib/state-update-v10-storage.ts": "d0c13f76036fd9221cdb4e174e31d2362c86bda6e9c04bd78f6b91645332e487",
+        "src/lib/state-update-prewarm-current-investigation.test.ts": "c1b86274ec888d2255337d7880e0e687be0386ca25a1b4ffeeed6b8ef7e92b03",
+        "package-lock.json": "ca1e8cee6c8f541a9cb6809f197a2f8ace92733d4968c15fa0477758660cc75f"
+      }
+    }
+  ],
+  "productionBuildIdentity": [
+    {
+      "file": "_expo/static/js/web/entry-243d45e4a85a2f1c0a20d5df149a8dcf.js",
+      "bytes": 4414036,
+      "sha256": "6dc9a2aac7acc6771489558757c49779eb0a4e7d4f703bfa3c5319550f85bec7",
+      "diagnosticHooks": []
+    },
+    {
+      "file": "_expo/static/js/web/worker-780f572d8252bc29ea93e44089a83d6a.js",
+      "bytes": 132690,
+      "sha256": "16b68fcf281894b4dc8de29bd69af9552cc8ae5d25e916baabef0101364ce56b",
+      "diagnosticHooks": []
+    }
+  ],
+  "discardedObservationFailures": {
+    "operational-failure.json": {
+      "message": "No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.\n+ actual - expected\n\n+ 'failed'\n- 'completed'",
+      "stack": "AssertionError [ERR_ASSERTION]: No se pudo verificar una descarga completa de Opco. Se conserva la copia local anterior; vuelve a actualizar para comprobar la cobertura.\n+ actual - expected\n\n+ 'failed'\n- 'completed'\n    at reconnect (file:///tmp/opco-r1-20261220/browser/operational-fair.mjs:37:1242)\n    at async file:///tmp/opco-r1-20261220/browser/operational-fair.mjs:43:456"
+    },
+    "operational-resumed-failure.json": {
+      "message": "page.waitForFunction: Timeout 30000ms exceeded.",
+      "stack": "page.waitForFunction: Timeout 30000ms exceeded.\n    at capture (/tmp/opco-r1-20261220/browser/operational-resume.mjs:21:263)\n    at async timed (/tmp/opco-r1-20261220/browser/operational-resume.mjs:35:372)\n    at async file:///tmp/opco-r1-20261220/browser/operational-resume.mjs:45:52"
+    },
+    "operational-verified-failure.json": {
+      "message": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('attendance-record-row').filter({ hasText: 'CONCURRENCY-v2-online-final-003' }) to be visible\u001b[22m\n",
+      "stack": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('attendance-record-row').filter({ hasText: 'CONCURRENCY-v2-online-final-003' }) to be visible\u001b[22m\n\n    at capture (/tmp/opco-r1-20261220/browser/operational-verified.mjs:21:341)\n    at async timed (/tmp/opco-r1-20261220/browser/operational-verified.mjs:35:372)\n    at async file:///tmp/opco-r1-20261220/browser/operational-verified.mjs:45:378"
+    }
+  },
+  "postgresLockSampling": {
+    "samples": 876,
+    "periodMs": 1000,
+    "maxWaitingLocks": 0,
+    "maxWaitingSessions": 0,
+    "note": "Shorter waits can escape sampling; original A/B has no PostgreSQL."
+  },
+  "viewportObserverContract": {
+    "passed": true,
+    "offscreenRenderedNotVisible": true,
+    "scrollRecordsFirstVisibleTime": true,
+    "firstVisibleEvidenceNotOverwritten": true,
+    "pendingNeverConfirms": true
+  },
+  "finalProductionBuildIdentity": {
+    "exit": 0,
+    "artifacts": [
+      {
+        "file": "_expo/static/js/web/entry-243d45e4a85a2f1c0a20d5df149a8dcf.js",
+        "bytes": 4414036,
+        "sha256": "6dc9a2aac7acc6771489558757c49779eb0a4e7d4f703bfa3c5319550f85bec7",
+        "diagnosticHooks": []
+      },
+      {
+        "file": "_expo/static/js/web/worker-780f572d8252bc29ea93e44089a83d6a.js",
+        "bytes": 132690,
+        "sha256": "16b68fcf281894b4dc8de29bd69af9552cc8ae5d25e916baabef0101364ce56b",
+        "diagnosticHooks": []
+      }
+    ],
+    "sameAsEarlierBuild": true
+  },
+  "acceptanceGates": {
+    "originalV2_30": true,
+    "additional100_A_B": true,
+    "OPFS_360": true,
+    "normal30x3": true,
+    "stress30x3": true,
+    "viewport6x3": true,
+    "exactPhase36": true,
+    "preservedIntegrity": true,
+    "devices": true,
+    "rollback": true,
+    "reconnect315": true,
+    "quality": true,
+    "finalQuality": true,
+    "buildNoDiagnostics": true,
+    "unchangedBases": true,
+    "realSqlitePgOptins": true,
+    "viewportObserverContract": true
+  },
+  "recommendation": "GO TECNICO R1; no publication authorized",
+  "closure": "Stage2 R1 technically closed, observed timing regressions and limits documented",
+  "candidateCommitted": false,
+  "coreTrackedDiffEmpty": true,
+  "packageConfigAndOriginalTestsByteIdenticalToBase": true,
+  "documentationDiffCheck": {
+    "exit": 0
+  }
+}

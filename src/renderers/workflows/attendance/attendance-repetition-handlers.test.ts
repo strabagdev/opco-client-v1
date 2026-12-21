@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 import { attendanceCreationMatchesPending } from "../../../lib/attendance-command-origin";
 import { awaitAttendanceDelivery } from "./attendance-delivery";
 import {attendanceRegistrationBand,finalizeAttendanceDay} from "../../../lib/attendance-operational-day";
@@ -22,7 +23,7 @@ function actual<T = void>(name: string, c: Record<string, unknown>) {
     visit(source);
     if (!node)
         throw Error("Missing handler");
-    return new Function(...Object.keys(c), ts.transpileModule(node.getText(source) + `;return ${name};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(c)) as (...args: unknown[]) => Promise<T>;
+    c = withCaptureHandlerContext(c); return new Function(...Object.keys(c), ts.transpileModule(node.getText(source) + `;return ${name};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(c)) as (...args: unknown[]) => Promise<T>;
 }
 function fixture(online = false) {
     const c = { confirmationBasis: "basis", confirmationBasisRef: { current: "basis" }, selectedItem: { person: { id: "person", displayName: "Synthetic" }, attendance: null }, ownerKey: "owner", selectedContractId: "contract", isSaving: false, isOnline: online, token: "synthetic", saveInFlightRef: { current: false }, repeatCheckingRef: { current: false }, repeatWarning: null as null | {

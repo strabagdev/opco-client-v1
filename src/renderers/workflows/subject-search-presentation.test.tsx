@@ -35,7 +35,7 @@ function actualSearch(kind: "attendance" | "state-update") {
   const createStyles = compile(`${styleFunction.getText(source)}; return create${name}BaseStyles;`, { StyleSheet, colors, metrics, ...stability });
   const styles = createStyles();
   function render(ready: boolean, codeSearch = true) {
-    const context = { React, View, Text, TextInput, CodeReader, styles, isDesktop: false,
+    const context = { React, View, Text, TextInput, CodeReader, styles, isDesktop: false, captureSearchInputRef: {current: null},
       searchA11y: { labelId: "manual-label", controlProps: { accessibilityLabel: "Búsqueda manual", "aria-labelledby": "manual-label" } },
       appView: { config: { sourceEntityTypeId: "synthetic-source", ...(codeSearch ? { codeSearch: { fieldId: "identifier" } } : {}) } },
       requiredContextMissing: !ready, contextReady: ready, cameraIsActive: true, selectedItem: null, conflict: null,

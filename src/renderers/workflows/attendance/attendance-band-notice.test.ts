@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 import { awaitAttendanceDelivery } from "./attendance-delivery";
 // @ts-expect-error Node types are not part of the Expo application config.
 import { readFileSync } from "node:fs";
@@ -25,7 +26,7 @@ function actual(name: string, context: Record<string, unknown>) {
   }
   visit(source);
   if (!body) throw Error(`Missing actual handler ${name}`);
-  return new Function(...Object.keys(context), ts.transpileModule(body, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), ts.transpileModule(body, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
 }
 const instant = "2026-11-24T09:10:11.092Z";
 const calendar = { version: 1 as const, timeZone: "America/Santiago", dayStart: "08:00", bands: [{ optionId: "a", start: "08:00", end: "20:00" }, { optionId: "b", start: "20:00", end: "08:00" }] };

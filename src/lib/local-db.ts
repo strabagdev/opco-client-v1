@@ -20,7 +20,7 @@ import { cachedWorkflowComparison, cachedWorkflowCodeSearchField, codeSearchText
 import { validateScheduleResolution, type CachedStateUpdateScheduleContext, type StateUpdateSchedulePolicy } from "./state-update-schedule";
 import { pinnedStateUpdateScheduleMetadata, stateUpdateScheduleMetadata, stateUpdateScheduleRequest, stateUpdateSchedulesEqual, canonicalScheduleMetadata, StateUpdateScheduleReviewError } from "./state-update-schedule";
 import { compositeIdentityKey } from "./state-update-identity";
-import { stateUpdateV10Scope, stateUpdateRows, stateUpdateSnapshots, stateUpdateVirtualRecord,
+import { stateUpdateV10Scope, stateUpdateRows, readStateUpdateSnapshotWindow, stateUpdateSnapshots, stateUpdateVirtualRecord, stateUpdateVirtualRecords,
   stateUpdateLogicalRemoteId, stateUpdateRemoteBinding, stateUpdateEventDate,
   persistStateUpdateProjection, persistStateUpdateAuthority, stateUpdateAuthority,
   reconcileStateUpdateProjections, rememberStateUpdateRemote, invalidateStateUpdateAuthorities,
@@ -218,6 +218,7 @@ export type LocalDatabase = AttendanceCatalogStore & RevisionReceiptStore & AppN
   RecordsSyncStore &
   StateUpdateSyncStore & {
   getSubjectPresentations(scope: PresentationScope, subjects: PresentedSubject[]): Promise<PresentedSubject[]>;
+  getCachedRecordBatch(input: CachedRecordBatchInput): Promise<CachedRecordBatch>;
   getAttendanceDaySnapshotHydration(input: AttendanceDaySnapshotScope): Promise<AttendanceDaySnapshotHydration | null>;
   getStateUpdateSnapshotCoverage(input: StateUpdateScope): Promise<StateUpdateSnapshotCoverage | null>;
   getOfflinePreparationCoordinatorKey(): object;
@@ -296,6 +297,7 @@ export function getLocalDatabase(): LocalDatabase {
     getAppViewDefinition,
     getContextSnapshot,
     getCachedRecord,
+    getCachedRecordBatch,
     getRecordsSyncSummary,
     getSyncAttentionProblems,
     getRecordsOpeningHistory,
@@ -2074,26 +2076,81 @@ function sortableCachedValue(value: EntityRecordValue | undefined) {
   return JSON.stringify(value);
 }
 
+export type CachedRecordBatchInput = { ownerKey: string; contractId: string; entityTypeId: string; appViewId: string; date?: string; identity?: import("./opco-api").CompositeStateIdentity; recordIds: readonly string[] };
+export type CachedRecordBatch = { scoped: Map<string, Awaited<ReturnType<typeof getCachedRecord>>>; physical: Map<string, Awaited<ReturnType<typeof getCachedRecord>>> };
+type CachedRecordReadView = {
+  db: SQLite.SQLiteDatabase;
+  input: CachedRecordBatchInput;
+  scope: Awaited<ReturnType<typeof stateUpdateV10Scope>>;
+  physical: EntityRecordRow[];
+  pending: EntityRecordRow[];
+  projections: Awaited<ReturnType<typeof stateUpdateSnapshots>>;
+  physicalById: Map<string, EntityRecordRow[]>;
+  pendingById: Map<string, EntityRecordRow[]>;
+  projectionsById: Map<string, Awaited<ReturnType<typeof stateUpdateSnapshots>>[number]>;
+  virtual?: Map<string, EntityRecordRow | null>;
+};
+/** One read-only transaction view, never a cache shared with another transaction,
+ * write, ACK or render. Reuse the ordinary resolver and all of its scope guards. */
+async function getCachedRecordBatch(input: CachedRecordBatchInput): Promise<CachedRecordBatch> {
+  const db = await getDatabase();
+  const result: CachedRecordBatch = { scoped: new Map(), physical: new Map() };
+  if (!input.recordIds.length) return result;
+  await db.withTransactionAsync(async tx => {
+    const scope = await stateUpdateV10Scope(tx, { ...input, targetEntityTypeId: input.entityTypeId });
+    const physical = await tx.getAllAsync<EntityRecordRow>(
+      "SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?", input.ownerKey, input.contractId, input.entityTypeId);
+    const pending = (await stateUpdateRows(tx, scope)).filter(row => row.sync_status !== "synced");
+    const projections = await stateUpdateSnapshots(tx, scope);
+    const physicalById = new Map<string, EntityRecordRow[]>(), pendingById = new Map<string, EntityRecordRow[]>();
+    const projectionsById = new Map<string, typeof projections[number]>();
+    for (const row of physical) for (const id of new Set([row.local_id, row.server_id])) {
+      if (id !== null) { const found = physicalById.get(id) ?? []; found.push(row); physicalById.set(id, found); }
+    }
+    for (const row of pending) for (const id of new Set([row.local_id, stateUpdateLogicalRemoteId(row)])) {
+      if (id !== null) { const found = pendingById.get(id) ?? []; found.push(row); pendingById.set(id, found); }
+    }
+    // First matching alias wins, exactly as the ordinary reader's Array.find.
+    for (const projection of projections) for (const id of new Set([projection.row.local_id, stateUpdateLogicalRemoteId(projection.row)])) {
+      if (id !== null && !projectionsById.has(id)) projectionsById.set(id, projection);
+    }
+    const view: CachedRecordReadView = { db: tx, input, scope, physical, pending, projections, physicalById, pendingById, projectionsById };
+    for (const recordId of new Set(input.recordIds)) {
+      const record = await getCachedRecordFromDatabase(tx, { ...input, recordId }, view);
+      result.scoped.set(recordId, record);
+    }
+    const physicalIds = [...new Set([...result.scoped].map(([id, record]) => record?.localId ?? id))];
+    view.virtual = await stateUpdateVirtualRecords(tx, { ...input, recordIds: physicalIds.filter(id => !physicalById.has(id)) });
+    for (const recordId of physicalIds) result.physical.set(recordId,
+      await getCachedRecordFromDatabase(tx, {ownerKey: input.ownerKey, contractId: input.contractId, entityTypeId: input.entityTypeId, recordId}, view));
+  }, "transaction:attendance-presentation");
+  return result;
+}
+
 async function getCachedRecord(input: { contractId: string; entityTypeId: string; ownerKey: string; recordId: string; appViewId?: string; date?: string; identity?: import("./opco-api").CompositeStateIdentity }) {
   const db = await getDatabase();
   return getCachedRecordFromDatabase(db, input);
 }
 async function getCachedRecordFromDatabase(db: SQLite.SQLiteDatabase, input: {
   contractId: string; entityTypeId: string; ownerKey: string; recordId: string; appViewId?: string; date?: string; identity?: import("./opco-api").CompositeStateIdentity;
-}) {
+}, readView?: CachedRecordReadView) {
   const { ownerKey, contractId, entityTypeId, recordId } = input;
-  const row = await db.getFirstAsync<EntityRecordRow>(`SELECT * FROM entity_records
+  const view = readView?.db === db && readView.input.ownerKey === ownerKey && readView.input.contractId === contractId && readView.input.entityTypeId === entityTypeId ? readView : undefined;
+  const matches = view ? (view.physicalById.get(recordId) ?? []) : undefined;
+  // Preserve the original SQL selection for an ambiguous physical alias.
+  const row = matches?.length === 1 ? matches[0] : matches?.length === 0 ? null : await db.getFirstAsync<EntityRecordRow>(`SELECT * FROM entity_records
     WHERE owner_key = ? AND contract_id = ? AND entity_type_id = ? AND (local_id = ? OR server_id = ?) LIMIT 1`,
     ownerKey, contractId, entityTypeId, recordId, recordId);
   if (input.appViewId) {
-    const scope = await stateUpdateV10Scope(db, { ...input, appViewId: input.appViewId, targetEntityTypeId: entityTypeId });
+    const scopedView = view && view.input.appViewId === input.appViewId && normalizeStateUpdateLogicalDate(view.input.date) === normalizeStateUpdateLogicalDate(input.date) && compositeIdentityKey(view.input.identity) === compositeIdentityKey(input.identity) ? view : undefined;
+    const scope = scopedView?.scope ?? await stateUpdateV10Scope(db, { ...input, appViewId: input.appViewId, targetEntityTypeId: entityTypeId });
     const matchesDate = (values: OfflineStateUpdateValues) =>
       ((scope.uniqueness !== "subject-date" && scope.uniqueness !== "subject-date-fields" && !values.identity) || !input.date ||
         normalizeStateUpdateLogicalDate(values.date) === normalizeStateUpdateLogicalDate(input.date));
     const matchesIdentity = (values: OfflineStateUpdateValues) =>
       scope.uniqueness !== "subject-date-fields" && !values.identity && !scope.identity ||
       !!scope.identity && compositeIdentityKey(values.identity) === compositeIdentityKey(scope.identity);
-    const pending = (await stateUpdateRows(db, scope)).find(r => r.sync_status !== "synced" &&
+    const pending = (scopedView ? (scopedView.pendingById.get(recordId) ?? []) : await stateUpdateRows(db, scope)).find(r => r.sync_status !== "synced" &&
       (r.local_id === recordId || stateUpdateLogicalRemoteId(r) === recordId) &&
       matchesDate(JSON.parse(r.values_json)) && matchesIdentity(JSON.parse(r.values_json)));
     if (pending) return mapStateUpdateStorageRow(pending);
@@ -2101,12 +2158,12 @@ async function getCachedRecordFromDatabase(db: SQLite.SQLiteDatabase, input: {
     const owns = v?.appViewId === input.appViewId && matchesDate(v) && matchesIdentity(v) &&
       (row?.local_id === recordId || (row && stateUpdateLogicalRemoteId(row) === recordId));
     if (row && owns && row.sync_status !== "synced") return mapStateUpdateStorageRow(row);
-    const projection = (await stateUpdateSnapshots(db, scope)).find(p => p.row.local_id === recordId || stateUpdateLogicalRemoteId(p.row) === recordId);
+    const projection = scopedView ? scopedView.projectionsById.get(recordId) : (await stateUpdateSnapshots(db, scope)).find(p => p.row.local_id === recordId || stateUpdateLogicalRemoteId(p.row) === recordId);
     if (projection && matchesDate(JSON.parse(projection.row.values_json))) return mapStateUpdateStorageRow(projection.row);
     return row && owns ? mapStateUpdateStorageRow(row) : null;
   }
   if (row) return JSON.parse(row.values_json).__opcoStateUpdateRemote ? mapStateUpdateStorageRow(row) : mapRecordRow(row);
-  const projection = await stateUpdateVirtualRecord(db, input);
+  const projection = view?.virtual?.has(recordId) ? view.virtual.get(recordId) : await stateUpdateVirtualRecord(db, input);
   return projection ? mapStateUpdateStorageRow(projection) : null;
 }
 
@@ -3313,7 +3370,11 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
     const physical = await transaction.getAllAsync<EntityRecordRow>(
       "SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND json_extract(values_json,'$.appViewId')=?",
       input.ownerKey, input.contractId, input.targetEntityTypeId, input.appViewId);
-    const previous = await stateUpdateSnapshots(transaction, scope);
+    const incomingIds = [...(input.latest ?? []).map(event => event.recordId), ...input.items.flatMap(item => item.current ? [item.current.recordId] : [])];
+    // Append hydration cannot reconcile/complete another command inside this
+    // transaction. Its selected raw values may safely serve that same write once.
+    const readWindow = scope.historyMode === "append" ? await readStateUpdateSnapshotWindow(transaction, scope, incomingIds) : undefined;
+    const previous = readWindow?.snapshots ?? await stateUpdateSnapshots(transaction, scope, incomingIds);
     const events = new Map<string, { item: StateUpdateItem; eventDate?: string }>();
     for (const event of input.latest ?? []) events.set(event.recordId, {
       item: { subject: event.subject, current: { ...attendanceRepetitionMetadata(event), captureTime:event.captureTime, ...stateUpdateScheduleMetadata(event), recordId: event.recordId, updatedAt: event.updatedAt,
@@ -3408,10 +3469,10 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
         values_json: JSON.stringify(values), remote_updated_at: current.updatedAt, cached_at: cachedAt, sync_status: "synced",
         sync_error_code: null, sync_error_message: null, conflict_remote_values_json: null,
         conflict_remote_display_name: null, conflict_remote_updated_at: null };
-      await persistStateUpdateProjection(transaction, scope, row, verified);
+      await persistStateUpdateProjection(transaction, scope, row, verified, readWindow);
       ids.add(id);
     }
-    const persisted = await stateUpdateSnapshots(transaction, scope);
+    const persisted = await stateUpdateSnapshots(transaction, scope, [...ids]);
     const available = new Set(persisted.filter(p => p.verified && (!dated || !!stateUpdateEventDate(p.row, scope))).map(p => stateUpdateLogicalRemoteId(p.row)));
     contentVerified &&= [...ids].every(id => available.has(id));
     for (const item of input.items) {

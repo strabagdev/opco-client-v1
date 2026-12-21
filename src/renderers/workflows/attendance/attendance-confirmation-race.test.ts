@@ -1,3 +1,4 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -12,7 +13,7 @@ const path = process.env.ATTENDANCE_CONFLICT_HANDLER_SOURCE ?? `${process.cwd()}
 const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function evaluate(text: string, context: Record<string, unknown>) {
   const code = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(context), code)(...Object.values(context));
+  context = withCaptureHandlerContext(context); return new Function(...Object.keys(context), code)(...Object.values(context));
 }
 function actual(name: string, context: Record<string, unknown>) {
   context={personReadPending:false,personReadRef:{current:null},setPersonReadPending:vi.fn(),calendar:undefined,...context};

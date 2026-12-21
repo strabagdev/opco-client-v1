@@ -1,10 +1,11 @@
+import { withCaptureHandlerContext } from "../../../test/attendance-capture-handler-context";
 // @ts-expect-error Node types are intentionally absent from the Expo config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveOperationalDay } from "../../../lib/operational-calendar";
 const file="src/renderers/workflows/attendance/AttendanceWorkflow.tsx",source=ts.createSourceFile(file,readFileSync(file,"utf8"),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-function actual(name:string,c:Record<string,unknown>){let code:string|undefined;function visit(n:ts.Node){if(ts.isFunctionDeclaration(n)&&n.name?.text===name)code=n.getText(source);if(ts.isVariableDeclaration(n)&&n.name.getText(source)===name&&n.initializer&&ts.isCallExpression(n.initializer))code=`const ${name}=${n.initializer.arguments[0].getText(source)}`;ts.forEachChild(n,visit)}visit(source);if(!code)throw Error("Missing actual handler");return new Function(...Object.keys(c),ts.transpileModule(code+`;return ${name};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));}
+function actual(name:string,c:Record<string,unknown>){let code:string|undefined;function visit(n:ts.Node){if(ts.isFunctionDeclaration(n)&&n.name?.text===name)code=n.getText(source);if(ts.isVariableDeclaration(n)&&n.name.getText(source)===name&&n.initializer&&ts.isCallExpression(n.initializer))code=`const ${name}=${n.initializer.arguments[0].getText(source)}`;ts.forEachChild(n,visit)}visit(source);if(!code)throw Error("Missing actual handler");c = withCaptureHandlerContext(c); return new Function(...Object.keys(c),ts.transpileModule(code+`;return ${name};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c));}
 function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(r=>{resolve=r});return{promise,resolve}}
 function fixture(policy="MULTIPLE_WITH_WARNING"){
  let generation=1;
@@ -49,7 +50,7 @@ function actualObservationInput(c: Record<string, unknown>) {
   ts.forEachChild(n,visit);
  }
  visit(source);if(!expression)throw Error("Actual observation input handler missing");
- return new Function(...Object.keys(c),ts.transpileModule("const change="+expression.getText(source)+";return change;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c)) as (text:string)=>void;
+ c = withCaptureHandlerContext(c); return new Function(...Object.keys(c),ts.transpileModule("const change="+expression.getText(source)+";return change;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText)(...Object.values(c)) as (text:string)=>void;
 }
 it("external ABA: preserves an explicitly cleared observation while the exact-person read completes",async()=>{
  vi.useFakeTimers();vi.setSystemTime(new Date("2026-11-26T12:00:00Z"));

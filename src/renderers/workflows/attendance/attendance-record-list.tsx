@@ -1,3 +1,4 @@
+import { readAttendancePresentationBatch } from "./attendance-presentation-work";
 import { filterAttendanceDayGroups } from "./attendance-day-search";
 import { AttendanceDaySearchControl } from "./attendance-day-search-control";
 import type { WorkflowSearchComparison } from "../../../lib/search-comparison";
@@ -69,16 +70,27 @@ export function AttendanceRecordList({ records, fields, statuses = [], scope, st
     let active = true;
     const [capturedScope, capturedRecords, capturedFields, capturedStatuses, capturedConfig, capturedDefinition] = JSON.parse(readInput.current) as [typeof scope, typeof records, typeof fields, typeof statuses, typeof subjectConfig, typeof subjectDefinition];
     if (!capturedScope) return;
+    let batch: Awaited<ReturnType<NonNullable<typeof store.getCachedRecordBatch>>> | null = null;
     const cacheReads = new Map<string, ReturnType<typeof store.getCachedRecord>>();
     const dailyReads = new Map<string, ReturnType<typeof store.getAttendanceDailyRecords>>();
     const reader: AttendancePresentationStore = {
-      getCachedRecord: query => { const key = JSON.stringify(query); if (!cacheReads.has(key)) cacheReads.set(key, store.getCachedRecord(query)); return cacheReads.get(key)!; },
+      getCachedRecord: query => {
+        if (batch && query.ownerKey === capturedScope.ownerKey && query.contractId === capturedScope.contractId && query.entityTypeId === capturedScope.targetEntityTypeId) {
+          if (query.appViewId === capturedScope.appViewId && query.date === capturedScope.date && batch.scoped.has(query.recordId)) return Promise.resolve(batch.scoped.get(query.recordId)!);
+          if (!query.appViewId && batch.physical.has(query.recordId)) return Promise.resolve(batch.physical.get(query.recordId)!);
+        }
+        const key = JSON.stringify(query); if (!cacheReads.has(key)) cacheReads.set(key, store.getCachedRecord(query)); return cacheReads.get(key)!; },
       getAttendanceDailyRecords: query => { const key = JSON.stringify(query); if (!dailyReads.has(key)) dailyReads.set(key, store.getAttendanceDailyRecords(query)); return dailyReads.get(key)!; },
     };
-    void readAttendancePresentedSubjects(store, capturedScope, capturedRecords.map(record => record.person), capturedConfig ?? undefined, capturedDefinition)
-      .then(people => Promise.all(capturedRecords.map((record, index) => loadAttendanceRecordPresentation(reader, capturedScope,
-        {...record, person: people[index]}, capturedFields, capturedStatuses))))
-      .then(rows => { if (active && isCurrent?.() !== false) {
+    void (async () => {
+      if (store.getCachedRecordBatch) batch = await store.getCachedRecordBatch({ownerKey: capturedScope.ownerKey, contractId: capturedScope.contractId,
+        entityTypeId: capturedScope.targetEntityTypeId, appViewId: capturedScope.appViewId, date: capturedScope.date, recordIds: capturedRecords.map(record => record.recordId)});
+      if (!active || isCurrent?.() === false) return null;
+      return readAttendancePresentedSubjects(store, capturedScope, capturedRecords.map(record => record.person), capturedConfig ?? undefined, capturedDefinition);
+    })()
+      .then(people => people && readAttendancePresentationBatch(capturedRecords, (record, index) => loadAttendanceRecordPresentation(reader, capturedScope,
+        {...record, person: people[index]}, capturedFields, capturedStatuses), () => active && isCurrent?.() !== false))
+      .then(rows => { if (rows && active && isCurrent?.() !== false) {
         const distinct = distinctAttendancePresentations(rows);
         recordAttendanceLocalRead(capturedScope, grouped ? "grouped-list/presented" : "person-list/presented", distinct.flatMap(row => [row.record.recordId, row.reference, ...(row.serverId ? [row.serverId] : [])]), true, distinct.length);
         setState({ key, presentationScope, rows: distinct, isCurrent });

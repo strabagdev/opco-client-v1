@@ -32,7 +32,7 @@ function renderWarning(localCount: number, remoteCount?: number, saving = false,
   const date = "2030-04-15";
   const repeatWarning = visible ? { localCount, remoteCount } : null;
   const context = {
-    React, Text, View,
+    React, Text, View, captureFocus: {activate: vi.fn()},
     Pressable: (props: React.ComponentProps<typeof Pressable>) => { presses.push(props); return <Pressable {...props} />; },
     Modal: (props: React.ComponentProps<typeof Modal>) => { close = props.onRequestClose; return props.visible ? <div role="dialog">{props.children}</div> : null; },
     styles: {}, isSaving: saving, date, repeatWarning, formatDisplayDate,

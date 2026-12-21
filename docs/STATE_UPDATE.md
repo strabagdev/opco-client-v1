@@ -1,3 +1,9 @@
+## R1/V3 — continuidad interactiva (candidato sin publicar)
+
+La búsqueda de personas tiene una generación independiente de la consulta del día; sesión, ámbito y una nueva búsqueda siguen retirando respuestas obsoletas. Una previsualización del catálogo local exige prueba de contenido/preparación del ámbito exacto y se identifica como copia local; la selección online conserva la validación remota, las políticas y la comprobación de repetición. Un adelanto local sin validación online satisfactoria mantiene Registrar deshabilitado y los tres callbacks de guardado lo rechazan también; un 401/403 no convierte ese adelanto en autorización. La selección offline validada continúa por su camino existente. Una respuesta de búsqueda no certifica ni reemplaza un día completo.
+
+Después del COMMIT durable, Attendance puede devolver el foco una sola vez al buscador limpio. La activación pertenece al operador: una interacción posterior, otra sesión/ámbito o un modal impiden apropiarse del foco. Un guardado fallido no libera el borrador. La presentación del historial obtiene una vista de solo lectura en una transacción del singleton: reutiliza dentro de ella el resolver normal, los snapshots, overlays y alias; nunca retiene esa vista para otra transacción, escritura o ACK. Las etiquetas se resuelven en lotes de cuatro y dejan de programarse al retirarse la vista. No cambia el orden de escrituras. No cambia SQLite, outbox, identidad, recibos, comandos congelados ni motor. Evidencia, limitaciones y rollback en [R1/V3](CONTINUOUS_CAPTURE_R1_V3_20261220.md).
+
 ## Captura siguiente tras commit durable — local, 2026-12-17
 
 Attendance libera la captura tras persistir intención/outbox. Un observador por
@@ -4259,3 +4265,14 @@ queue, namespace, auth or frozen-command changes. See [VERSION_COMPATIBILITY.md]
 ## S07 — límite conocido de la confirmación por igualdad
 
 La confirmación de estado equivalente no garantiza propiedad de una intención operacional independiente. ONE_PER_DAY puede confirmar B como UNCHANGED sobre A y adoptar su hora; ciertos snapshots pueden cerrar B sin POST propio. El hallazgo es ALTA, CONFIRMADO/PENDIENTE DE CORRECCIÓN; no se corrige con S01–S03. Ver [registro S07](SYNC_FINDINGS.md). Los criterios de revisión/pendientes y los recibos RECORDS S01 no deben interpretarse como un ledger de intenciones STATE_UPDATE. La publicación exige una decisión explícita sobre este riesgo residual.
+
+
+## Etapa 2 R1 — recuperación selectiva, 20-12-2026
+
+El candidato R1 acota exclusivamente la lectura de envelopes en upsertStateUpdateSnapshot a los IDs entrantes y luego a los realmente persistidos. stateUpdateSnapshots conserva todas las configuraciones compatibles (incluidas representaciones legacy extendidas), orden/frescura y verificaciones de contenido/ámbito. Ventana vacía no consulta; más de200IDs o lectura sin hints conserva el camino completo. La reconciliación destructiva sigue leyendo el conjunto completo. No cambian formatos, esquema, transacciones, outbox, recibos, clientRequestId, protocolos ni coordinador/singleton. Los antecedentes R2 no se incorporan. R1 se mide sobre la etapa1 publicada, no sobre una rama anterior ni el antiguo candidato sin publicación. Véase SYNC_CONCURRENCY_R1_20261220.md: R1/V2 tiene GO técnico tras gates originales, OPFS, integraciones y retorno; no autoriza publicación. Las diferencias negativas de ACK/consulta y los límites de medición están explícitos.
+
+### R1 V2 — evidencia reutilizable sólo dentro de una transacción append
+
+La ventana de lectura pertenece a la vista de transacción y al scope/configuración exactos. Incluye los valores raw de la clave canónica, el alias NULL y los marcadores remotos de los IDs solicitados. Sólo se usa en hidratación append; update-current, completadores de outbox y otros callers mantienen el camino anterior. Cada evidencia se consume una vez: una segunda persistencia del mismo ID relee la escritura anterior. Otra vista de transacción/scope no puede reutilizarla. Más de200IDs conserva el fallback completo. No existe caché global ni entre pasadas.
+
+Se reutiliza el prior raw (no el flag verified derivado del selector), y se omiten sólo INSERT ON CONFLICT DO NOTHING de marcador cuya existencia fue leída y DELETE de alias cuya ausencia fue leída. Marcadores nuevos y alias existentes conservan sus escrituras. Snapshot efectivo, autoridades/checkpoints, verificación SELECT posterior, frontera COMMIT, outbox/recibos y eventos de caché permanecen. No hay lote transaccional R2 ni índice/migración nuevos. Regresiones SQLite reales cubren igualdad de datos, prior no verificable, frescura tras doble uso, rechazo de otra vista y rollback RAISE(ABORT) con outbox intacta.
