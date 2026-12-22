@@ -157,6 +157,7 @@ async function runSync({
       if (classification.action === "retry") {
         await store.retryPendingOperation(attemptedOperation, classification.code, classification.message);
         result.retriable += 1;
+        if (error instanceof OpcoApiError && (error.retryAfterMs ?? 0) > 0) break;
         if (error instanceof OpcoAuthSessionChangedError) {
           for (const scope of scopes) scopesWithErrors.add(operationScopeKey(scope));
           break;
@@ -358,7 +359,7 @@ function classifySyncError(error: unknown): { action: "failed" | "retry"; code: 
   }
 
   if (error instanceof OpcoApiError) {
-    if (error.status >= 500) {
+    if (error.status >= 500 || error.status === 429) {
       return { action: "retry", code: error.code || "SERVER", message: error.message };
     }
 

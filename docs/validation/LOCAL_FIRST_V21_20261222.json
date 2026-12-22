@@ -1,0 +1,103 @@
+{
+  "functionalCorrection": "implemented and validated in directed scope",
+  "publicationDecision": "NO-GO pending tail-latency assessment; not a deployment authorization",
+  "performance": {
+    "online": {
+      "n": 10,
+      "median": 259.62000001966953,
+      "maximum": 904.9650000035763,
+      "focus": 10,
+      "first10median": 259.62000001966953,
+      "first10maximum": 904.9650000035763
+    },
+    "consecutive": {
+      "n": 15,
+      "median": 184.7999999821186,
+      "maximum": 1470.9749999940395,
+      "focus": 15,
+      "first10median": 172.25499999523163,
+      "first10maximum": 659.4099999964237
+    }
+  },
+  "admissionComparison": [
+    {
+      "person": 221,
+      "V2releaseToFirstPOSTExcludingNextBarrier": 5569.31005859375,
+      "V21releaseToFirstPOSTExcludingNextBarrier": 464.239990234375
+    },
+    {
+      "person": 222,
+      "V2releaseToFirstPOSTExcludingNextBarrier": 15523.6650390625,
+      "V21releaseToFirstPOSTExcludingNextBarrier": 551.945068359375
+    },
+    {
+      "person": 223,
+      "V2releaseToFirstPOSTExcludingNextBarrier": 30403.570068359375,
+      "V21releaseToFirstPOSTExcludingNextBarrier": 461.420166015625
+    },
+    {
+      "person": 224,
+      "V2releaseToFirstPOSTExcludingNextBarrier": 60422.224853515625,
+      "V21releaseToFirstPOSTExcludingNextBarrier": 562.110107421875
+    }
+  ],
+  "unitTests": 98,
+  "fullSuite": {
+    "numPassedTests": 3313,
+    "numFailedTests": 0,
+    "numPendingTests": 100
+  },
+  "finalBrowserResults": [
+    {
+      "name": "build-lab",
+      "exit": 0
+    },
+    {
+      "name": "prepare",
+      "exit": 0
+    },
+    {
+      "name": "online10",
+      "exit": 0
+    },
+    {
+      "name": "continuity15",
+      "exit": 0
+    },
+    {
+      "name": "race-prepare",
+      "exit": 0
+    },
+    {
+      "name": "race",
+      "exit": 0
+    },
+    {
+      "name": "efg",
+      "exit": 0
+    },
+    {
+      "name": "no-interaction",
+      "exit": 0
+    },
+    {
+      "name": "compatibility",
+      "exit": 0
+    }
+  ],
+  "perOperationTimingEvidence": "/tmp/opco-local-first-v21-20261222/admission-comparison.json",
+  "individualIntegrityEvidence": "/tmp/opco-local-first-v21-confirmed-20261222/final-individual-audit.json",
+  "limitations": [
+    "performance n10/n15; preserve unfavorable maxima",
+    "Retry-After is in-memory and session-scoped; not persisted across complete browser closure",
+    "100 HTTP opt-in tests not executed here"
+  ],
+  "S07": "frozen",
+  "matchedV2Continuity15": {
+    "source": "/tmp/opco-local-first-v2-final-20261222/continuity-results.json",
+    "n": 15,
+    "median": 260.1,
+    "maximum": 747.5,
+    "noACKWait": true
+  }
+}

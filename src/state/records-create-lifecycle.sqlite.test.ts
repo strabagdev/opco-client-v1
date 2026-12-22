@@ -39,6 +39,17 @@ vi.mock("../lib/app-view-prewarm", () => ({ invalidateHomePreparation: vi.fn(), 
 vi.mock("../lib/app-navigation-cache", () => ({ buildOwnerKey: () => "org:A", appViewsAuthorizationScope: () => "auth", createAppViewsReadEvent: vi.fn(), loadAppViewsWithCache: vi.fn(async () => ({ offline: false, views: [] })) }));
 
 vi.mock("expo-sqlite", () => h.sqlite);
+// SQLite's cooperative input yield is a physical event-loop turn, not a business
+// recovery timer. Keep it real while the fixture controls the recovery clock.
+vi.mock("../lib/sqlite-work-queue", async importOriginal => {
+  const actual = await importOriginal<typeof import("../lib/sqlite-work-queue")>();
+  // @ts-expect-error Node types are intentionally absent from the Expo config.
+  const { setTimeout: realYield } = await import("node:timers");
+  return { ...actual, createSQLiteWorkQueue: () => actual.createSQLiteWorkQueue(
+    () => new Promise<void>(resolve => realYield(resolve, 0)),
+  ) };
+});
+
 
 function fileDatabase(path: string) {
   const worker = spawn("python3", ["-u", "-c", `
@@ -104,6 +115,7 @@ c.close()
 
 type Input = Parameters<typeof usePendingWorkLifecycle>[0];
 const scope = { ownerKey: "org:A", contractId: "contract", entityTypeId: "entity" };
+let releaseFixtureGate: (() => void) | undefined;
 let directory: string, db: ReturnType<typeof fileDatabase>, store: ReturnType<typeof getLocalDatabase>;
 beforeEach(async () => {
   directory = mkdtempSync("/tmp/opco-create-lifecycle-"); __resetLocalDatabaseForTests();
@@ -114,12 +126,13 @@ beforeEach(async () => {
   h.sync.mockImplementation(actual.syncPendingWork);
 });
 afterEach(async () => {
+  releaseFixtureGate?.(); releaseFixtureGate = undefined;
   h.reset(); vi.clearAllTimers(); vi.useRealTimers();
   await closeLocalDatabase(); __resetLocalDatabaseForTests(); rmSync(directory, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
 
-async function prepare() {
+async function prepare(pauseFollowUp = false) {
   let remote: EntityRecord = { id: "remote-A", displayName: "A", values: { value: "A" }, updatedAt: "2026-12-06T10:00:00.000Z" };
   const ledger = new Map<string, string>(), wire: string[] = [];
   let revision = 0;
@@ -161,18 +174,31 @@ async function prepare() {
     syncPendingStateUpdatesWithTelemetry: vi.fn(async () => null) };
   const timers = vi.spyOn(globalThis, "setTimeout");
   function TestComponent(next: Partial<Input> = {}) { input = { ...input, ...next }; h.begin(); const output = usePendingWorkLifecycle(input); h.flush(); return output; }
-  TestComponent(); // Startup itself initiates the first pass; the test never calls either sync entry point.
-  await vi.advanceTimersByTimeAsync(0);
-  await vi.waitFor(() => expect(timers.mock.calls.some(call => call[1] === 5000)).toBe(true));
-  expect(h.sync).toHaveBeenCalledTimes(1);
-  expect(await store.getCachedRecord({ ...scope, recordId: "local-A" })).toMatchObject({ syncStatus: "pending_update", serverId: remote.id, values: { value: "B" } });
-  expect((await store.listPendingOperations(scope.ownerKey)).map(operation => operation.operation)).toEqual(["UPDATE"]);
-  expect(wire).toEqual(["POST A", "GET", "PATCH C", "POST A"]);
-  return { api, ledger, wire, render: TestComponent, timers, remote: () => remote };
+  let releaseFollowUp!: () => void, entered!: () => void;
+  const gate = new Promise<void>(resolve => { releaseFollowUp = resolve; releaseFixtureGate = resolve; });
+  const paused = new Promise<void>(resolve => { entered = resolve; });
+  let held = false;
+  db.control.afterCommit = async () => {
+    if (pauseFollowUp && !held && h.sync.mock.calls.length === 1 && wire.filter(item => item === "POST A").length === 2) {
+      held = true; entered(); await gate;
+    }
+  };
+  TestComponent(); // Startup initiates the actual combined engine; no manual sync.
+  await vi.advanceTimersByTimeAsync(300);
+  if (pauseFollowUp) {
+    await paused;
+    expect(h.sync).toHaveBeenCalledTimes(1);
+    expect(wire).toEqual(["POST A", "GET", "PATCH C", "POST A"]);
+  } else {
+    await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(store.getSQLiteCoordinatorDiagnostics().waitingTotal).toBe(0));
+  }
+  return { api, ledger, wire, render: TestComponent, timers, remote: () => remote, releaseFollowUp };
+
 }
 
 describe("P3 through the existing automatic lifecycle with real SQLite", () => {
-  it("startup confirms C/replays A, then the existing recovery timer confirms B without manually invoking sync", async () => {
+  it("startup confirms C/replays A and promptly admits the new B without manual sync or recovery backoff", async () => {
     const f = await prepare();
     await vi.advanceTimersToNextTimerAsync();
     await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(2));
@@ -191,7 +217,7 @@ describe("P3 through the existing automatic lifecycle with real SQLite", () => {
     ]);
     expect(new Set(["create-A-key", ...f.api.updateEntityRecord.mock.calls.map(call => call[4].clientRequestId)]).size).toBe(3);
     expect(f.wire).toEqual(["POST A", "GET", "PATCH C", "POST A", "GET", "PATCH B"]);
-    expect(f.api.getReady).toHaveBeenCalledTimes(2);
+    expect(f.api.getReady).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(120000); expect(h.sync).toHaveBeenCalledTimes(2);
     expect(f.wire).toHaveLength(6); expect(vi.getTimerCount()).toBe(0);
     h.reset(); await closeLocalDatabase(); __resetLocalDatabaseForTests();
@@ -202,12 +228,13 @@ describe("P3 through the existing automatic lifecycle with real SQLite", () => {
   });
 
   it.each(["offline", "background", "logout", "inactive-contract"] as const)("does not dispatch B from the old recovery while %s", async condition => {
-    const f = await prepare();
+    const f = await prepare(true);
     const before = await db.getAllAsync("SELECT * FROM pending_operations");
     if (condition === "offline") f.render({ connectivityStatus: "offline" });
     if (condition === "background") h.change("background");
     if (condition === "logout") f.render({ ownerKey: null, token: null, status: "anonymous", selectedContractIdState: null });
     if (condition === "inactive-contract") f.render({ selectedContractIdState: null });
+    f.releaseFollowUp();
     await vi.advanceTimersByTimeAsync(120000);
     expect(h.sync).toHaveBeenCalledTimes(1); expect(f.wire).toEqual(["POST A", "GET", "PATCH C", "POST A"]);
     expect(await store.countPendingOperations(scope.ownerKey)).toBe(1);

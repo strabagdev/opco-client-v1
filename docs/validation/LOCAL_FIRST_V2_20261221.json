@@ -1,0 +1,4339 @@
+{
+  "comparison": [
+    {
+      "scenario": "normal",
+      "v1Median": 358.2,
+      "v2Median": 315.6,
+      "improvementPercent": 11.9,
+      "v1Maximum": 1443.2,
+      "v2Maximum": 721.7
+    },
+    {
+      "scenario": "offline",
+      "v1Median": 51,
+      "v2Median": 50.2,
+      "improvementPercent": 1.6,
+      "v1Maximum": 56.8,
+      "v2Maximum": 56.0
+    },
+    {
+      "scenario": "consecutive",
+      "v1Median": 309.2,
+      "v2Median": 263.7,
+      "improvementPercent": 14.7,
+      "v1Maximum": 1494.5,
+      "v2Maximum": 986.0
+    },
+    {
+      "scenario": "sync",
+      "v1Median": 256,
+      "v2Median": 262.1,
+      "improvementPercent": -2.4,
+      "v1Maximum": 1204.1,
+      "v2Maximum": 730.7
+    },
+    {
+      "scenario": "reconnect",
+      "v1Median": 463.4,
+      "v2Median": 462.4,
+      "improvementPercent": 0.2,
+      "v1Maximum": 1416.4,
+      "v2Maximum": 1016.9
+    }
+  ],
+  "groups": [
+    {
+      "scenario": "normal",
+      "n": 10,
+      "integrity": 10,
+      "firstCharacter": {
+        "n": 10,
+        "median": 315.63,
+        "maximum": 721.69,
+        "samples": [
+          65.385,
+          280.565,
+          681.09,
+          568.01,
+          287.02,
+          110.375,
+          264.12,
+          714.885,
+          721.685,
+          344.245
+        ]
+      },
+      "coordinatorWait": {
+        "n": 10,
+        "median": 29.55,
+        "maximum": 86.31,
+        "samples": [
+          0.015,
+          29.395,
+          78.905,
+          67.475,
+          21.735,
+          0.32,
+          24.01,
+          77.63,
+          86.305,
+          29.7
+        ]
+      },
+      "localTransaction": {
+        "n": 10,
+        "median": 20.33,
+        "maximum": 27.63,
+        "samples": [
+          19.72,
+          20.58,
+          27.63,
+          12.91,
+          20.36,
+          12.565,
+          20.525,
+          26.9,
+          13.02,
+          20.295
+        ]
+      },
+      "durableCommit": {
+        "n": 10,
+        "median": 296.18,
+        "maximum": 700.03,
+        "samples": [
+          39.855,
+          260.2,
+          657.81,
+          549.395,
+          268.07,
+          94.075,
+          242.485,
+          693.025,
+          700.03,
+          324.285
+        ]
+      },
+      "preparationOutsideInCapture": null,
+      "snapshotWork": [
+        {
+          "sample": "new-normal-200",
+          "work": {
+            "read:app_view_definitions": {
+              "count": 2,
+              "executionMs": 5.9000000059604645,
+              "maxExecutionMs": 5.115000009536743
+            },
+            "read:entity_records": {
+              "count": 1,
+              "executionMs": 0.46000000834465027,
+              "maxExecutionMs": 0.46000000834465027
+            },
+            "read:app_metadata": {
+              "count": 2,
+              "executionMs": 2.3250000178813934,
+              "maxExecutionMs": 1.780000001192093
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 19.719999998807907,
+              "maxExecutionMs": 19.719999998807907
+            }
+          }
+        },
+        {
+          "sample": "new-normal-201",
+          "work": {
+            "read:app_view_definitions": {
+              "count": 12,
+              "executionMs": 25.195000022649765,
+              "maxExecutionMs": 14.159999996423721
+            },
+            "read:pending_operations": {
+              "count": 3,
+              "executionMs": 1.725000023841858,
+              "maxExecutionMs": 0.6800000071525574
+            },
+            "read:app_metadata": {
+              "count": 29,
+              "executionMs": 74.68000000715256,
+              "maxExecutionMs": 11.125
+            },
+            "write:app_view_definitions": {
+              "count": 2,
+              "executionMs": 4.315000027418137,
+              "maxExecutionMs": 3.4650000035762787
+            },
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 28.4099999666214,
+              "maxExecutionMs": 17.86999997496605
+            },
+            "write:app_metadata": {
+              "count": 7,
+              "executionMs": 44.07500001788139,
+              "maxExecutionMs": 11.495000004768372
+            },
+            "read:entity_records": {
+              "count": 10,
+              "executionMs": 12.870000004768372,
+              "maxExecutionMs": 6.825000017881393
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 4.909999996423721,
+              "maxExecutionMs": 4.909999996423721
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 27.82499998807907,
+              "maxExecutionMs": 27.82499998807907
+            },
+            "write:entity_definitions": {
+              "count": 1,
+              "executionMs": 5.390000015497208,
+              "maxExecutionMs": 5.390000015497208
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 20.580000013113022,
+              "maxExecutionMs": 20.580000013113022
+            }
+          }
+        },
+        {
+          "sample": "new-normal-202",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 5,
+              "executionMs": 112.59999996423721,
+              "maxExecutionMs": 42.685000002384186
+            },
+            "read:app_metadata": {
+              "count": 71,
+              "executionMs": 126.92999997735023,
+              "maxExecutionMs": 12.139999985694885
+            },
+            "read:entity_records": {
+              "count": 33,
+              "executionMs": 60.55999997258186,
+              "maxExecutionMs": 12.895000010728836
+            },
+            "read:app_view_definitions": {
+              "count": 49,
+              "executionMs": 58.98499992489815,
+              "maxExecutionMs": 11.25
+            },
+            "write:app_metadata": {
+              "count": 20,
+              "executionMs": 117.13999992609024,
+              "maxExecutionMs": 14.009999990463257
+            },
+            "read:entity_definitions": {
+              "count": 2,
+              "executionMs": 0.7350000143051147,
+              "maxExecutionMs": 0.445000022649765
+            },
+            "read:sync_telemetry": {
+              "count": 2,
+              "executionMs": 0.625,
+              "maxExecutionMs": 0.3449999988079071
+            },
+            "read:pending_operations": {
+              "count": 17,
+              "executionMs": 19.83000010251999,
+              "maxExecutionMs": 6.634999990463257
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 61.854999989271164,
+              "maxExecutionMs": 9.194999992847443
+            },
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 35.089999973773956,
+              "maxExecutionMs": 22.854999989271164
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 6.594999998807907,
+              "maxExecutionMs": 6.594999998807907
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 11.785000026226044,
+              "maxExecutionMs": 10.985000014305115
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 4.145000010728836,
+              "maxExecutionMs": 4.145000010728836
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 3.8350000083446503,
+              "maxExecutionMs": 3.8350000083446503
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 27.63000002503395,
+              "maxExecutionMs": 27.63000002503395
+            }
+          }
+        },
+        {
+          "sample": "new-normal-203",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 26.895000010728836,
+              "maxExecutionMs": 26.895000010728836
+            },
+            "read:pending_operations": {
+              "count": 15,
+              "executionMs": 24.899999976158142,
+              "maxExecutionMs": 8.7950000166893
+            },
+            "read:app_metadata": {
+              "count": 70,
+              "executionMs": 99.29000017046928,
+              "maxExecutionMs": 6.134999990463257
+            },
+            "read:entity_records": {
+              "count": 28,
+              "executionMs": 38.63000011444092,
+              "maxExecutionMs": 7.9000000059604645
+            },
+            "transaction:attendance-snapshot": {
+              "count": 7,
+              "executionMs": 121.44499999284744,
+              "maxExecutionMs": 27.185000002384186
+            },
+            "write:app_metadata": {
+              "count": 13,
+              "executionMs": 86.96499997377396,
+              "maxExecutionMs": 16.734999984502792
+            },
+            "read:app_view_definitions": {
+              "count": 39,
+              "executionMs": 50.5450000166893,
+              "maxExecutionMs": 12.5799999833107
+            },
+            "read:entity_definitions": {
+              "count": 4,
+              "executionMs": 1.5500000417232513,
+              "maxExecutionMs": 0.48500001430511475
+            },
+            "read:sync_telemetry": {
+              "count": 4,
+              "executionMs": 1.3849999904632568,
+              "maxExecutionMs": 0.3800000250339508
+            },
+            "transaction:subject-presentation": {
+              "count": 4,
+              "executionMs": 27.969999969005585,
+              "maxExecutionMs": 15.549999982118607
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 9.120000004768372,
+              "maxExecutionMs": 8.689999997615814
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 3.7100000083446503,
+              "maxExecutionMs": 3.7100000083446503
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 12.909999996423721,
+              "maxExecutionMs": 12.909999996423721
+            }
+          }
+        },
+        {
+          "sample": "new-normal-204",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 36.99000000953674,
+              "maxExecutionMs": 23.330000013113022
+            },
+            "read:app_view_definitions": {
+              "count": 24,
+              "executionMs": 22.350000113248825,
+              "maxExecutionMs": 6.754999995231628
+            },
+            "read:pending_operations": {
+              "count": 8,
+              "executionMs": 2.8349999487400055,
+              "maxExecutionMs": 0.45500001311302185
+            },
+            "read:app_metadata": {
+              "count": 43,
+              "executionMs": 72.07000014185905,
+              "maxExecutionMs": 8.155000001192093
+            },
+            "read:entity_records": {
+              "count": 19,
+              "executionMs": 32.7049999833107,
+              "maxExecutionMs": 11.400000005960464
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 9.560000002384186,
+              "maxExecutionMs": 8.91499999165535
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 4.205000013113022,
+              "maxExecutionMs": 4.205000013113022
+            },
+            "write:app_metadata": {
+              "count": 5,
+              "executionMs": 27.49500000476837,
+              "maxExecutionMs": 7.709999978542328
+            },
+            "transaction:preparation-revision-status": {
+              "count": 1,
+              "executionMs": 3.7249999940395355,
+              "maxExecutionMs": 3.7249999940395355
+            },
+            "write:entity_definitions": {
+              "count": 3,
+              "executionMs": 14.84500002861023,
+              "maxExecutionMs": 7.735000014305115
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 6.66499999165535,
+              "maxExecutionMs": 6.66499999165535
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 3.270000010728836,
+              "maxExecutionMs": 3.270000010728836
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 1.6599999964237213,
+              "maxExecutionMs": 1.6599999964237213
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 20.359999984502792,
+              "maxExecutionMs": 20.359999984502792
+            }
+          }
+        },
+        {
+          "sample": "new-normal-205",
+          "work": {
+            "read:app_metadata": {
+              "count": 23,
+              "executionMs": 42.710000067949295,
+              "maxExecutionMs": 14.064999997615814
+            },
+            "read:entity_records": {
+              "count": 6,
+              "executionMs": 7.094999969005585,
+              "maxExecutionMs": 3.594999998807907
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 9.060000002384186,
+              "maxExecutionMs": 7.254999995231628
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 6.560000002384186,
+              "maxExecutionMs": 6.560000002384186
+            },
+            "write:app_metadata": {
+              "count": 2,
+              "executionMs": 6.554999977350235,
+              "maxExecutionMs": 3.9549999833106995
+            },
+            "read:pending_operations": {
+              "count": 1,
+              "executionMs": 0.3100000023841858,
+              "maxExecutionMs": 0.3100000023841858
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 5.245000004768372,
+              "maxExecutionMs": 5.245000004768372
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 12.564999997615814,
+              "maxExecutionMs": 12.564999997615814
+            }
+          }
+        },
+        {
+          "sample": "new-normal-206",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 50.349999994039536,
+              "maxExecutionMs": 25.280000001192093
+            },
+            "read:app_metadata": {
+              "count": 26,
+              "executionMs": 73.86500000953674,
+              "maxExecutionMs": 10.530000001192093
+            },
+            "write:app_metadata": {
+              "count": 6,
+              "executionMs": 41.73499998450279,
+              "maxExecutionMs": 13.355000019073486
+            },
+            "read:entity_records": {
+              "count": 7,
+              "executionMs": 14.120000034570694,
+              "maxExecutionMs": 8.555000007152557
+            },
+            "read:app_view_definitions": {
+              "count": 10,
+              "executionMs": 12.485000103712082,
+              "maxExecutionMs": 7.930000007152557
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 14.860000014305115,
+              "maxExecutionMs": 14.860000014305115
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 0.9350000023841858,
+              "maxExecutionMs": 0.4699999988079071
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 0.7650000154972076,
+              "maxExecutionMs": 0.7650000154972076
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 7.185000002384186,
+              "maxExecutionMs": 7.185000002384186
+            },
+            "write:entity_definitions": {
+              "count": 1,
+              "executionMs": 4.699999988079071,
+              "maxExecutionMs": 4.699999988079071
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 20.525000005960464,
+              "maxExecutionMs": 20.525000005960464
+            }
+          }
+        },
+        {
+          "sample": "new-normal-207",
+          "work": {
+            "read:app_metadata": {
+              "count": 74,
+              "executionMs": 129.4600000679493,
+              "maxExecutionMs": 14.91499999165535
+            },
+            "read:entity_records": {
+              "count": 34,
+              "executionMs": 58.71000012755394,
+              "maxExecutionMs": 13.009999990463257
+            },
+            "read:app_view_definitions": {
+              "count": 53,
+              "executionMs": 73.2399999499321,
+              "maxExecutionMs": 9.254999995231628
+            },
+            "write:app_metadata": {
+              "count": 21,
+              "executionMs": 113.90999999642372,
+              "maxExecutionMs": 11.13000002503395
+            },
+            "read:entity_definitions": {
+              "count": 2,
+              "executionMs": 0.9650000333786011,
+              "maxExecutionMs": 0.6650000214576721
+            },
+            "read:sync_telemetry": {
+              "count": 2,
+              "executionMs": 0.7749999761581421,
+              "maxExecutionMs": 0.41999998688697815
+            },
+            "read:pending_operations": {
+              "count": 18,
+              "executionMs": 17.05000001192093,
+              "maxExecutionMs": 7.185000002384186
+            },
+            "transaction:attendance-snapshot": {
+              "count": 5,
+              "executionMs": 101.68000000715256,
+              "maxExecutionMs": 34.785000026226044
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 76.83000004291534,
+              "maxExecutionMs": 27.480000019073486
+            },
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 33.844999969005585,
+              "maxExecutionMs": 18.419999986886978
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 6.215000003576279,
+              "maxExecutionMs": 6.215000003576279
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 11.320000022649765,
+              "maxExecutionMs": 10.965000003576279
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 6.409999996423721,
+              "maxExecutionMs": 6.409999996423721
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 3.505000025033951,
+              "maxExecutionMs": 3.505000025033951
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 26.899999976158142,
+              "maxExecutionMs": 26.899999976158142
+            }
+          }
+        },
+        {
+          "sample": "new-normal-208",
+          "work": {
+            "write:app_metadata": {
+              "count": 15,
+              "executionMs": 123.45999994874,
+              "maxExecutionMs": 28.669999986886978
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 16.030000001192093,
+              "maxExecutionMs": 16.030000001192093
+            },
+            "read:entity_records": {
+              "count": 32,
+              "executionMs": 87.86999988555908,
+              "maxExecutionMs": 19.515000015497208
+            },
+            "read:app_view_definitions": {
+              "count": 44,
+              "executionMs": 51.825000047683716,
+              "maxExecutionMs": 7.550000011920929
+            },
+            "read:pending_operations": {
+              "count": 17,
+              "executionMs": 29.154999941587448,
+              "maxExecutionMs": 9.560000002384186
+            },
+            "read:app_metadata": {
+              "count": 69,
+              "executionMs": 118.27000007033348,
+              "maxExecutionMs": 11.305000007152557
+            },
+            "write:sync_telemetry": {
+              "count": 1,
+              "executionMs": 5.610000014305115,
+              "maxExecutionMs": 5.610000014305115
+            },
+            "transaction:attendance-snapshot": {
+              "count": 7,
+              "executionMs": 161.27500000596046,
+              "maxExecutionMs": 39.1700000166893
+            },
+            "transaction:subject-presentation": {
+              "count": 5,
+              "executionMs": 29.569999992847443,
+              "maxExecutionMs": 14.33500000834465
+            },
+            "read:entity_definitions": {
+              "count": 2,
+              "executionMs": 0.8799999952316284,
+              "maxExecutionMs": 0.44999998807907104
+            },
+            "read:sync_telemetry": {
+              "count": 2,
+              "executionMs": 0.7450000047683716,
+              "maxExecutionMs": 0.38999998569488525
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 14.014999985694885,
+              "maxExecutionMs": 13.594999998807907
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 9.71000000834465,
+              "maxExecutionMs": 9.71000000834465
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 5.530000001192093,
+              "maxExecutionMs": 5.530000001192093
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 13.020000010728836,
+              "maxExecutionMs": 13.020000010728836
+            }
+          }
+        },
+        {
+          "sample": "new-normal-209",
+          "work": {
+            "read:app_view_definitions": {
+              "count": 27,
+              "executionMs": 46.93000000715256,
+              "maxExecutionMs": 22.12999999523163
+            },
+            "read:pending_operations": {
+              "count": 9,
+              "executionMs": 3.3649999499320984,
+              "maxExecutionMs": 0.5299999713897705
+            },
+            "read:app_metadata": {
+              "count": 45,
+              "executionMs": 75.45999988913536,
+              "maxExecutionMs": 8.349999994039536
+            },
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 21.044999986886978,
+              "maxExecutionMs": 10.689999997615814
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 23.655000001192093,
+              "maxExecutionMs": 23.655000001192093
+            },
+            "write:app_metadata": {
+              "count": 7,
+              "executionMs": 33.88499999046326,
+              "maxExecutionMs": 8.069999992847443
+            },
+            "read:entity_records": {
+              "count": 19,
+              "executionMs": 38.959999948740005,
+              "maxExecutionMs": 13.974999994039536
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 9.090000003576279,
+              "maxExecutionMs": 8.784999996423721
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 8.270000010728836,
+              "maxExecutionMs": 8.270000010728836
+            },
+            "transaction:preparation-revision-status": {
+              "count": 1,
+              "executionMs": 5.879999995231628,
+              "maxExecutionMs": 5.879999995231628
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 4.890000015497208,
+              "maxExecutionMs": 4.890000015497208
+            },
+            "write:entity_definitions": {
+              "count": 2,
+              "executionMs": 7.4749999940395355,
+              "maxExecutionMs": 3.8850000202655792
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 5.7049999833106995,
+              "maxExecutionMs": 5.7049999833106995
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 1.5049999952316284,
+              "maxExecutionMs": 1.5049999952316284
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 20.294999986886978,
+              "maxExecutionMs": 20.294999986886978
+            }
+          }
+        }
+      ],
+      "v1CoordinatorWait": {
+        "n": 10,
+        "median": 20.8,
+        "maximum": 69.6,
+        "samples": [
+          0,
+          17.6,
+          67.9,
+          69.6,
+          33,
+          4.7,
+          0.7,
+          5.2,
+          24.1,
+          61.9
+        ]
+      },
+      "v1LocalTransaction": {
+        "n": 10,
+        "median": 17.2,
+        "maximum": 29.5,
+        "samples": [
+          15.7,
+          29.5,
+          20.8,
+          27.9,
+          14.3,
+          17.9,
+          15.6,
+          16.5,
+          20.1,
+          15.5
+        ]
+      }
+    },
+    {
+      "scenario": "offline",
+      "n": 10,
+      "integrity": 10,
+      "firstCharacter": {
+        "n": 10,
+        "median": 50.22,
+        "maximum": 56.05,
+        "samples": [
+          52.62,
+          45.31,
+          49.885,
+          50.555,
+          51.74,
+          43.61,
+          56.045,
+          46.17,
+          47.09,
+          50.91
+        ]
+      },
+      "coordinatorWait": {
+        "n": 10,
+        "median": 0.0,
+        "maximum": 0.02,
+        "samples": [
+          0.015,
+          0.01,
+          0.01,
+          0.005,
+          0.005,
+          0.005,
+          0.005,
+          0.02,
+          0.005,
+          0.005
+        ]
+      },
+      "localTransaction": {
+        "n": 10,
+        "median": 22.4,
+        "maximum": 27.27,
+        "samples": [
+          24.435,
+          19.645,
+          24.35,
+          22.6,
+          20.68,
+          21.185,
+          27.27,
+          22.2,
+          21.36,
+          24.9
+        ]
+      },
+      "durableCommit": {
+        "n": 10,
+        "median": 31.91,
+        "maximum": 38.11,
+        "samples": [
+          34.905,
+          29.305,
+          32.91,
+          32.87,
+          30.9,
+          30.47,
+          38.11,
+          30.82,
+          30.955,
+          33.75
+        ]
+      },
+      "preparationOutsideInCapture": null,
+      "snapshotWork": [
+        {
+          "sample": "new-offline-200",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 24.435000002384186,
+              "maxExecutionMs": 24.435000002384186
+            },
+            "read:app_metadata": {
+              "count": 2,
+              "executionMs": 6.2049999833106995,
+              "maxExecutionMs": 5.465000003576279
+            }
+          }
+        },
+        {
+          "sample": "new-offline-201",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 19.645000010728836,
+              "maxExecutionMs": 19.645000010728836
+            },
+            "read:app_metadata": {
+              "count": 1,
+              "executionMs": 4.725000023841858,
+              "maxExecutionMs": 4.725000023841858
+            }
+          }
+        },
+        {
+          "sample": "new-offline-202",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 24.350000023841858,
+              "maxExecutionMs": 24.350000023841858
+            },
+            "read:app_metadata": {
+              "count": 1,
+              "executionMs": 6.104999989271164,
+              "maxExecutionMs": 6.104999989271164
+            }
+          }
+        },
+        {
+          "sample": "new-offline-203",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 22.599999994039536,
+              "maxExecutionMs": 22.599999994039536
+            },
+            "read:app_metadata": {
+              "count": 1,
+              "executionMs": 6.240000009536743,
+              "maxExecutionMs": 6.240000009536743
+            }
+          }
+        },
+        {
+          "sample": "new-offline-204",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 20.679999977350235,
+              "maxExecutionMs": 20.679999977350235
+            },
+            "read:app_metadata": {
+              "count": 1,
+              "executionMs": 7.919999986886978,
+              "maxExecutionMs": 7.919999986886978
+            }
+          }
+        },
+        {
+          "sample": "new-offline-205",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 21.185000002384186,
+              "maxExecutionMs": 21.185000002384186
+            },
+            "read:app_metadata": {
+              "count": 1,
+              "executionMs": 3.0850000083446503,
+              "maxExecutionMs": 3.0850000083446503
+            }
+          }
+        },
+        {
+          "sample": "new-offline-206",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 27.270000010728836,
+              "maxExecutionMs": 27.270000010728836
+            }
+          }
+        },
+        {
+          "sample": "new-offline-207",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 22.19999998807907,
+              "maxExecutionMs": 22.19999998807907
+            }
+          }
+        },
+        {
+          "sample": "new-offline-208",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 21.360000014305115,
+              "maxExecutionMs": 21.360000014305115
+            }
+          }
+        },
+        {
+          "sample": "new-offline-209",
+          "work": {
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 24.900000005960464,
+              "maxExecutionMs": 24.900000005960464
+            },
+            "read:app_metadata": {
+              "count": 1,
+              "executionMs": 6.21000000834465,
+              "maxExecutionMs": 6.21000000834465
+            }
+          }
+        }
+      ],
+      "v1CoordinatorWait": {
+        "n": 10,
+        "median": 0,
+        "maximum": 0,
+        "samples": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "v1LocalTransaction": {
+        "n": 10,
+        "median": 22.2,
+        "maximum": 26.6,
+        "samples": [
+          20.3,
+          22.3,
+          20.4,
+          26.6,
+          23.2,
+          22.2,
+          26.3,
+          20.6,
+          23,
+          21.9
+        ]
+      }
+    },
+    {
+      "scenario": "consecutive",
+      "n": 10,
+      "integrity": 10,
+      "firstCharacter": {
+        "n": 10,
+        "median": 263.75,
+        "maximum": 985.96,
+        "samples": [
+          60.155,
+          285.605,
+          964.46,
+          642.495,
+          522.775,
+          230.815,
+          188.265,
+          209.79,
+          241.885,
+          985.96
+        ]
+      },
+      "coordinatorWait": {
+        "n": 10,
+        "median": 20.69,
+        "maximum": 110.67,
+        "samples": [
+          0.01,
+          23.38,
+          110.665,
+          94.695,
+          70.945,
+          17.99,
+          8.225,
+          3.91,
+          11.38,
+          65.725
+        ]
+      },
+      "localTransaction": {
+        "n": 10,
+        "median": 19.58,
+        "maximum": 30.63,
+        "samples": [
+          16.015,
+          23.755,
+          30.455,
+          28.86,
+          30.635,
+          17.965,
+          19.18,
+          19.16,
+          15.53,
+          19.98
+        ]
+      },
+      "durableCommit": {
+        "n": 10,
+        "median": 240.58,
+        "maximum": 963.06,
+        "samples": [
+          38.205,
+          261.995,
+          931.18,
+          620.065,
+          497.205,
+          211.16,
+          166.22,
+          185.745,
+          219.175,
+          963.065
+        ]
+      },
+      "preparationOutsideInCapture": {
+        "n": 1,
+        "median": 0.25,
+        "maximum": 0.25,
+        "samples": [
+          0.255
+        ]
+      },
+      "snapshotWork": [
+        {
+          "sample": "new-consecutive-200",
+          "work": {
+            "read:app_view_definitions": {
+              "count": 2,
+              "executionMs": 8.625,
+              "maxExecutionMs": 7.909999996423721
+            },
+            "read:entity_records": {
+              "count": 1,
+              "executionMs": 0.39500001072883606,
+              "maxExecutionMs": 0.39500001072883606
+            },
+            "read:app_metadata": {
+              "count": 2,
+              "executionMs": 2.5149999856948853,
+              "maxExecutionMs": 1.8599999845027924
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 16.015000015497208,
+              "maxExecutionMs": 16.015000015497208
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-201",
+          "work": {
+            "read:app_metadata": {
+              "count": 30,
+              "executionMs": 85.98000013828278,
+              "maxExecutionMs": 15.905000001192093
+            },
+            "write:app_view_definitions": {
+              "count": 2,
+              "executionMs": 4.5799999833106995,
+              "maxExecutionMs": 3.679999977350235
+            },
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 33.530000030994415,
+              "maxExecutionMs": 22.12000000476837
+            },
+            "write:app_metadata": {
+              "count": 7,
+              "executionMs": 55.81500002741814,
+              "maxExecutionMs": 14.705000013113022
+            },
+            "read:app_view_definitions": {
+              "count": 12,
+              "executionMs": 19.8400000333786,
+              "maxExecutionMs": 10.615000009536743
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 0.7800000011920929,
+              "maxExecutionMs": 0.39499998092651367
+            },
+            "read:entity_records": {
+              "count": 10,
+              "executionMs": 5.774999976158142,
+              "maxExecutionMs": 0.875
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 5.619999974966049,
+              "maxExecutionMs": 5.619999974966049
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 9.159999996423721,
+              "maxExecutionMs": 9.159999996423721
+            },
+            "write:entity_definitions": {
+              "count": 1,
+              "executionMs": 5.339999973773956,
+              "maxExecutionMs": 5.339999973773956
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 23.75499999523163,
+              "maxExecutionMs": 23.75499999523163
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-202",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 6,
+              "executionMs": 176.0100000500679,
+              "maxExecutionMs": 47.33500000834465
+            },
+            "read:app_metadata": {
+              "count": 81,
+              "executionMs": 202.3049999177456,
+              "maxExecutionMs": 24.99499997496605
+            },
+            "write:app_view_definitions": {
+              "count": 2,
+              "executionMs": 9.240000009536743,
+              "maxExecutionMs": 4.629999995231628
+            },
+            "read:app_view_definitions": {
+              "count": 53,
+              "executionMs": 71.59999993443489,
+              "maxExecutionMs": 16.69999998807907
+            },
+            "read:entity_records": {
+              "count": 35,
+              "executionMs": 88.18999996781349,
+              "maxExecutionMs": 17.445000022649765
+            },
+            "write:app_metadata": {
+              "count": 20,
+              "executionMs": 132.86999997496605,
+              "maxExecutionMs": 11.415000021457672
+            },
+            "read:entity_definitions": {
+              "count": 2,
+              "executionMs": 0.9449999928474426,
+              "maxExecutionMs": 0.48500001430511475
+            },
+            "read:sync_telemetry": {
+              "count": 2,
+              "executionMs": 0.8549999892711639,
+              "maxExecutionMs": 0.4399999976158142
+            },
+            "read:pending_operations": {
+              "count": 18,
+              "executionMs": 32.74000009894371,
+              "maxExecutionMs": 11.810000002384186
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 100.55499991774559,
+              "maxExecutionMs": 19.224999994039536
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 8.429999977350235,
+              "maxExecutionMs": 8.429999977350235
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 17.805000007152557,
+              "maxExecutionMs": 17.270000010728836
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 6.635000020265579,
+              "maxExecutionMs": 6.635000020265579
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 24.74500000476837,
+              "maxExecutionMs": 24.74500000476837
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 30.4549999833107,
+              "maxExecutionMs": 30.4549999833107
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-203",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 6,
+              "executionMs": 191.19499996304512,
+              "maxExecutionMs": 50.139999985694885
+            },
+            "read:app_metadata": {
+              "count": 59,
+              "executionMs": 91.83500012755394,
+              "maxExecutionMs": 11.550000011920929
+            },
+            "read:entity_records": {
+              "count": 20,
+              "executionMs": 64.09000006318092,
+              "maxExecutionMs": 21.125
+            },
+            "read:app_view_definitions": {
+              "count": 37,
+              "executionMs": 54.65500009059906,
+              "maxExecutionMs": 20.875
+            },
+            "write:app_metadata": {
+              "count": 13,
+              "executionMs": 68.48999992012978,
+              "maxExecutionMs": 6.859999984502792
+            },
+            "read:pending_operations": {
+              "count": 14,
+              "executionMs": 24.945000022649765,
+              "maxExecutionMs": 9.280000001192093
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 29.62999999523163,
+              "maxExecutionMs": 29.62999999523163
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 14.009999990463257,
+              "maxExecutionMs": 14.009999990463257
+            },
+            "transaction:subject-presentation": {
+              "count": 7,
+              "executionMs": 58.86500000953674,
+              "maxExecutionMs": 20.015000015497208
+            },
+            "transaction:state-update-resolution-result": {
+              "count": 1,
+              "executionMs": 1.2249999940395355,
+              "maxExecutionMs": 1.2249999940395355
+            },
+            "write:sync_telemetry": {
+              "count": 2,
+              "executionMs": 7.6549999713897705,
+              "maxExecutionMs": 7.239999979734421
+            },
+            "read:entity_definitions": {
+              "count": 2,
+              "executionMs": 0.7000000178813934,
+              "maxExecutionMs": 0.3700000047683716
+            },
+            "read:sync_telemetry": {
+              "count": 2,
+              "executionMs": 0.6800000071525574,
+              "maxExecutionMs": 0.3499999940395355
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 28.860000014305115,
+              "maxExecutionMs": 28.860000014305115
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-204",
+          "work": {
+            "read:app_metadata": {
+              "count": 52,
+              "executionMs": 138.875,
+              "maxExecutionMs": 23.270000010728836
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 17.28999999165535,
+              "maxExecutionMs": 17.28999999165535
+            },
+            "read:entity_records": {
+              "count": 29,
+              "executionMs": 101.57999995350838,
+              "maxExecutionMs": 15.3299999833107
+            },
+            "read:app_view_definitions": {
+              "count": 29,
+              "executionMs": 50.414999932050705,
+              "maxExecutionMs": 10.125
+            },
+            "write:app_metadata": {
+              "count": 7,
+              "executionMs": 55.855000019073486,
+              "maxExecutionMs": 18.23999997973442
+            },
+            "read:pending_operations": {
+              "count": 12,
+              "executionMs": 24.93000003695488,
+              "maxExecutionMs": 9.865000009536743
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 41.28499999642372,
+              "maxExecutionMs": 41.28499999642372
+            },
+            "read:entity_definitions": {
+              "count": 2,
+              "executionMs": 6.2249999940395355,
+              "maxExecutionMs": 5.800000011920929
+            },
+            "read:sync_telemetry": {
+              "count": 2,
+              "executionMs": 1.2149999737739563,
+              "maxExecutionMs": 0.824999988079071
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 11.604999989271164,
+              "maxExecutionMs": 11.604999989271164
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 10.200000017881393,
+              "maxExecutionMs": 9.689999997615814
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 5.03999999165535,
+              "maxExecutionMs": 5.03999999165535
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 30.634999990463257,
+              "maxExecutionMs": 30.634999990463257
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-205",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 42,
+              "maxExecutionMs": 29.57499998807907
+            },
+            "read:app_metadata": {
+              "count": 30,
+              "executionMs": 72.20499992370605,
+              "maxExecutionMs": 10.979999989271164
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 5.594999998807907,
+              "maxExecutionMs": 5.594999998807907
+            },
+            "write:app_metadata": {
+              "count": 4,
+              "executionMs": 21.844999998807907,
+              "maxExecutionMs": 6.610000014305115
+            },
+            "read:app_view_definitions": {
+              "count": 15,
+              "executionMs": 15.810000002384186,
+              "maxExecutionMs": 7.935000002384186
+            },
+            "read:pending_operations": {
+              "count": 3,
+              "executionMs": 1.479999989271164,
+              "maxExecutionMs": 0.6049999892711639
+            },
+            "read:entity_records": {
+              "count": 10,
+              "executionMs": 10.610000014305115,
+              "maxExecutionMs": 4.729999989271164
+            },
+            "transaction:preparation-revision-status": {
+              "count": 1,
+              "executionMs": 4.659999996423721,
+              "maxExecutionMs": 4.659999996423721
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 4.590000003576279,
+              "maxExecutionMs": 4.590000003576279
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 1.2249999940395355,
+              "maxExecutionMs": 1.2249999940395355
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 6.944999992847443,
+              "maxExecutionMs": 6.944999992847443
+            },
+            "read:sync_telemetry": {
+              "count": 1,
+              "executionMs": 0.5499999821186066,
+              "maxExecutionMs": 0.5499999821186066
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 17.96500000357628,
+              "maxExecutionMs": 17.96500000357628
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-206",
+          "work": {
+            "transaction:subject-presentation": {
+              "count": 2,
+              "executionMs": 48.24000000953674,
+              "maxExecutionMs": 25.270000010728836
+            },
+            "read:entity_records": {
+              "count": 6,
+              "executionMs": 5.090000003576279,
+              "maxExecutionMs": 1.4650000035762787
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 3.8300000429153442,
+              "maxExecutionMs": 1.094999998807907
+            },
+            "read:app_metadata": {
+              "count": 28,
+              "executionMs": 56.504999965429306,
+              "maxExecutionMs": 9.435000002384186
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 11.735000014305115,
+              "maxExecutionMs": 11.735000014305115
+            },
+            "write:app_metadata": {
+              "count": 2,
+              "executionMs": 12.895000010728836,
+              "maxExecutionMs": 7.685000002384186
+            },
+            "read:pending_operations": {
+              "count": 1,
+              "executionMs": 0.6049999892711639,
+              "maxExecutionMs": 0.6049999892711639
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 6.4000000059604645,
+              "maxExecutionMs": 6.4000000059604645
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 19.180000007152557,
+              "maxExecutionMs": 19.180000007152557
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-207",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 23.81999996304512,
+              "maxExecutionMs": 13.699999988079071
+            },
+            "read:entity_records": {
+              "count": 14,
+              "executionMs": 37.59000000357628,
+              "maxExecutionMs": 12.205000013113022
+            },
+            "read:app_view_definitions": {
+              "count": 9,
+              "executionMs": 9.625,
+              "maxExecutionMs": 3.3600000143051147
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 2.0550000071525574,
+              "maxExecutionMs": 2.0550000071525574
+            },
+            "read:app_metadata": {
+              "count": 26,
+              "executionMs": 54.8950001001358,
+              "maxExecutionMs": 9.575000017881393
+            },
+            "write:app_metadata": {
+              "count": 1,
+              "executionMs": 6.625,
+              "maxExecutionMs": 6.625
+            },
+            "read:pending_operations": {
+              "count": 1,
+              "executionMs": 0.5200000107288361,
+              "maxExecutionMs": 0.5200000107288361
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 7.620000004768372,
+              "maxExecutionMs": 7.620000004768372
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 19.15999999642372,
+              "maxExecutionMs": 19.15999999642372
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-208",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 53.46000000834465,
+              "maxExecutionMs": 43.05500000715256
+            },
+            "read:app_metadata": {
+              "count": 31,
+              "executionMs": 67.21500006318092,
+              "maxExecutionMs": 8.609999984502792
+            },
+            "transaction:preparation-revision-inspect": {
+              "count": 1,
+              "executionMs": 6.055000007152557,
+              "maxExecutionMs": 6.055000007152557
+            },
+            "read:entity_records": {
+              "count": 11,
+              "executionMs": 10.275000005960464,
+              "maxExecutionMs": 3.324999988079071
+            },
+            "read:app_view_definitions": {
+              "count": 13,
+              "executionMs": 6.894999951124191,
+              "maxExecutionMs": 1.1349999904632568
+            },
+            "write:app_metadata": {
+              "count": 5,
+              "executionMs": 31.9200000166893,
+              "maxExecutionMs": 7.635000020265579
+            },
+            "read:pending_operations": {
+              "count": 3,
+              "executionMs": 1.3300000131130219,
+              "maxExecutionMs": 0.5
+            },
+            "write:app_view_definitions": {
+              "count": 2,
+              "executionMs": 3.590000033378601,
+              "maxExecutionMs": 2.7100000083446503
+            },
+            "transaction:catalog-revision-inspect": {
+              "count": 1,
+              "executionMs": 2.030000001192093,
+              "maxExecutionMs": 2.030000001192093
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 2.0100000202655792,
+              "maxExecutionMs": 2.0100000202655792
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 11.419999986886978,
+              "maxExecutionMs": 11.419999986886978
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 15.530000001192093,
+              "maxExecutionMs": 15.530000001192093
+            }
+          }
+        },
+        {
+          "sample": "new-consecutive-209",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 7,
+              "executionMs": 239.7400000691414,
+              "maxExecutionMs": 70.49000000953674
+            },
+            "read:app_metadata": {
+              "count": 78,
+              "executionMs": 119.09999996423721,
+              "maxExecutionMs": 8.949999988079071
+            },
+            "read:entity_records": {
+              "count": 31,
+              "executionMs": 54.84499999880791,
+              "maxExecutionMs": 10.96000000834465
+            },
+            "read:app_view_definitions": {
+              "count": 49,
+              "executionMs": 36.85999998450279,
+              "maxExecutionMs": 8.240000009536743
+            },
+            "read:pending_operations": {
+              "count": 16,
+              "executionMs": 7.56999996304512,
+              "maxExecutionMs": 0.824999988079071
+            },
+            "write:sync_telemetry": {
+              "count": 5,
+              "executionMs": 16.49499997496605,
+              "maxExecutionMs": 6.004999995231628
+            },
+            "write:app_metadata": {
+              "count": 17,
+              "executionMs": 94.58000001311302,
+              "maxExecutionMs": 10.544999986886978
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 11.574999988079071,
+              "maxExecutionMs": 11.574999988079071
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 87.84000000357628,
+              "maxExecutionMs": 28.419999986886978
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 14.53999999165535,
+              "maxExecutionMs": 14.219999998807907
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 4.610000014305115,
+              "maxExecutionMs": 4.610000014305115
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 9.084999978542328,
+              "maxExecutionMs": 9.084999978542328
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 5.83500000834465,
+              "maxExecutionMs": 5.83500000834465
+            },
+            "transaction:records-reconcile-snapshot": {
+              "count": 1,
+              "executionMs": 212.22499999403954,
+              "maxExecutionMs": 212.22499999403954
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 19.980000019073486,
+              "maxExecutionMs": 19.980000019073486
+            }
+          }
+        }
+      ],
+      "v1CoordinatorWait": {
+        "n": 10,
+        "median": 20.5,
+        "maximum": 121.7,
+        "samples": [
+          0,
+          5.9,
+          121.7,
+          101.3,
+          44.1,
+          11.1,
+          16,
+          14,
+          25,
+          85.2
+        ]
+      },
+      "v1LocalTransaction": {
+        "n": 10,
+        "median": 19.1,
+        "maximum": 36.9,
+        "samples": [
+          16.8,
+          31.6,
+          15.8,
+          18.7,
+          35.1,
+          19.5,
+          17.6,
+          15.9,
+          36.9,
+          32.1
+        ]
+      }
+    },
+    {
+      "scenario": "sync",
+      "n": 10,
+      "integrity": 10,
+      "firstCharacter": {
+        "n": 10,
+        "median": 262.14,
+        "maximum": 730.7,
+        "samples": [
+          407.895,
+          730.705,
+          553.95,
+          450.765,
+          222.11,
+          191.54,
+          190.425,
+          241.55,
+          198.46,
+          282.72
+        ]
+      },
+      "coordinatorWait": {
+        "n": 10,
+        "median": 32.31,
+        "maximum": 151.02,
+        "samples": [
+          59.76,
+          151.015,
+          40.14,
+          47.22,
+          7.645,
+          0.015,
+          2.065,
+          52.82,
+          24.475,
+          11.78
+        ]
+      },
+      "localTransaction": {
+        "n": 10,
+        "median": 23.22,
+        "maximum": 31.89,
+        "samples": [
+          31.89,
+          22.96,
+          23.41,
+          19.185,
+          29.755,
+          17.795,
+          22.34,
+          26.545,
+          23.025,
+          31.065
+        ]
+      },
+      "durableCommit": {
+        "n": 10,
+        "median": 242.45,
+        "maximum": 710.89,
+        "samples": [
+          384.29,
+          710.89,
+          530.86,
+          432.185,
+          204.785,
+          172.195,
+          170.98,
+          224.18,
+          172.635,
+          260.72
+        ]
+      },
+      "preparationOutsideInCapture": {
+        "n": 1,
+        "median": 0.27,
+        "maximum": 0.27,
+        "samples": [
+          0.27
+        ]
+      },
+      "snapshotWork": [
+        {
+          "sample": "new-sync-200",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 53.20999997854233,
+              "maxExecutionMs": 38.75999999046326
+            },
+            "write:app_metadata": {
+              "count": 12,
+              "executionMs": 103.66000002622604,
+              "maxExecutionMs": 18.115000009536743
+            },
+            "read:app_metadata": {
+              "count": 23,
+              "executionMs": 71.86500006914139,
+              "maxExecutionMs": 10.030000001192093
+            },
+            "read:app_view_definitions": {
+              "count": 12,
+              "executionMs": 21.90499997138977,
+              "maxExecutionMs": 7.75
+            },
+            "read:pending_operations": {
+              "count": 7,
+              "executionMs": 4.504999965429306,
+              "maxExecutionMs": 1.2099999785423279
+            },
+            "read:entity_records": {
+              "count": 11,
+              "executionMs": 59.799999952316284,
+              "maxExecutionMs": 12.090000003576279
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 7.534999996423721,
+              "maxExecutionMs": 7.534999996423721
+            },
+            "write:app_view_definitions": {
+              "count": 2,
+              "executionMs": 5.870000004768372,
+              "maxExecutionMs": 5.104999989271164
+            },
+            "transaction:preparation-revision-status": {
+              "count": 1,
+              "executionMs": 5.309999972581863,
+              "maxExecutionMs": 5.309999972581863
+            },
+            "transaction:attendance-snapshot": {
+              "count": 1,
+              "executionMs": 8.089999973773956,
+              "maxExecutionMs": 8.089999973773956
+            },
+            "transaction:subject-presentation": {
+              "count": 1,
+              "executionMs": 9.074999988079071,
+              "maxExecutionMs": 9.074999988079071
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 31.889999985694885,
+              "maxExecutionMs": 31.889999985694885
+            }
+          }
+        },
+        {
+          "sample": "new-sync-201",
+          "work": {
+            "read:app_metadata": {
+              "count": 35,
+              "executionMs": 159.23500004410744,
+              "maxExecutionMs": 24.469999998807907
+            },
+            "read:entity_records": {
+              "count": 10,
+              "executionMs": 28.974999964237213,
+              "maxExecutionMs": 10.180000007152557
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 29.67500001192093,
+              "maxExecutionMs": 29.67500001192093
+            },
+            "read:app_view_definitions": {
+              "count": 12,
+              "executionMs": 27.515000015497208,
+              "maxExecutionMs": 11.224999994039536
+            },
+            "transaction:attendance-snapshot": {
+              "count": 6,
+              "executionMs": 241.57000002264977,
+              "maxExecutionMs": 57.34000000357628
+            },
+            "write:app_metadata": {
+              "count": 8,
+              "executionMs": 69.98499998450279,
+              "maxExecutionMs": 15.264999985694885
+            },
+            "read:pending_operations": {
+              "count": 5,
+              "executionMs": 4.384999990463257,
+              "maxExecutionMs": 1.6599999964237213
+            },
+            "transaction:subject-presentation": {
+              "count": 3,
+              "executionMs": 46.94999998807907,
+              "maxExecutionMs": 16.974999994039536
+            },
+            "write:sync_telemetry": {
+              "count": 4,
+              "executionMs": 13.78999999165535,
+              "maxExecutionMs": 8.319999992847443
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 36.41499999165535,
+              "maxExecutionMs": 36.41499999165535
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 6.310000002384186,
+              "maxExecutionMs": 6.310000002384186
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 22.96000000834465,
+              "maxExecutionMs": 22.96000000834465
+            }
+          }
+        },
+        {
+          "sample": "new-sync-202",
+          "work": {
+            "read:app_view_definitions": {
+              "count": 16,
+              "executionMs": 33.860000014305115,
+              "maxExecutionMs": 16.730000019073486
+            },
+            "read:pending_operations": {
+              "count": 7,
+              "executionMs": 7.469999998807907,
+              "maxExecutionMs": 3.709999978542328
+            },
+            "transaction:subject-presentation": {
+              "count": 5,
+              "executionMs": 46.79000002145767,
+              "maxExecutionMs": 11.980000019073486
+            },
+            "write:app_metadata": {
+              "count": 14,
+              "executionMs": 83.06000000238419,
+              "maxExecutionMs": 8.405000001192093
+            },
+            "read:app_metadata": {
+              "count": 26,
+              "executionMs": 93.88500002026558,
+              "maxExecutionMs": 10.604999989271164
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 15.565000027418137,
+              "maxExecutionMs": 15.565000027418137
+            },
+            "read:entity_records": {
+              "count": 14,
+              "executionMs": 35.43000000715256,
+              "maxExecutionMs": 9.319999992847443
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 62.395000010728836,
+              "maxExecutionMs": 62.395000010728836
+            },
+            "transaction:attendance-snapshot": {
+              "count": 3,
+              "executionMs": 98.79499998688698,
+              "maxExecutionMs": 35.25499999523163
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 9.259999990463257,
+              "maxExecutionMs": 9.259999990463257
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 3.9899999797344208,
+              "maxExecutionMs": 3.9899999797344208
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 23.40999999642372,
+              "maxExecutionMs": 23.40999999642372
+            }
+          }
+        },
+        {
+          "sample": "new-sync-203",
+          "work": {
+            "write:app_metadata": {
+              "count": 16,
+              "executionMs": 109.5799999833107,
+              "maxExecutionMs": 24.735000014305115
+            },
+            "read:app_metadata": {
+              "count": 34,
+              "executionMs": 95.10500013828278,
+              "maxExecutionMs": 10.975000023841858
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 21.189999997615814,
+              "maxExecutionMs": 21.189999997615814
+            },
+            "transaction:attendance-snapshot": {
+              "count": 11,
+              "executionMs": 55.75,
+              "maxExecutionMs": 14.7049999833107
+            },
+            "read:entity_records": {
+              "count": 10,
+              "executionMs": 28.6700000166893,
+              "maxExecutionMs": 14.844999998807907
+            },
+            "read:app_view_definitions": {
+              "count": 10,
+              "executionMs": 15.689999997615814,
+              "maxExecutionMs": 6.929999977350235
+            },
+            "read:pending_operations": {
+              "count": 4,
+              "executionMs": 1.9300000071525574,
+              "maxExecutionMs": 0.5550000071525574
+            },
+            "transaction:subject-presentation": {
+              "count": 11,
+              "executionMs": 60.85999998450279,
+              "maxExecutionMs": 11.064999997615814
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 19.185000002384186,
+              "maxExecutionMs": 19.185000002384186
+            }
+          }
+        },
+        {
+          "sample": "new-sync-204",
+          "work": {
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 56.12500002980232,
+              "maxExecutionMs": 23.274999976158142
+            },
+            "read:app_metadata": {
+              "count": 9,
+              "executionMs": 17.464999973773956,
+              "maxExecutionMs": 8.939999997615814
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 25.05000001192093,
+              "maxExecutionMs": 25.05000001192093
+            },
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 41.514999985694885,
+              "maxExecutionMs": 7.004999995231628
+            },
+            "read:app_view_definitions": {
+              "count": 8,
+              "executionMs": 7.605000048875809,
+              "maxExecutionMs": 3.375
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.1850000321865082,
+              "maxExecutionMs": 0.6700000166893005
+            },
+            "read:entity_records": {
+              "count": 6,
+              "executionMs": 4.7750000059604645,
+              "maxExecutionMs": 1.1699999868869781
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 5.610000014305115,
+              "maxExecutionMs": 5.610000014305115
+            },
+            "transaction:attendance-snapshot": {
+              "count": 8,
+              "executionMs": 11.83500000834465,
+              "maxExecutionMs": 2.094999998807907
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 29.75500002503395,
+              "maxExecutionMs": 29.75500002503395
+            }
+          }
+        },
+        {
+          "sample": "new-sync-205",
+          "work": {
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 68.25999999046326,
+              "maxExecutionMs": 21.03999999165535
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 5.709999978542328,
+              "maxExecutionMs": 3.125
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.1599999964237213,
+              "maxExecutionMs": 0.6399999856948853
+            },
+            "read:app_metadata": {
+              "count": 7,
+              "executionMs": 10.290000021457672,
+              "maxExecutionMs": 4.240000009536743
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 20.915000021457672,
+              "maxExecutionMs": 20.915000021457672
+            },
+            "transaction:attendance-snapshot": {
+              "count": 8,
+              "executionMs": 16.42500001192093,
+              "maxExecutionMs": 6.200000017881393
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 4.14000004529953,
+              "maxExecutionMs": 1.4200000166893005
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 5.554999977350235,
+              "maxExecutionMs": 5.554999977350235
+            },
+            "transaction:subject-presentation": {
+              "count": 4,
+              "executionMs": 18.19999998807907,
+              "maxExecutionMs": 5.169999986886978
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 17.7950000166893,
+              "maxExecutionMs": 17.7950000166893
+            }
+          }
+        },
+        {
+          "sample": "new-sync-206",
+          "work": {
+            "transaction:subject-presentation": {
+              "count": 6,
+              "executionMs": 54.45999997854233,
+              "maxExecutionMs": 23.544999986886978
+            },
+            "write:app_metadata": {
+              "count": 9,
+              "executionMs": 34.29999998211861,
+              "maxExecutionMs": 4.340000003576279
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 4.625000029802322,
+              "maxExecutionMs": 1.320000022649765
+            },
+            "read:app_view_definitions": {
+              "count": 5,
+              "executionMs": 5.780000001192093,
+              "maxExecutionMs": 3.780000001192093
+            },
+            "read:app_metadata": {
+              "count": 7,
+              "executionMs": 8.519999980926514,
+              "maxExecutionMs": 2.205000013113022
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 24.16499999165535,
+              "maxExecutionMs": 24.16499999165535
+            },
+            "transaction:attendance-snapshot": {
+              "count": 7,
+              "executionMs": 9.799999952316284,
+              "maxExecutionMs": 2.064999997615814
+            },
+            "read:pending_operations": {
+              "count": 1,
+              "executionMs": 0.6349999904632568,
+              "maxExecutionMs": 0.6349999904632568
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 5.644999980926514,
+              "maxExecutionMs": 5.644999980926514
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 22.34000000357628,
+              "maxExecutionMs": 22.34000000357628
+            }
+          }
+        },
+        {
+          "sample": "new-sync-207",
+          "work": {
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 66.4149999320507,
+              "maxExecutionMs": 21.064999997615814
+            },
+            "transaction:attendance-snapshot": {
+              "count": 8,
+              "executionMs": 17.679999947547913,
+              "maxExecutionMs": 5.834999978542328
+            },
+            "read:app_view_definitions": {
+              "count": 5,
+              "executionMs": 5.509999990463257,
+              "maxExecutionMs": 3.0250000059604645
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.4550000131130219,
+              "maxExecutionMs": 0.8900000154972076
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 68.2399999499321,
+              "maxExecutionMs": 28.7049999833107
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 4.469999969005585,
+              "maxExecutionMs": 1.2599999904632568
+            },
+            "read:app_metadata": {
+              "count": 5,
+              "executionMs": 6.410000026226044,
+              "maxExecutionMs": 2
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 20.900000005960464,
+              "maxExecutionMs": 20.900000005960464
+            },
+            "write:sync_telemetry": {
+              "count": 2,
+              "executionMs": 6.925000041723251,
+              "maxExecutionMs": 6.540000021457672
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 26.544999986886978,
+              "maxExecutionMs": 26.544999986886978
+            }
+          }
+        },
+        {
+          "sample": "new-sync-208",
+          "work": {
+            "write:app_metadata": {
+              "count": 9,
+              "executionMs": 68.35000002384186,
+              "maxExecutionMs": 20.680000007152557
+            },
+            "read:app_view_definitions": {
+              "count": 3,
+              "executionMs": 2.100000023841858,
+              "maxExecutionMs": 0.7700000107288361
+            },
+            "read:pending_operations": {
+              "count": 1,
+              "executionMs": 0.5300000011920929,
+              "maxExecutionMs": 0.5300000011920929
+            },
+            "transaction:attendance-snapshot": {
+              "count": 8,
+              "executionMs": 13.599999994039536,
+              "maxExecutionMs": 2.25
+            },
+            "read:entity_records": {
+              "count": 2,
+              "executionMs": 1.8949999809265137,
+              "maxExecutionMs": 1.155000001192093
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 53.59499999880791,
+              "maxExecutionMs": 8.669999986886978
+            },
+            "read:app_metadata": {
+              "count": 4,
+              "executionMs": 6.330000013113022,
+              "maxExecutionMs": 2.5550000071525574
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 23.024999976158142,
+              "maxExecutionMs": 23.024999976158142
+            }
+          }
+        },
+        {
+          "sample": "new-sync-209",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 6,
+              "executionMs": 43.5450000166893,
+              "maxExecutionMs": 32.18000000715256
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 60.25500002503395,
+              "maxExecutionMs": 11.855000019073486
+            },
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 56.56000006198883,
+              "maxExecutionMs": 8.745000004768372
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 8.26000002026558,
+              "maxExecutionMs": 3.979999989271164
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.3100000023841858,
+              "maxExecutionMs": 0.8050000071525574
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 5.41499999165535,
+              "maxExecutionMs": 1.7149999737739563
+            },
+            "read:app_metadata": {
+              "count": 6,
+              "executionMs": 9.75,
+              "maxExecutionMs": 2.7249999940395355
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 27.36499997973442,
+              "maxExecutionMs": 27.36499997973442
+            },
+            "transaction:state-update-resolution-result": {
+              "count": 1,
+              "executionMs": 1.4749999940395355,
+              "maxExecutionMs": 1.4749999940395355
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 9.080000013113022,
+              "maxExecutionMs": 9.080000013113022
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 31.064999997615814,
+              "maxExecutionMs": 31.064999997615814
+            }
+          }
+        }
+      ],
+      "v1CoordinatorWait": {
+        "n": 10,
+        "median": 17.9,
+        "maximum": 675.7,
+        "samples": [
+          32.4,
+          675.7,
+          70,
+          13.8,
+          7.2,
+          23,
+          1.5,
+          22,
+          0,
+          10.1
+        ]
+      },
+      "v1LocalTransaction": {
+        "n": 10,
+        "median": 24.6,
+        "maximum": 35.6,
+        "samples": [
+          28.6,
+          20.6,
+          17,
+          24.8,
+          28.1,
+          16.9,
+          32.8,
+          35.6,
+          16.7,
+          24.4
+        ]
+      }
+    },
+    {
+      "scenario": "reconnect",
+      "n": 10,
+      "integrity": 10,
+      "firstCharacter": {
+        "n": 10,
+        "median": 462.38,
+        "maximum": 1016.91,
+        "samples": [
+          676.295,
+          1006.525,
+          516.945,
+          659.595,
+          270.795,
+          205.64,
+          246.11,
+          407.805,
+          1016.905,
+          402.5
+        ]
+      },
+      "coordinatorWait": {
+        "n": 10,
+        "median": 49.17,
+        "maximum": 100.05,
+        "samples": [
+          77.48,
+          77.545,
+          100.05,
+          77.52,
+          22.315,
+          0.54,
+          14.555,
+          47.105,
+          51.23,
+          24.37
+        ]
+      },
+      "localTransaction": {
+        "n": 10,
+        "median": 39.36,
+        "maximum": 53.39,
+        "samples": [
+          53.39,
+          47.005,
+          37.855,
+          21.875,
+          43.855,
+          26.78,
+          21.31,
+          44.015,
+          30.665,
+          40.855
+        ]
+      },
+      "durableCommit": {
+        "n": 10,
+        "median": 439.44,
+        "maximum": 979.88,
+        "samples": [
+          644.765,
+          979.88,
+          497.995,
+          638.855,
+          247.08,
+          188.31,
+          227.04,
+          380.89,
+          974.495,
+          376.97
+        ]
+      },
+      "preparationOutsideInCapture": {
+        "n": 1,
+        "median": 0.31,
+        "maximum": 0.31,
+        "samples": [
+          0.31
+        ]
+      },
+      "snapshotWork": [
+        {
+          "sample": "new-reconnect-200",
+          "work": {
+            "read:app_metadata": {
+              "count": 24,
+              "executionMs": 155.6099999845028,
+              "maxExecutionMs": 29.49500000476837
+            },
+            "read:app_view_definitions": {
+              "count": 13,
+              "executionMs": 36.10999995470047,
+              "maxExecutionMs": 12.184999972581863
+            },
+            "write:app_metadata": {
+              "count": 13,
+              "executionMs": 128.88000002503395,
+              "maxExecutionMs": 19.66499999165535
+            },
+            "read:pending_operations": {
+              "count": 7,
+              "executionMs": 7.33500000834465,
+              "maxExecutionMs": 1.695000022649765
+            },
+            "write:app_view_definitions": {
+              "count": 2,
+              "executionMs": 4.794999957084656,
+              "maxExecutionMs": 4.119999974966049
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 21.575000017881393,
+              "maxExecutionMs": 21.575000017881393
+            },
+            "read:entity_records": {
+              "count": 11,
+              "executionMs": 70.39999997615814,
+              "maxExecutionMs": 18.515000015497208
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 13.344999998807907,
+              "maxExecutionMs": 13.344999998807907
+            },
+            "transaction:preparation-revision-status": {
+              "count": 1,
+              "executionMs": 11.359999984502792,
+              "maxExecutionMs": 11.359999984502792
+            },
+            "transaction:attendance-snapshot": {
+              "count": 2,
+              "executionMs": 92.02499997615814,
+              "maxExecutionMs": 81.28499999642372
+            },
+            "transaction:subject-presentation": {
+              "count": 2,
+              "executionMs": 28.40999999642372,
+              "maxExecutionMs": 15.615000009536743
+            },
+            "transaction:attendance-catalog-read": {
+              "count": 1,
+              "executionMs": 7.840000003576279,
+              "maxExecutionMs": 7.840000003576279
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 53.389999985694885,
+              "maxExecutionMs": 53.389999985694885
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-201",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 4,
+              "executionMs": 308.55500000715256,
+              "maxExecutionMs": 97.7199999988079
+            },
+            "read:app_metadata": {
+              "count": 33,
+              "executionMs": 161.59499990940094,
+              "maxExecutionMs": 19.91499999165535
+            },
+            "transaction:state-update-complete": {
+              "count": 2,
+              "executionMs": 76.06499999761581,
+              "maxExecutionMs": 39.81999999284744
+            },
+            "read:app_view_definitions": {
+              "count": 16,
+              "executionMs": 29.024999886751175,
+              "maxExecutionMs": 3.435000002384186
+            },
+            "read:entity_records": {
+              "count": 14,
+              "executionMs": 47.52500003576279,
+              "maxExecutionMs": 9.66499999165535
+            },
+            "write:app_metadata": {
+              "count": 14,
+              "executionMs": 129.74500000476837,
+              "maxExecutionMs": 13.734999984502792
+            },
+            "read:pending_operations": {
+              "count": 8,
+              "executionMs": 8.229999959468842,
+              "maxExecutionMs": 1.8650000095367432
+            },
+            "transaction:subject-presentation": {
+              "count": 6,
+              "executionMs": 89.86499997973442,
+              "maxExecutionMs": 21.219999998807907
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 33.62000000476837,
+              "maxExecutionMs": 33.62000000476837
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 19.724999994039536,
+              "maxExecutionMs": 19.724999994039536
+            },
+            "write:sync_telemetry": {
+              "count": 4,
+              "executionMs": 17.250000029802322,
+              "maxExecutionMs": 9.224999994039536
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 47.00500002503395,
+              "maxExecutionMs": 47.00500002503395
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-202",
+          "work": {
+            "read:entity_records": {
+              "count": 11,
+              "executionMs": 44.7950000166893,
+              "maxExecutionMs": 19.030000001192093
+            },
+            "write:app_metadata": {
+              "count": 12,
+              "executionMs": 70.74000003933907,
+              "maxExecutionMs": 9.469999998807907
+            },
+            "transaction:subject-presentation": {
+              "count": 4,
+              "executionMs": 23.179999977350235,
+              "maxExecutionMs": 8.219999998807907
+            },
+            "read:app_metadata": {
+              "count": 29,
+              "executionMs": 80.60499995946884,
+              "maxExecutionMs": 12.179999977350235
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 16.7049999833107,
+              "maxExecutionMs": 16.7049999833107
+            },
+            "read:app_view_definitions": {
+              "count": 12,
+              "executionMs": 23.06000006198883,
+              "maxExecutionMs": 7.5250000059604645
+            },
+            "read:pending_operations": {
+              "count": 5,
+              "executionMs": 3.0149999856948853,
+              "maxExecutionMs": 0.8700000047683716
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 8.425000011920929,
+              "maxExecutionMs": 8.425000011920929
+            },
+            "transaction:attendance-snapshot": {
+              "count": 5,
+              "executionMs": 166.12999999523163,
+              "maxExecutionMs": 38.90999999642372
+            },
+            "write:app_view_definitions": {
+              "count": 1,
+              "executionMs": 6.25,
+              "maxExecutionMs": 6.25
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 37.854999989271164,
+              "maxExecutionMs": 37.854999989271164
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-203",
+          "work": {
+            "transaction:attendance-presentation": {
+              "count": 2,
+              "executionMs": 63.50999999046326,
+              "maxExecutionMs": 47.089999973773956
+            },
+            "read:app_metadata": {
+              "count": 36,
+              "executionMs": 110.59999990463257,
+              "maxExecutionMs": 13.520000010728836
+            },
+            "write:app_metadata": {
+              "count": 25,
+              "executionMs": 161.25500002503395,
+              "maxExecutionMs": 11.155000001192093
+            },
+            "read:app_view_definitions": {
+              "count": 17,
+              "executionMs": 25.149999976158142,
+              "maxExecutionMs": 9.729999989271164
+            },
+            "read:pending_operations": {
+              "count": 11,
+              "executionMs": 7.679999977350235,
+              "maxExecutionMs": 1.2450000047683716
+            },
+            "transaction:subject-presentation": {
+              "count": 14,
+              "executionMs": 75.29499995708466,
+              "maxExecutionMs": 13.640000015497208
+            },
+            "read:entity_records": {
+              "count": 14,
+              "executionMs": 13.85999995470047,
+              "maxExecutionMs": 1.7249999940395355
+            },
+            "transaction:attendance-snapshot": {
+              "count": 12,
+              "executionMs": 122.1000000834465,
+              "maxExecutionMs": 19.42500001192093
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 21.75499999523163,
+              "maxExecutionMs": 21.75499999523163
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 21.875,
+              "maxExecutionMs": 21.875
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-204",
+          "work": {
+            "write:app_metadata": {
+              "count": 11,
+              "executionMs": 84.68999999761581,
+              "maxExecutionMs": 21.33500000834465
+            },
+            "transaction:attendance-snapshot": {
+              "count": 8,
+              "executionMs": 17.749999970197678,
+              "maxExecutionMs": 6.294999986886978
+            },
+            "read:app_metadata": {
+              "count": 9,
+              "executionMs": 13.605000019073486,
+              "maxExecutionMs": 2.875
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 24.734999984502792,
+              "maxExecutionMs": 24.734999984502792
+            },
+            "read:app_view_definitions": {
+              "count": 8,
+              "executionMs": 6.950000047683716,
+              "maxExecutionMs": 3.3450000286102295
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 0.9900000393390656,
+              "maxExecutionMs": 0.5050000250339508
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 55.30000004172325,
+              "maxExecutionMs": 20.415000021457672
+            },
+            "read:entity_records": {
+              "count": 6,
+              "executionMs": 5.870000034570694,
+              "maxExecutionMs": 1.1200000047683716
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 6.019999980926514,
+              "maxExecutionMs": 6.019999980926514
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 43.854999989271164,
+              "maxExecutionMs": 43.854999989271164
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-205",
+          "work": {
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 59.019999980926514,
+              "maxExecutionMs": 22.36999997496605
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 7.265000015497208,
+              "maxExecutionMs": 4.174999982118607
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.1600000262260437,
+              "maxExecutionMs": 0.6350000202655792
+            },
+            "transaction:subject-presentation": {
+              "count": 7,
+              "executionMs": 39.39499995112419,
+              "maxExecutionMs": 9.064999997615814
+            },
+            "read:app_metadata": {
+              "count": 7,
+              "executionMs": 11.185000002384186,
+              "maxExecutionMs": 2.2899999916553497
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 21.610000014305115,
+              "maxExecutionMs": 21.610000014305115
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 3.594999998807907,
+              "maxExecutionMs": 1.125
+            },
+            "transaction:attendance-snapshot": {
+              "count": 5,
+              "executionMs": 7.090000033378601,
+              "maxExecutionMs": 1.6700000166893005
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 5.715000003576279,
+              "maxExecutionMs": 5.715000003576279
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 26.780000001192093,
+              "maxExecutionMs": 26.780000001192093
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-206",
+          "work": {
+            "transaction:subject-presentation": {
+              "count": 7,
+              "executionMs": 79.74499997496605,
+              "maxExecutionMs": 41.00999999046326
+            },
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 57.729999989271164,
+              "maxExecutionMs": 8.234999984502792
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 8.299999982118607,
+              "maxExecutionMs": 4.705000013113022
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.1549999713897705,
+              "maxExecutionMs": 0.6399999856948853
+            },
+            "transaction:attendance-snapshot": {
+              "count": 8,
+              "executionMs": 14.849999994039536,
+              "maxExecutionMs": 3.0550000071525574
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 4.379999995231628,
+              "maxExecutionMs": 1.375
+            },
+            "read:app_metadata": {
+              "count": 5,
+              "executionMs": 15.299999982118607,
+              "maxExecutionMs": 10.724999994039536
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 26.905000001192093,
+              "maxExecutionMs": 26.905000001192093
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 6.180000007152557,
+              "maxExecutionMs": 6.180000007152557
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 21.310000002384186,
+              "maxExecutionMs": 21.310000002384186
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-207",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 6,
+              "executionMs": 42.935000002384186,
+              "maxExecutionMs": 29.09000000357628
+            },
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 114.58499997854233,
+              "maxExecutionMs": 52.80999997258186
+            },
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 73.93500000238419,
+              "maxExecutionMs": 11.575000017881393
+            },
+            "read:app_view_definitions": {
+              "count": 4,
+              "executionMs": 4.469999969005585,
+              "maxExecutionMs": 2.155000001192093
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 2.185000032186508,
+              "maxExecutionMs": 1.550000011920929
+            },
+            "read:entity_records": {
+              "count": 3,
+              "executionMs": 5.210000038146973,
+              "maxExecutionMs": 3.0250000059604645
+            },
+            "read:app_metadata": {
+              "count": 5,
+              "executionMs": 11.804999977350235,
+              "maxExecutionMs": 4.569999992847443
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 58.28999999165535,
+              "maxExecutionMs": 58.28999999165535
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 15.555000007152557,
+              "maxExecutionMs": 15.555000007152557
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 44.01500001549721,
+              "maxExecutionMs": 44.01500001549721
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-208",
+          "work": {
+            "transaction:attendance-snapshot": {
+              "count": 9,
+              "executionMs": 212.3550000190735,
+              "maxExecutionMs": 167.62999999523163
+            },
+            "write:app_metadata": {
+              "count": 15,
+              "executionMs": 201.34499993920326,
+              "maxExecutionMs": 26.49500000476837
+            },
+            "read:app_view_definitions": {
+              "count": 16,
+              "executionMs": 30.69000005722046,
+              "maxExecutionMs": 5.620000004768372
+            },
+            "read:pending_operations": {
+              "count": 11,
+              "executionMs": 52.175000071525574,
+              "maxExecutionMs": 24.560000002384186
+            },
+            "transaction:subject-presentation": {
+              "count": 9,
+              "executionMs": 184.97999998927116,
+              "maxExecutionMs": 91.03499999642372
+            },
+            "read:app_metadata": {
+              "count": 29,
+              "executionMs": 114.85500001907349,
+              "maxExecutionMs": 15.009999990463257
+            },
+            "transaction:attendance-presentation": {
+              "count": 1,
+              "executionMs": 24.389999985694885,
+              "maxExecutionMs": 24.389999985694885
+            },
+            "read:entity_records": {
+              "count": 15,
+              "executionMs": 132.47500002384186,
+              "maxExecutionMs": 51.564999997615814
+            },
+            "write:context_snapshot": {
+              "count": 1,
+              "executionMs": 6.7750000059604645,
+              "maxExecutionMs": 6.7750000059604645
+            },
+            "read:app_views": {
+              "count": 2,
+              "executionMs": 1.9700000286102295,
+              "maxExecutionMs": 1.2650000154972076
+            },
+            "write:app_views": {
+              "count": 1,
+              "executionMs": 6.685000002384186,
+              "maxExecutionMs": 6.685000002384186
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 30.665000021457672,
+              "maxExecutionMs": 30.665000021457672
+            }
+          }
+        },
+        {
+          "sample": "new-reconnect-209",
+          "work": {
+            "transaction:subject-presentation": {
+              "count": 8,
+              "executionMs": 109.16499996185303,
+              "maxExecutionMs": 34.81999999284744
+            },
+            "read:app_metadata": {
+              "count": 8,
+              "executionMs": 34.750000059604645,
+              "maxExecutionMs": 14.620000004768372
+            },
+            "write:app_metadata": {
+              "count": 10,
+              "executionMs": 98.27999997138977,
+              "maxExecutionMs": 14.810000002384186
+            },
+            "read:app_view_definitions": {
+              "count": 6,
+              "executionMs": 12.309999972581863,
+              "maxExecutionMs": 5.879999995231628
+            },
+            "read:pending_operations": {
+              "count": 2,
+              "executionMs": 1.899999976158142,
+              "maxExecutionMs": 1.1349999904632568
+            },
+            "read:entity_records": {
+              "count": 4,
+              "executionMs": 10.7049999833107,
+              "maxExecutionMs": 4.384999990463257
+            },
+            "transaction:attendance-snapshot": {
+              "count": 7,
+              "executionMs": 26.16499999165535,
+              "maxExecutionMs": 6.544999986886978
+            },
+            "transaction:state-update-complete": {
+              "count": 1,
+              "executionMs": 32.09000000357628,
+              "maxExecutionMs": 32.09000000357628
+            },
+            "transaction:state-update-resolution-result": {
+              "count": 1,
+              "executionMs": 2.5149999856948853,
+              "maxExecutionMs": 2.5149999856948853
+            },
+            "transaction:state-update-mark-syncing": {
+              "count": 1,
+              "executionMs": 12.745000004768372,
+              "maxExecutionMs": 12.745000004768372
+            },
+            "transaction:state-update-save": {
+              "count": 1,
+              "executionMs": 40.855000019073486,
+              "maxExecutionMs": 40.855000019073486
+            }
+          }
+        }
+      ],
+      "v1CoordinatorWait": {
+        "n": 10,
+        "median": 22.4,
+        "maximum": 777.4,
+        "samples": [
+          56.4,
+          777.4,
+          47,
+          40,
+          12.3,
+          1.7,
+          26.4,
+          18.3,
+          11.2,
+          9.4
+        ]
+      },
+      "v1LocalTransaction": {
+        "n": 10,
+        "median": 22.1,
+        "maximum": 351.2,
+        "samples": [
+          31.5,
+          20.7,
+          24.8,
+          21.9,
+          21.4,
+          25.2,
+          22.3,
+          20.3,
+          351.2,
+          21
+        ]
+      }
+    }
+  ],
+  "observedTaskDurations": {
+    "interpretation": "Full task durations for tasks that completed between Registrar and first character; not full-campaign occupancy, not clipped wall time. Different observation counts are disclosed.",
+    "v1": {
+      "read:app_metadata": {
+        "completedDuringCapture": 1194,
+        "maximumFullTaskDurationMs": 37.085,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 4.77,
+          "maximum": 6.19,
+          "samples": [
+            3.36,
+            6.185
+          ]
+        },
+        "totalFullTaskDurationMs": 2844.485
+      },
+      "read:app_view_definitions": {
+        "completedDuringCapture": 669,
+        "maximumFullTaskDurationMs": 25.715,
+        "singleTaskDurations": null,
+        "totalFullTaskDurationMs": 865.205
+      },
+      "read:app_views": {
+        "completedDuringCapture": 18,
+        "maximumFullTaskDurationMs": 17.625,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 12.15,
+          "maximum": 14.24,
+          "samples": [
+            10.055,
+            14.24
+          ]
+        },
+        "totalFullTaskDurationMs": 110.37
+      },
+      "read:entity_definitions": {
+        "completedDuringCapture": 16,
+        "maximumFullTaskDurationMs": 0.765,
+        "singleTaskDurations": null,
+        "totalFullTaskDurationMs": 8.7
+      },
+      "read:entity_records": {
+        "completedDuringCapture": 520,
+        "maximumFullTaskDurationMs": 26.665,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 0.53,
+          "maximum": 0.56,
+          "samples": [
+            0.565,
+            0.49
+          ]
+        },
+        "totalFullTaskDurationMs": 1337.36
+      },
+      "read:pending_operations": {
+        "completedDuringCapture": 241,
+        "maximumFullTaskDurationMs": 13.915,
+        "singleTaskDurations": {
+          "n": 5,
+          "median": 0.47,
+          "maximum": 0.49,
+          "samples": [
+            0.35,
+            0.47,
+            0.49,
+            0.47,
+            0.46
+          ]
+        },
+        "totalFullTaskDurationMs": 275.695
+      },
+      "read:sync_telemetry": {
+        "completedDuringCapture": 18,
+        "maximumFullTaskDurationMs": 1.03,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 0.44,
+          "maximum": 0.51,
+          "samples": [
+            0.365,
+            0.505
+          ]
+        },
+        "totalFullTaskDurationMs": 9.645
+      },
+      "transaction:attendance-catalog-apply": {
+        "completedDuringCapture": 1,
+        "maximumFullTaskDurationMs": 15.5,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 15.5,
+          "maximum": 15.5,
+          "samples": [
+            15.5
+          ]
+        },
+        "totalFullTaskDurationMs": 15.5
+      },
+      "transaction:attendance-catalog-read": {
+        "completedDuringCapture": 14,
+        "maximumFullTaskDurationMs": 16.43,
+        "singleTaskDurations": {
+          "n": 10,
+          "median": 6.82,
+          "maximum": 8.59,
+          "samples": [
+            7.15,
+            5.97,
+            7.14,
+            4.615,
+            7.835,
+            6.815,
+            8.59,
+            6.625,
+            6.645,
+            6.82
+          ]
+        },
+        "totalFullTaskDurationMs": 105.13
+      },
+      "transaction:attendance-presentation": {
+        "completedDuringCapture": 30,
+        "maximumFullTaskDurationMs": 64.565,
+        "singleTaskDurations": {
+          "n": 22,
+          "median": 16.73,
+          "maximum": 64.56,
+          "samples": [
+            12.56,
+            9.48,
+            15.54,
+            14.42,
+            22.7,
+            14.45,
+            12.145,
+            17.17,
+            13.56,
+            29.115,
+            15.115,
+            16.29,
+            23.745,
+            26.38,
+            36.64,
+            26.17,
+            44.17,
+            64.565,
+            15.375,
+            25.42,
+            12.89,
+            33.41
+          ]
+        },
+        "totalFullTaskDurationMs": 645.45
+      },
+      "transaction:attendance-snapshot": {
+        "completedDuringCapture": 177,
+        "maximumFullTaskDurationMs": 497.9,
+        "singleTaskDurations": {
+          "n": 9,
+          "median": 2.3,
+          "maximum": 46.09,
+          "samples": [
+            2.185,
+            35.41,
+            2.305,
+            1.81,
+            5.25,
+            46.095,
+            1.625,
+            2.835,
+            2.085
+          ]
+        },
+        "totalFullTaskDurationMs": 3081.275
+      },
+      "transaction:catalog-revision-inspect": {
+        "completedDuringCapture": 2,
+        "maximumFullTaskDurationMs": 31.915,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 17.25,
+          "maximum": 31.91,
+          "samples": [
+            31.915,
+            2.58
+          ]
+        },
+        "totalFullTaskDurationMs": 34.495
+      },
+      "transaction:preparation-revision-status": {
+        "completedDuringCapture": 4,
+        "maximumFullTaskDurationMs": 19.205,
+        "singleTaskDurations": {
+          "n": 4,
+          "median": 5.48,
+          "maximum": 19.2,
+          "samples": [
+            19.205,
+            5,
+            5.795,
+            5.155
+          ]
+        },
+        "totalFullTaskDurationMs": 35.155
+      },
+      "transaction:records-reconcile-snapshot": {
+        "completedDuringCapture": 3,
+        "maximumFullTaskDurationMs": 726.33,
+        "singleTaskDurations": {
+          "n": 3,
+          "median": 638.34,
+          "maximum": 726.33,
+          "samples": [
+            568.85,
+            638.34,
+            726.33
+          ]
+        },
+        "totalFullTaskDurationMs": 1933.52
+      },
+      "transaction:state-update-complete": {
+        "completedDuringCapture": 15,
+        "maximumFullTaskDurationMs": 55.915,
+        "singleTaskDurations": {
+          "n": 15,
+          "median": 22.66,
+          "maximum": 55.91,
+          "samples": [
+            22.335,
+            22.175,
+            20.25,
+            21.165,
+            20.17,
+            21.725,
+            22.905,
+            22.655,
+            22.835,
+            23.735,
+            33.585,
+            27.67,
+            21.985,
+            55.915,
+            23.67
+          ]
+        },
+        "totalFullTaskDurationMs": 382.775
+      },
+      "transaction:state-update-mark-syncing": {
+        "completedDuringCapture": 16,
+        "maximumFullTaskDurationMs": 11.745,
+        "singleTaskDurations": {
+          "n": 16,
+          "median": 6.72,
+          "maximum": 11.75,
+          "samples": [
+            11.745,
+            5.565,
+            7.695,
+            4.455,
+            6.815,
+            5.34,
+            4.38,
+            6.63,
+            8.86,
+            9.275,
+            9.92,
+            6.965,
+            5.48,
+            5.195,
+            5.24,
+            7.115
+          ]
+        },
+        "totalFullTaskDurationMs": 110.675
+      },
+      "transaction:state-update-resolution-result": {
+        "completedDuringCapture": 5,
+        "maximumFullTaskDurationMs": 7.45,
+        "singleTaskDurations": {
+          "n": 5,
+          "median": 1.19,
+          "maximum": 7.45,
+          "samples": [
+            7.45,
+            1.185,
+            1.02,
+            1.065,
+            3.995
+          ]
+        },
+        "totalFullTaskDurationMs": 14.715
+      },
+      "transaction:state-update-save": {
+        "completedDuringCapture": 50,
+        "maximumFullTaskDurationMs": 351.195,
+        "singleTaskDurations": {
+          "n": 50,
+          "median": 21.64,
+          "maximum": 351.19,
+          "samples": [
+            15.68,
+            29.525,
+            20.83,
+            27.93,
+            14.325,
+            17.87,
+            15.625,
+            16.54,
+            20.125,
+            15.49,
+            20.3,
+            22.25,
+            20.425,
+            26.555,
+            23.165,
+            22.165,
+            26.28,
+            20.59,
+            22.96,
+            21.9,
+            16.81,
+            31.625,
+            15.78,
+            18.695,
+            35.085,
+            19.525,
+            17.615,
+            15.9,
+            36.855,
+            32.1,
+            28.575,
+            20.65,
+            16.955,
+            24.75,
+            28.145,
+            16.885,
+            32.785,
+            35.645,
+            16.73,
+            24.45,
+            31.5,
+            20.655,
+            24.755,
+            21.915,
+            21.385,
+            25.16,
+            22.255,
+            20.3,
+            351.195,
+            20.955
+          ]
+        },
+        "totalFullTaskDurationMs": 1466.165
+      },
+      "transaction:subject-presentation": {
+        "completedDuringCapture": 182,
+        "maximumFullTaskDurationMs": 120.875,
+        "singleTaskDurations": {
+          "n": 10,
+          "median": 8.05,
+          "maximum": 10.31,
+          "samples": [
+            7.2,
+            8.91,
+            7.555,
+            8.215,
+            7.88,
+            10.31,
+            9.255,
+            7.59,
+            8.68,
+            7.89
+          ]
+        },
+        "totalFullTaskDurationMs": 1618.985
+      },
+      "write:app_metadata": {
+        "completedDuringCapture": 389,
+        "maximumFullTaskDurationMs": 42.17,
+        "singleTaskDurations": null,
+        "totalFullTaskDurationMs": 2462.585
+      },
+      "write:app_view_definitions": {
+        "completedDuringCapture": 24,
+        "maximumFullTaskDurationMs": 19.97,
+        "singleTaskDurations": {
+          "n": 9,
+          "median": 4.66,
+          "maximum": 11.53,
+          "samples": [
+            4.895,
+            11.535,
+            3.575,
+            3.48,
+            4.655,
+            4.6,
+            0.78,
+            5.38,
+            6.075
+          ]
+        },
+        "totalFullTaskDurationMs": 110.605
+      },
+      "write:app_views": {
+        "completedDuringCapture": 10,
+        "maximumFullTaskDurationMs": 6.205,
+        "singleTaskDurations": {
+          "n": 10,
+          "median": 3.94,
+          "maximum": 6.21,
+          "samples": [
+            3.37,
+            6.205,
+            3.68,
+            3.2,
+            4.545,
+            3.945,
+            4.41,
+            6.02,
+            3.935,
+            2.995
+          ]
+        },
+        "totalFullTaskDurationMs": 42.305
+      },
+      "write:context_snapshot": {
+        "completedDuringCapture": 2,
+        "maximumFullTaskDurationMs": 3.535,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 3.35,
+          "maximum": 3.53,
+          "samples": [
+            3.535,
+            3.16
+          ]
+        },
+        "totalFullTaskDurationMs": 6.695
+      },
+      "write:entity_definitions": {
+        "completedDuringCapture": 2,
+        "maximumFullTaskDurationMs": 43.46,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 24.12,
+          "maximum": 43.46,
+          "samples": [
+            43.46,
+            4.775
+          ]
+        },
+        "totalFullTaskDurationMs": 48.235
+      },
+      "write:sync_telemetry": {
+        "completedDuringCapture": 17,
+        "maximumFullTaskDurationMs": 17.265,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 10.19,
+          "maximum": 17.26,
+          "samples": [
+            17.265,
+            3.125
+          ]
+        },
+        "totalFullTaskDurationMs": 65.185
+      }
+    },
+    "v2": {
+      "read:app_metadata": {
+        "completedDuringCapture": 1218,
+        "maximumFullTaskDurationMs": 29.495,
+        "singleTaskDurations": {
+          "n": 6,
+          "median": 6.16,
+          "maximum": 7.92,
+          "samples": [
+            4.725,
+            6.105,
+            6.24,
+            7.92,
+            3.085,
+            6.21
+          ]
+        },
+        "totalFullTaskDurationMs": 2935.745
+      },
+      "read:app_view_definitions": {
+        "completedDuringCapture": 678,
+        "maximumFullTaskDurationMs": 22.13,
+        "singleTaskDurations": null,
+        "totalFullTaskDurationMs": 951.935
+      },
+      "read:app_views": {
+        "completedDuringCapture": 20,
+        "maximumFullTaskDurationMs": 17.27,
+        "singleTaskDurations": null,
+        "totalFullTaskDurationMs": 109.405
+      },
+      "read:entity_definitions": {
+        "completedDuringCapture": 16,
+        "maximumFullTaskDurationMs": 5.8,
+        "singleTaskDurations": null,
+        "totalFullTaskDurationMs": 12.0
+      },
+      "read:entity_records": {
+        "completedDuringCapture": 511,
+        "maximumFullTaskDurationMs": 51.565,
+        "singleTaskDurations": {
+          "n": 2,
+          "median": 0.43,
+          "maximum": 0.46,
+          "samples": [
+            0.46,
+            0.395
+          ]
+        },
+        "totalFullTaskDurationMs": 1247.43
+      },
+      "read:pending_operations": {
+        "completedDuringCapture": 245,
+        "maximumFullTaskDurationMs": 24.56,
+        "singleTaskDurations": {
+          "n": 5,
+          "median": 0.53,
+          "maximum": 0.63,
+          "samples": [
+            0.31,
+            0.605,
+            0.52,
+            0.635,
+            0.53
+          ]
+        },
+        "totalFullTaskDurationMs": 305.395
+      },
+      "read:sync_telemetry": {
+        "completedDuringCapture": 17,
+        "maximumFullTaskDurationMs": 0.825,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 0.55,
+          "maximum": 0.55,
+          "samples": [
+            0.55
+          ]
+        },
+        "totalFullTaskDurationMs": 6.83
+      },
+      "transaction:attendance-catalog-read": {
+        "completedDuringCapture": 12,
+        "maximumFullTaskDurationMs": 9.085,
+        "singleTaskDurations": {
+          "n": 12,
+          "median": 6.5,
+          "maximum": 9.08,
+          "samples": [
+            6.595,
+            6.665,
+            5.245,
+            7.185,
+            6.215,
+            5.53,
+            4.89,
+            8.43,
+            5.595,
+            6.4,
+            9.085,
+            7.84
+          ]
+        },
+        "totalFullTaskDurationMs": 79.675
+      },
+      "transaction:attendance-presentation": {
+        "completedDuringCapture": 38,
+        "maximumFullTaskDurationMs": 47.09,
+        "singleTaskDurations": {
+          "n": 14,
+          "median": 19.24,
+          "maximum": 33.62,
+          "samples": [
+            26.895,
+            16.03,
+            24.745,
+            14.01,
+            17.29,
+            11.735,
+            11.575,
+            29.675,
+            15.565,
+            21.19,
+            21.575,
+            33.62,
+            16.705,
+            24.39
+          ]
+        },
+        "totalFullTaskDurationMs": 760.26
+      },
+      "transaction:attendance-snapshot": {
+        "completedDuringCapture": 183,
+        "maximumFullTaskDurationMs": 167.63,
+        "singleTaskDurations": {
+          "n": 9,
+          "median": 2.06,
+          "maximum": 41.28,
+          "samples": [
+            4.91,
+            1.66,
+            1.505,
+            5.62,
+            41.285,
+            1.225,
+            2.055,
+            2.01,
+            8.09
+          ]
+        },
+        "totalFullTaskDurationMs": 2691.26
+      },
+      "transaction:catalog-revision-inspect": {
+        "completedDuringCapture": 1,
+        "maximumFullTaskDurationMs": 2.03,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 2.03,
+          "maximum": 2.03,
+          "samples": [
+            2.03
+          ]
+        },
+        "totalFullTaskDurationMs": 2.03
+      },
+      "transaction:preparation-revision-inspect": {
+        "completedDuringCapture": 1,
+        "maximumFullTaskDurationMs": 6.055,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 6.06,
+          "maximum": 6.06,
+          "samples": [
+            6.055
+          ]
+        },
+        "totalFullTaskDurationMs": 6.055
+      },
+      "transaction:preparation-revision-status": {
+        "completedDuringCapture": 5,
+        "maximumFullTaskDurationMs": 11.36,
+        "singleTaskDurations": {
+          "n": 5,
+          "median": 5.31,
+          "maximum": 11.36,
+          "samples": [
+            3.725,
+            5.88,
+            4.66,
+            5.31,
+            11.36
+          ]
+        },
+        "totalFullTaskDurationMs": 30.935
+      },
+      "transaction:records-reconcile-snapshot": {
+        "completedDuringCapture": 1,
+        "maximumFullTaskDurationMs": 212.225,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 212.22,
+          "maximum": 212.22,
+          "samples": [
+            212.225
+          ]
+        },
+        "totalFullTaskDurationMs": 212.225
+      },
+      "transaction:state-update-complete": {
+        "completedDuringCapture": 16,
+        "maximumFullTaskDurationMs": 62.395,
+        "singleTaskDurations": {
+          "n": 14,
+          "median": 25.98,
+          "maximum": 62.4,
+          "samples": [
+            29.63,
+            36.415,
+            62.395,
+            25.05,
+            20.915,
+            24.165,
+            20.9,
+            27.365,
+            21.755,
+            24.735,
+            21.61,
+            26.905,
+            58.29,
+            32.09
+          ]
+        },
+        "totalFullTaskDurationMs": 508.285
+      },
+      "transaction:state-update-mark-syncing": {
+        "completedDuringCapture": 15,
+        "maximumFullTaskDurationMs": 19.725,
+        "singleTaskDurations": {
+          "n": 15,
+          "median": 7.53,
+          "maximum": 19.72,
+          "samples": [
+            7.535,
+            6.31,
+            9.26,
+            5.61,
+            5.555,
+            5.645,
+            9.08,
+            13.345,
+            19.725,
+            8.425,
+            6.02,
+            5.715,
+            6.18,
+            15.555,
+            12.745
+          ]
+        },
+        "totalFullTaskDurationMs": 136.705
+      },
+      "transaction:state-update-resolution-result": {
+        "completedDuringCapture": 3,
+        "maximumFullTaskDurationMs": 2.515,
+        "singleTaskDurations": {
+          "n": 3,
+          "median": 1.47,
+          "maximum": 2.51,
+          "samples": [
+            1.225,
+            1.475,
+            2.515
+          ]
+        },
+        "totalFullTaskDurationMs": 5.215
+      },
+      "transaction:state-update-save": {
+        "completedDuringCapture": 50,
+        "maximumFullTaskDurationMs": 53.39,
+        "singleTaskDurations": {
+          "n": 50,
+          "median": 22.78,
+          "maximum": 53.39,
+          "samples": [
+            19.72,
+            20.58,
+            27.63,
+            12.91,
+            20.36,
+            12.565,
+            20.525,
+            26.9,
+            13.02,
+            20.295,
+            24.435,
+            19.645,
+            24.35,
+            22.6,
+            20.68,
+            21.185,
+            27.27,
+            22.2,
+            21.36,
+            24.9,
+            16.015,
+            23.755,
+            30.455,
+            28.86,
+            30.635,
+            17.965,
+            19.18,
+            19.16,
+            15.53,
+            19.98,
+            31.89,
+            22.96,
+            23.41,
+            19.185,
+            29.755,
+            17.795,
+            22.34,
+            26.545,
+            23.025,
+            31.065,
+            53.39,
+            47.005,
+            37.855,
+            21.875,
+            43.855,
+            26.78,
+            21.31,
+            44.015,
+            30.665,
+            40.855
+          ]
+        },
+        "totalFullTaskDurationMs": 1260.24
+      },
+      "transaction:subject-presentation": {
+        "completedDuringCapture": 194,
+        "maximumFullTaskDurationMs": 91.035,
+        "singleTaskDurations": {
+          "n": 10,
+          "median": 10.29,
+          "maximum": 27.82,
+          "samples": [
+            27.825,
+            6.56,
+            14.86,
+            23.655,
+            9.16,
+            11.605,
+            6.945,
+            7.62,
+            11.42,
+            9.075
+          ]
+        },
+        "totalFullTaskDurationMs": 1885.845
+      },
+      "write:app_metadata": {
+        "completedDuringCapture": 410,
+        "maximumFullTaskDurationMs": 28.67,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 6.62,
+          "maximum": 6.62,
+          "samples": [
+            6.625
+          ]
+        },
+        "totalFullTaskDurationMs": 2843.42
+      },
+      "write:app_view_definitions": {
+        "completedDuringCapture": 21,
+        "maximumFullTaskDurationMs": 6.25,
+        "singleTaskDurations": {
+          "n": 9,
+          "median": 3.99,
+          "maximum": 6.25,
+          "samples": [
+            3.835,
+            3.27,
+            0.765,
+            3.505,
+            5.705,
+            4.59,
+            5.835,
+            3.99,
+            6.25
+          ]
+        },
+        "totalFullTaskDurationMs": 70.135
+      },
+      "write:app_views": {
+        "completedDuringCapture": 10,
+        "maximumFullTaskDurationMs": 9.71,
+        "singleTaskDurations": {
+          "n": 10,
+          "median": 5.72,
+          "maximum": 9.71,
+          "samples": [
+            4.145,
+            3.71,
+            4.205,
+            6.41,
+            9.71,
+            8.27,
+            6.635,
+            5.04,
+            4.61,
+            6.685
+          ]
+        },
+        "totalFullTaskDurationMs": 59.42
+      },
+      "write:context_snapshot": {
+        "completedDuringCapture": 1,
+        "maximumFullTaskDurationMs": 6.775,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 6.78,
+          "maximum": 6.78,
+          "samples": [
+            6.775
+          ]
+        },
+        "totalFullTaskDurationMs": 6.775
+      },
+      "write:entity_definitions": {
+        "completedDuringCapture": 8,
+        "maximumFullTaskDurationMs": 7.735,
+        "singleTaskDurations": {
+          "n": 3,
+          "median": 5.34,
+          "maximum": 5.39,
+          "samples": [
+            5.39,
+            4.7,
+            5.34
+          ]
+        },
+        "totalFullTaskDurationMs": 37.75
+      },
+      "write:sync_telemetry": {
+        "completedDuringCapture": 18,
+        "maximumFullTaskDurationMs": 9.225,
+        "singleTaskDurations": {
+          "n": 1,
+          "median": 5.61,
+          "maximum": 5.61,
+          "samples": [
+            5.61
+          ]
+        },
+        "totalFullTaskDurationMs": 67.725
+      }
+    }
+  },
+  "backlog": [
+    {
+      "scenario": "sync",
+      "completedSetupPending": 20,
+      "serverUnacknowledgedAtRegistrar": [
+        19,
+        17,
+        15,
+        12,
+        9,
+        6,
+        4,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "scenario": "reconnect",
+      "completedSetupPending": 20,
+      "serverUnacknowledgedAtRegistrar": [
+        19,
+        17,
+        15,
+        13,
+        10,
+        7,
+        5,
+        2,
+        0,
+        0
+      ]
+    }
+  ],
+  "initialStates": [
+    {
+      "variant": "new",
+      "mode": "normal",
+      "initialPeople": 500,
+      "initialHistoricalFacts": 150,
+      "historicalDays": 30,
+      "dailyHistoricalFacts": 5,
+      "initialPending": 0,
+      "networkWriteDelayMs": 0,
+      "initialMetadata": [
+        {
+          "n": 1502
+        }
+      ],
+      "warmup": "login, complete preparation, navigate Attendance, select without saving"
+    },
+    {
+      "variant": "new",
+      "mode": "offline",
+      "initialPeople": 500,
+      "initialHistoricalFacts": 150,
+      "historicalDays": 30,
+      "dailyHistoricalFacts": 5,
+      "initialPending": 0,
+      "networkWriteDelayMs": 0,
+      "initialMetadata": [
+        {
+          "n": 1502
+        }
+      ],
+      "warmup": "login, complete preparation, navigate Attendance, select without saving"
+    },
+    {
+      "variant": "new",
+      "mode": "consecutive",
+      "initialPeople": 500,
+      "initialHistoricalFacts": 150,
+      "historicalDays": 30,
+      "dailyHistoricalFacts": 5,
+      "initialPending": 0,
+      "networkWriteDelayMs": 0,
+      "initialMetadata": [
+        {
+          "n": 1502
+        }
+      ],
+      "warmup": "login, complete preparation, navigate Attendance, select without saving"
+    },
+    {
+      "variant": "new",
+      "mode": "sync",
+      "initialPeople": 500,
+      "initialHistoricalFacts": 150,
+      "historicalDays": 30,
+      "dailyHistoricalFacts": 5,
+      "initialPending": 0,
+      "networkWriteDelayMs": 250,
+      "initialMetadata": [
+        {
+          "n": 1502
+        }
+      ],
+      "warmup": "login, complete preparation, navigate Attendance, select without saving"
+    },
+    {
+      "variant": "new",
+      "mode": "reconnect",
+      "initialPeople": 500,
+      "initialHistoricalFacts": 150,
+      "historicalDays": 30,
+      "dailyHistoricalFacts": 5,
+      "initialPending": 0,
+      "networkWriteDelayMs": 250,
+      "initialMetadata": [
+        {
+          "n": 1502
+        }
+      ],
+      "warmup": "login, complete preparation, navigate Attendance, select without saving"
+    }
+  ],
+  "resources": [
+    {
+      "variant": "new",
+      "mode": "normal",
+      "subjects": 500,
+      "initialHistory": 150,
+      "samples": 10,
+      "pending": 0,
+      "integrity": "ok",
+      "pageErrors": [],
+      "resources": {
+        "LayoutDuration": 0.060183,
+        "RecalcStyleDuration": 0.086023,
+        "ScriptDuration": 3.928698,
+        "TaskDuration": 8.570749,
+        "JSHeapUsedSize": 73359028,
+        "JSHeapTotalSize": 170864640
+      }
+    },
+    {
+      "variant": "new",
+      "mode": "offline",
+      "subjects": 500,
+      "initialHistory": 150,
+      "samples": 10,
+      "pending": 0,
+      "integrity": "ok",
+      "pageErrors": [],
+      "resources": {
+        "LayoutDuration": 0.060429,
+        "RecalcStyleDuration": 0.061017,
+        "ScriptDuration": 2.14877,
+        "TaskDuration": 4.669829,
+        "JSHeapUsedSize": 86714684,
+        "JSHeapTotalSize": 133902336
+      }
+    },
+    {
+      "variant": "new",
+      "mode": "consecutive",
+      "subjects": 500,
+      "initialHistory": 150,
+      "samples": 10,
+      "pending": 0,
+      "integrity": "ok",
+      "pageErrors": [],
+      "resources": {
+        "LayoutDuration": 0.069654,
+        "RecalcStyleDuration": 0.106229,
+        "ScriptDuration": 4.534889,
+        "TaskDuration": 9.850722,
+        "JSHeapUsedSize": 106039180,
+        "JSHeapTotalSize": 163524608
+      }
+    },
+    {
+      "variant": "new",
+      "mode": "sync",
+      "subjects": 500,
+      "initialHistory": 150,
+      "samples": 10,
+      "pending": 0,
+      "integrity": "ok",
+      "pageErrors": [],
+      "resources": {
+        "LayoutDuration": 0.079514,
+        "RecalcStyleDuration": 0.125205,
+        "ScriptDuration": 4.482977,
+        "TaskDuration": 10.924819,
+        "JSHeapUsedSize": 50804728,
+        "JSHeapTotalSize": 110309376
+      }
+    },
+    {
+      "variant": "new",
+      "mode": "reconnect",
+      "subjects": 500,
+      "initialHistory": 150,
+      "samples": 10,
+      "pending": 0,
+      "integrity": "ok",
+      "pageErrors": [],
+      "resources": {
+        "LayoutDuration": 0.095845,
+        "RecalcStyleDuration": 0.174118,
+        "ScriptDuration": 5.342297,
+        "TaskDuration": 12.96763,
+        "JSHeapUsedSize": 65751844,
+        "JSHeapTotalSize": 119484416
+      }
+    }
+  ],
+  "baselineReport": "/home/dannysilver/dev2026/opco-client/.worktrees/local-first-shared-engine-20261221/docs/validation/LOCAL_FIRST_20261221.json",
+  "metric": "Trusted Registrar pointerdown to accepted and retained trusted first character; n=10/scenario",
+  "newMeasuredCaptures": 50,
+  "v1Rerun": false
+}

@@ -1,3 +1,15 @@
+## Local-first V2.1 — admisión corregida / sin GO de publicación — 22-12-2026
+
+Relevo serial inmediato de identidades nuevas después de pases saludables, recuperación progresiva conservada, Retry-After explícito y fixture SQLite corregido sin ampliar timeouts. RED/GREEN y barreras reales: esperas de5/15/30/60s pasan a~0,5s; mecanismo también reproducido en fuente publicada. Suite3313/0/100;5 lifecycle reparados. Rendimiento: mejores medianas, máximo online y captura15 desfavorables; no certificar colas sin evaluación focalizada. No GO de publicación ni otra etapa automática. Core/V2/V1/S07 intactos, sin commit/push/merge/despliegue. [Informe y diez respuestas](LOCAL_FIRST_V21_20261222.md).
+
+## Local-first V2 — 21-12-2026 — iteración acotada / sin GO de publicación
+
+Continúa desde V1 íntegro en worktree independiente; V1/S07 congelados, Core sin cambios. Preparación inmutable fuera del coordinador y lecturas locales por lote de la misma transacción eliminan N+1 de reconciliación.50 capturas V2,224 pruebas dirigidas y checks aprobados. Mejoran medianas normal/consecutiva y máximos; sync mediana empeora y reconexión casi igual. No se alcanzan metas150/200ms. [Informe, paralelismo, límites y comparación V1/V2](LOCAL_FIRST_V2_20261221.md). Sin GO ni publicación; no se ejecutaron suites masivas ni se inicia V3. Los apartados siguientes preservan historia.
+
+## Motor Local-first compartido — 21-12-2026 — iteración acotada / sin GO de publicación
+
+Desde Client a5f2c97 y Core 4fa0fa5 publicados, worktrees independientes y S07 completamente congelado. Prioridad no preemptiva con barreras causales, equidad y cesión cooperativa en el singleton.100 capturas OPFS en banco500personas/150retiros/30días: mediana online589,6→358,2ms, resultados mixtos y reconexión peor.315 pruebas dirigidas únicas aprobadas, typecheck/lint/build comprobados; no suites completas ni despliegue. [Informe, límites y muestras](LOCAL_FIRST_SHARED_ENGINE_20261221.md). No integrar S07 ni declarar GO con este banco. Los apartados siguientes conservan historia.
+
 ## R1/V3 — validación cerrada, sin publicación
 
 GO TÉCNICO para solicitar autorización de publicación controlada. Base Client `6de201a6e0ccb5d31c82eb2d25561be573e88531`; Core protegido `4fa0fa578e2844e2988a4ea471d9891991e5279e` sin cambios. Fuente en `perf/continuous-capture-r1-v3-20261220`, V2 intacta. Suite 3288/0/100, 74 opt-in pertinentes, A/B 320/320 con 5000 ms, typecheck/lint/build y comprobaciones finales documentadas. 1380 capturas de rendimiento con integridad contrastada; 660 V3. Las metas de latencia son parciales: normal mediana/p95 239.4/511.5 ms, consecutivas p95 1602.0 ms. Los fallos de búsqueda de las líneas base y las incidencias del instrumento están preservados. No S04–S07, protocolo/esquema/outbox ni Core nuevos; sin commit/push/merge/despliegue. [Informe y doce respuestas](CONTINUOUS_CAPTURE_R1_V3_20261220.md), [métricas](CONTINUOUS_CAPTURE_R1_V3_METRICAS_20261220.md). Etapa 1 continúa publicada; los apartados siguientes son historia.

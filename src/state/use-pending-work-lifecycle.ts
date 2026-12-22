@@ -339,7 +339,8 @@ export function usePendingWorkLifecycle({
     const scopeKey = lifecycleScopeKey(runScope);
     const attempts = current?.scopeKey === scopeKey ? current.attempts : 0;
 
-    const delayMs = getOperationalCoreReadyRecoveryDelayMs(attempts);
+    const progressiveDelayMs = getOperationalCoreReadyRecoveryDelayMs(attempts);
+    const delayMs = progressiveDelayMs === null ? null : Math.min(2_147_483_647, Math.max(progressiveDelayMs, api.getPendingWorkRetryAfterMs?.() ?? 0));
 
     if (delayMs === null) {
       return;
@@ -399,7 +400,7 @@ export function usePendingWorkLifecycle({
       scopeKey,
       timer,
     };
-  }, [clearReadinessRecoveryTimer, readCurrentScope, updateReconnectPreflight]);
+  }, [api, clearReadinessRecoveryTimer, readCurrentScope, updateReconnectPreflight]);
 
   const captureEligibilityAttempt = useCallback(() => {
     const scope = readCurrentScope();
@@ -429,6 +430,10 @@ export function usePendingWorkLifecycle({
   }) => {
     if (!isSessionLifecycleScopeCurrent(runScope, readCurrentScope())) return "cancelled";
     const runKey = lifecycleScopeKey(runScope);
+    if ((api.getPendingWorkRetryAfterMs?.() ?? 0) > 0) {
+      scheduleReadinessRecovery(runScope);
+      return "blocked";
+    }
     // Manual diagnostics shares this coordinator, not a new global HTTP mutex.
     // A combined caller waits for a manual STATE_UPDATE pass so RECORDS is not skipped.
     while (activePendingWorkRunRef.current?.active && activePendingWorkRunRef.current.key === runKey) {
@@ -666,13 +671,31 @@ export function usePendingWorkLifecycle({
       publishActivity({ syncing: true });
       let recordsFailedBeforeStateUpdate = false;
       try {
+        // Only unseen durable identities can extend a healthy combined flight.
+        // Eligibility remains owned by the existing stores/engines, not attempts=0.
+        const observed = new Set<string>();
+        const readAdmissionKeys = async () => {
+          const [records, states] = await Promise.all([
+            definitionCache.listPendingOperations(runOwnerKey),
+            definitionCache.listPendingStateUpdateOperations(runOwnerKey),
+          ]);
+          return [...records, ...states].map(operation => JSON.stringify([
+            operation.operation, operation.id, operation.clientRequestId,
+          ]));
+        };
+        let queued = stateUpdateWork ? [] : await readAdmissionKeys();
+        let passId = syncRunId;
+        for (;;) {
+        if (!isRunCurrent()) return "cancelled";
+        queued.forEach(key => observed.add(key));
+        ticket.reevaluationRequested = false;
         const result = stateUpdateWork
           ? { records: { completed: 0, conflicts: 0, failed: 0, retriable: 0 }, stateUpdate: await stateUpdateWork() }
           : await syncPendingWork({
           api,
           ownerKey: runOwnerKey,
           recordsStore: definitionCache,
-          syncRunId,
+          syncRunId: passId,
           syncStateUpdates: syncPendingStateUpdatesWithTelemetry,
           token: syncToken,
           trigger,
@@ -680,27 +703,43 @@ export function usePendingWorkLifecycle({
             if (event.phase === "records" && event.result === "failed") {
               recordsFailedBeforeStateUpdate = true;
             }
-            return updateRunPreflight(syncRunId, (current) => ({
+            return updateRunPreflight(passId, (current) => ({
               ...current,
               ...syncPendingWorkPhaseToReconnectPreflight(event),
             }));
           },
         });
-        await updateRunPreflight(syncRunId, (current) => ({
+        await updateRunPreflight(passId, (current) => ({
           ...current,
           syncPendingWorkCompletedAt: new Date().toISOString(),
         }));
         recover = result.records.retriable > 0 || (result.stateUpdate?.result.retriable ?? 0) > 0;
-        // A completed engine snapshot may predate a new durable command, including
-        // a shared login flight. Consume existing demand before checking eligibility;
-        // demand arriving during the read still gets one deferred C-10 check.
-        if (!recover && isRunCurrent() && (!stateUpdateWork || previousRecovery)) {
+        if (!recover && isRunCurrent() && !stateUpdateWork) {
+          // A demand can arrive between the two store reads. Re-read only when
+          // demand raced that snapshot; never replay an already observed identity.
           ticket.reevaluationRequested = false;
           const pending = await reconnectShouldSyncRef.current(isRunCurrent);
-          recover = pending || ticket.reevaluationRequested;
+          const racedDemand = ticket.reevaluationRequested;
+          do {
+            ticket.reevaluationRequested = false;
+            queued = pending || racedDemand ? await readAdmissionKeys() : [];
+          } while (isRunCurrent() && ticket.reevaluationRequested &&
+            !queued.some(key => !observed.has(key)));
+          if (isRunCurrent() && queued.some(key => !observed.has(key)) &&
+              connectivityRef.current === "online" && appLifecycleStateRef.current === "active" &&
+              (api.getPendingWorkRetryAfterMs?.() ?? 0) === 0) {
+            passId = createSyncRunId();
+            continue;
+          }
+          // An unchanged/no-progress command uses recovery rather than spinning.
+          recover = queued.length > 0;
+        } else if (!recover && isRunCurrent() && previousRecovery) {
+          ticket.reevaluationRequested = false;
+          recover = await reconnectShouldSyncRef.current(isRunCurrent) || ticket.reevaluationRequested;
         }
         finished = true;
         return "completed";
+        }
       } catch (error) {
         await updateRunPreflight(syncRunId, (current) => ({
           ...current,

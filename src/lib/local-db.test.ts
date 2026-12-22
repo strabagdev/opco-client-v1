@@ -351,6 +351,23 @@ describe("local database singleton", () => {
     expect(sqliteMock.openDatabaseAsync).toHaveBeenCalledTimes(2);
   });
 
+  it("preserves an in-flight legacy coordinator tail when a refreshed facade adopts the new queue", async () => {
+    const store = getLocalDatabase();
+    await store.getSelectedContractId();
+    const state = (globalThis as unknown as { __opcoClientLocalDatabaseState: { workQueue?: unknown; connectionOperationPromise: Promise<void> | null } }).__opcoClientLocalDatabaseState;
+    const legacy = deferred<void>();
+    state.workQueue = undefined;
+    state.connectionOperationPromise = legacy.promise;
+    db.getFirstAsync.mockClear();
+    const read = store.getSelectedContractId();
+    try {
+      await vi.waitFor(() => expect(store.getSQLiteCoordinatorDiagnostics().waitingTotal).toBe(1));
+      expect(db.getFirstAsync).not.toHaveBeenCalled();
+    } finally { legacy.resolve(); }
+    await read;
+    expect(db.getFirstAsync).toHaveBeenCalledOnce();
+  });
+
   it("continues the coordinator after a failed transaction and then performs the explicit close", async () => {
     // This test targets business work after the now-transactional initialization.
     await getLocalDatabase().getSelectedContractId();

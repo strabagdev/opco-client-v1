@@ -309,3 +309,30 @@ it("compatibility: mismatched acknowledgement never changes identity or consumes
  expect(await store.getCachedRecord({...scope,recordId:"wrong-ack"})).toMatchObject({serverId:null,values:{note:"A"},syncStatus:"pending_create"});
  expect(await store.listPendingOperations(scope.ownerKey)).toHaveLength(1);
 });
+
+it("V2 complete reconciliation reuses its transaction-local rows and pending lookup instead of per-record SELECTs",async()=>{
+ const read=vi.spyOn(db,'getFirstAsync');await refresh(verified(['A','B','C','D'].map(record)));
+ expect(read.mock.calls.filter(([sql])=>/server_id\s*=\s*\?/.test(sql))).toHaveLength(0);
+ expect(read.mock.calls.filter(([sql])=>/^SELECT 1 FROM pending_operations WHERE local_record_id=/.test(sql))).toHaveLength(0);
+ expect(await ids()).toEqual(['A','B','C','D']);
+});
+it("V2 prepares immutable remote values before a queued transaction can observe caller mutation",async()=>{
+ let begin!:()=>void,release!:()=>void;const started=new Promise<void>(r=>{begin=r}),gate=new Promise<void>(r=>{release=r}),original=db.withTransactionAsync;
+ vi.spyOn(db,'withTransactionAsync').mockImplementationOnce(async task=>{begin();await gate;return original(task);});
+ const incoming={...record('A'),updatedAt:'2026-12-20T00:00:00Z',values:{note:'original-response'}};
+ const write=store.upsertRemoteRecords({...scope,records:[incoming]});await started;incoming.values.note='mutated-after-queue';release();await write;
+ const rows=await store.listCachedRecords(scope);expect(rows.records.find(r=>r.id==='A')?.values.note).toBe('original-response');
+});
+it("V2 never reuses a consumed row proof for repeated remote IDs",async()=>{
+ const newest={...record('A'),updatedAt:'2026-12-20T00:00:00Z',values:{note:'newest'}};
+ await store.reconcileRemoteRecordsSnapshot({...scope,records:[newest,record('A')]});
+ const rows=await store.listCachedRecords(scope);expect(rows.records.find(r=>r.id==='A')?.values.note).toBe('newest');
+});
+it("V2 retains global pending protection even when its scope metadata disagrees with the referenced projection",async()=>{
+ const foreign={...scope,ownerKey:'another:owner'};await store.createLocalRecord({...foreign,localId:'foreign-pending',values:{note:'local'}});
+ const existing=await db.getFirstAsync('SELECT local_id FROM entity_records WHERE owner_key=? AND server_id=?',scope.ownerKey,'A');
+ await db.runAsync('UPDATE pending_operations SET local_record_id=? WHERE local_record_id=?',existing!.local_id,'foreign-pending');
+ const before=await db.getAllAsync('SELECT * FROM pending_operations');
+ await refresh(verified([{...record('A'),updatedAt:'2026-12-20T00:00:00Z',values:{note:'remote'}},...['B','C','D'].map(record)]));
+ expect((await store.getCachedRecord({...scope,recordId:'A'}))?.values).toEqual({});expect(await db.getAllAsync('SELECT * FROM pending_operations')).toEqual(before);
+});

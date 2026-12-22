@@ -1,0 +1,68 @@
+import {spawn}from'node:child_process';
+import fs from'node:fs';import assert from'node:assert/strict';import{createRequire}from'node:module';import{base,launch,server,setPostDelay,evidence}from'./browser-host.mjs';import{installNextRutProbe}from'./next-rut-probe.mjs';
+const require=createRequire(process.env.OPCO_LF_CORE_ROOT+'/package.json'),{PrismaClient}=require('@prisma/client');const opened=[],samples=[],summaries=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});promise.catch(()=>{});return{promise,resolve,reject}};
+async function until(fn,label,limit=30000){const at=Date.now();for(;;){const value=await fn();if(value)return value;if(Date.now()-at>limit)throw Error('Diagnostic deadline: '+label);await sleep(20);}}
+async function bound(p,label){let timer;try{return await Promise.race([p,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('Diagnostic deadline: '+label)),30000))]);}finally{clearTimeout(timer);}}
+const call=(h,m,input)=>h.page.evaluate(async({m,input})=>{if(['connect','prepare','sync'].includes(m))return globalThis.__opcoConcurrencyLab[m==='prepare'?'realPrepare':m](input);return globalThis.__deliveryAudit[m](input);},{m,input});
+const sql=(h,q,args=[])=>h.page.evaluate(async({q,args})=>globalThis.__deliveryAudit.sql(q,args),{q,args});
+const person=i=>({id:'closure_person_'+i,name:'Persona sintética '+i,rut:'SYNTHETIC-RUT-'+i});
+async function setup(label,mode){
+ const f=JSON.parse(fs.readFileSync(base+'/fixtures/'+label+'/'+mode+'/operator-a.json'));const h=await launch('local-first-'+label+'-'+mode,{v:label,c:label});opened.push(h);
+ await h.page.getByLabel('Correo',{exact:true}).or(h.page.getByText('Registros de validación',{exact:true})).first().waitFor();if(await h.page.getByLabel('Correo',{exact:true}).count()){await h.page.getByLabel('Correo',{exact:true}).fill(f.credentials.email);await h.page.getByLabel('Contraseña',{exact:true}).fill(f.credentials.password);await h.page.getByRole('button',{name:'Ingresar',exact:true}).click();}
+ await h.page.getByText('Registros de validación',{exact:true}).first().waitFor();await h.page.evaluate(f=>{globalThis.__lfFixture=f;},f);await call(h,'connect',f);await call(h,'prepare');await h.page.evaluate(()=>globalThis.__opcoConcurrencyLab.observe());
+ const prepared=await h.page.evaluate(f=>globalThis.__deliveryAudit.store().getAppViewDefinition(f.org+':'+f.user,f.contract,f.attendance),f);assert.equal(prepared.definition.kind,'state-update','Complete preparation required before measurement');
+ await h.page.getByText('Retiro de Colaciones',{exact:true}).first().click();await h.page.getByLabel('Buscar persona',{exact:true}).waitFor();
+ await h.page.locator('select[aria-label="Servicio"]').selectOption({label:'Colación sintética'});await h.page.locator('select[aria-label="Turno"]').selectOption({label:'Turno A'});
+ const cdp=await h.context.newCDPSession(h.page);await cdp.send('Performance.enable');const pending=new Map();
+ await h.page.exposeBinding('__nextProbeReady',async(_,id)=>{const job=pending.get(id);try{
+  const field=await h.page.evaluate(()=>{const e=[...document.querySelectorAll('input')].find(e=>e.placeholder==='Buscar persona');return{value:e.value,focused:document.activeElement===e,rect:e.getBoundingClientRect().toJSON()}});assert.equal(field.value,'');job.automaticFocus=field.focused;
+  assert.equal(field.focused,true,'Published V3 focus behavior must be retained');
+  await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:'S',code:'KeyS',text:'S',unmodifiedText:'S',windowsVirtualKeyCode:83,nativeVirtualKeyCode:83});await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:'S',code:'KeyS',windowsVirtualKeyCode:83,nativeVirtualKeyCode:83});job.dispatch.resolve();
+ }catch(e){job.first.reject(e);job.dispatch.reject(e);throw e;}});
+ await h.page.exposeBinding('__nextProbeFirst',(_,id)=>pending.get(id)?.first.resolve());await h.page.exposeBinding('__nextProbeNextReady',(_,id)=>pending.get(id)?.next.resolve());await h.page.evaluate(installNextRutProbe);
+ const p=new PrismaClient({datasources:{db:{url:'postgresql://lf_owner@127.0.0.1:25442/lf_test?schema=lf_'+label+'_'+mode}}});return{label,f,h,cdp,p,pending};
+}
+async function preparePerson(x,i){await x.h.page.evaluate(()=>globalThis.__nextRutProbe.closeForSetup());const who=person(i);const input=x.h.page.getByLabel('Buscar persona',{exact:true});if(await input.inputValue()===who.rut)await input.fill('');await input.fill(who.rut);await x.h.page.getByTestId('attendance-person-row').filter({hasText:new RegExp(who.name+'(?![0-9])')}).click();await until(()=>x.h.page.getByRole('button',{name:'Registrar Presente',exact:true}).isEnabled(),'first Registrar ready');}
+async function capture(x,mode,i){
+ const current=person(i),next=person(i+1),id=x.label+'-'+mode+'-'+i,note='LOCAL-FIRST-'+id;
+ const add=x.h.page.getByRole('button',{name:'Agregar observación',exact:true});if(await add.count())await add.click();await x.h.page.getByLabel('Observación',{exact:false}).fill(note);
+ const button=x.h.page.getByRole('button',{name:'Registrar Presente',exact:true});await button.scrollIntoViewIfNeeded();const job={first:deferred(),dispatch:deferred(),next:deferred()};x.pending.set(id,job);
+ const geometry=await x.h.page.evaluate(info=>{globalThis.__opcoR1Timing.begin(info.id,info.nextPersonName,info.note,info.scenario);const armed=globalThis.__nextRutProbe.arm(info),b=[...document.querySelectorAll('[role="button"],button')].find(e=>e.textContent.trim()==='Registrar Presente');return{armed,rect:b.getBoundingClientRect().toJSON()}},{id,note,scenario:mode,currentRut:current.rut,nextRut:next.rut,nextPersonName:next.name,firstChar:'S'});
+ assert.equal(geometry.armed.inputValue,current.rut);assert.ok(geometry.armed.buttonEnabled);const r=geometry.rect,point={x:r.x+r.width/2,y:r.y+r.height/2,button:'left',clickCount:1};await x.cdp.send('Input.dispatchMouseEvent',{type:'mousePressed',...point});await x.cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',...point});
+ await bound(job.first.promise,id+' first character');await bound(job.dispatch.promise,id+' trusted input');await x.h.page.evaluate(()=>globalThis.__nextRutProbe.completeRut());await x.cdp.send('Input.insertText',{text:next.rut.slice(1)});
+ await x.h.page.getByTestId('attendance-person-row').filter({hasText:new RegExp(next.name+'(?![0-9])')}).click();await bound(job.next.promise,id+' next Registrar');await x.h.page.evaluate(()=>globalThis.__opcoR1Timing.finish());
+ const proof=await x.h.page.evaluate(id=>globalThis.__nextRutProbe.sample(id),id);assert.deepEqual(proof.failures,[]);assert.ok(proof.startTrusted&&proof.focusAtFirstChar&&proof.firstCharAt>=proof.commitAt&&proof.readyAt>=proof.commitAt);assert.ok(proof.localIntent?.clientRequestId);
+ const sample={label:x.label,mode,id,note,person:current.id,key:proof.localIntent.clientRequestId,localId:proof.localIntent.localRecordId,automaticFocus:job.automaticFocus,proof};samples.push(sample);
+ if(mode==='normal'){await until(()=>x.h.page.evaluate(id=>globalThis.__opcoR1Timing.state.samples.find(s=>s.label===id)?.ackAt,id),id+' own ACK');}
+ if((i+1)%10===0)console.log(x.label,mode,'completed capture',i+1,'next RUT ms',Math.round(proof.firstCharAt-proof.registrarAt));fs.writeFileSync(base+'/benchmark-progress.json',JSON.stringify(samples));
+}
+async function verify(x,mode){
+ await x.h.context.setOffline(false);await call(x.h,'connect',x.f);await call(x.h,'sync');await until(async()=>!(await sql(x.h,'SELECT id FROM pending_operations')).length,'outbox drained after '+mode,60000);
+ const observed=await x.h.page.evaluate(()=>({probe:structuredClone(globalThis.__nextRutProbe.states.samples),timing:structuredClone(globalThis.__opcoR1Timing.state.samples),recordPreparations:structuredClone(globalThis.__lfRecordPreparations??[])}));
+ for(const sample of samples.filter(s=>s.label===x.label&&s.mode===mode)){
+  sample.proof=observed.probe.find(s=>s.id===sample.id);sample.timing=observed.timing.find(s=>s.label===sample.id);sample.preparationOutside=(observed.recordPreparations??[]).filter(p=>p.endAt>=sample.proof.registrarAt&&p.startAt<=sample.proof.firstCharAt);assert.deepEqual(sample.proof.failures,[]);
+  const local=(await sql(x.h,"SELECT * FROM entity_records WHERE json_extract(values_json,'$.clientRequestId')=?",[sample.key]));assert.equal(local.length,1);assert.equal(local[0].sync_status,'synced');const value=JSON.parse(local[0].values_json),remoteId=value.__opcoStateUpdateRemote?.recordId??local[0].server_id;assert.ok(remoteId);
+  const remote=await x.p.entityRecord.findUniqueOrThrow({where:{id:remoteId},include:{values:true,outgoingRelations:true}});assert.equal(remote.updatedAt.toISOString(),local[0].remote_updated_at);assert.equal(remote.values.find(v=>v.entityFieldId==='att_note').textValue,sample.note);assert.equal(remote.outgoingRelations.find(v=>v.sourceFieldId==='att_person').targetRecordId,sample.person);
+  const receipts=await x.p.apiIdempotencyKey.findMany({where:{clientRequestId:sample.key,operation:'workflow:state-update:'+x.f.contract+':'+x.f.attendance,completedAt:{not:null}}});assert.equal(receipts.length,1);assert.equal(receipts[0].entityRecordId,remoteId);sample.integrity=true;
+ }
+ const full=await x.h.page.evaluate(f=>globalThis.__deliveryAudit.store().listStateUpdateLatest({ownerKey:f.org+':'+f.user,contractId:f.contract,appViewId:f.attendance,targetEntityTypeId:'closure_att_events',historyMode:'update-current',uniqueness:'subject-date',date:f.day,pageSize:1000}),x.f);const expected=await x.p.entityRecord.findMany({where:{entityTypeId:'closure_att_events',values:{some:{entityFieldId:'att_date',dateValue:new Date(x.f.day+'T00:00:00Z')}}},include:{outgoingRelations:true}});assert.deepEqual(full.items.map(r=>r.subject.id).sort(),expected.map(r=>r.outgoingRelations.find(v=>v.sourceFieldId==='att_person').targetRecordId).sort(),'Every same-day historical and newly accepted fact remains cached');
+ assert.equal((await sql(x.h,'PRAGMA integrity_check'))[0].integrity_check,'ok');const metrics=await x.cdp.send('Performance.getMetrics');summaries.push({variant:x.label,mode,subjects:500,initialHistory:150,samples:10,pending:0,integrity:'ok',pageErrors:x.h.errors,resources:Object.fromEntries(metrics.metrics.filter(m=>['JSHeapUsedSize','JSHeapTotalSize','TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration'].includes(m.name)).map(m=>[m.name,m.value]))});fs.writeFileSync(base+'/benchmark-results.json',JSON.stringify({samples,summaries},null,2));
+}
+
+const coreRoot=process.env.OPCO_LF_CORE_ROOT;if(!coreRoot)throw Error('OPCO_LF_CORE_ROOT required');let coreProcess=null;
+async function startCore(label,mode){const env=JSON.parse(fs.readFileSync(base+'/private-env.json'));env.DATABASE_URL='postgresql://lf_owner@127.0.0.1:25442/lf_test?schema=lf_'+label+'_'+mode;const fd=fs.openSync(base+'/core-'+label+'-'+mode+'.txt','w');coreProcess=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','26451'],{cwd:coreRoot,env,stdio:['ignore',fd,fd]});fs.closeSync(fd);await until(async()=>{try{return(await fetch('http://127.0.0.1:26451/api/v1/ready')).status===200}catch{return false}},'Core ready');}
+async function stopCore(){if(!coreProcess)return;const child=coreProcess;coreProcess=null;child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(5000).then(()=>child.kill('SIGKILL'))]);}
+const variants=[];try{
+ for(const mode of ['normal','offline','consecutive','sync','reconnect'])for(const label of (process.env.OPCO_LF_VARIANTS??'v3,new').split(',')){
+  setPostDelay(['sync','reconnect'].includes(mode)?250:0);await startCore(label,mode);const x=await setup(label,mode);variants.push(x);
+  const initial=await x.p.entityRecord.count({where:{entityTypeId:'closure_att_events'}});assert.equal(initial,150);const initialLocal=await sql(x.h,"SELECT count(*) n FROM entity_records WHERE entity_type_id='closure_people'");assert.equal(initialLocal[0].n,500);
+  const initialPending=await sql(x.h,'SELECT id FROM pending_operations');assert.equal(initialPending.length,0);
+  summaries.push({variant:label,mode,initialPeople:500,initialHistoricalFacts:150,historicalDays:30,dailyHistoricalFacts:5,initialPending:0,networkWriteDelayMs:['sync','reconnect'].includes(mode)?250:0,initialMetadata:await sql(x.h,'SELECT count(*) n FROM app_metadata'),warmup:'login, complete preparation, navigate Attendance, select without saving'});
+  if(['sync','reconnect'].includes(mode)){await x.h.context.setOffline(true);for(let i=300;i<320;i++)await call(x.h,'capture',{person:person(i).id});assert.equal((await sql(x.h,'SELECT id FROM pending_operations')).length,20);await x.h.context.setOffline(false);if(mode==='sync')await x.h.page.evaluate(()=>{globalThis.__opcoConcurrencyLab.startJob('sync')});}
+  if(mode==='offline')await x.h.context.setOffline(true);await preparePerson(x,200);
+  for(let i=200;i<210;i++)await capture(x,mode,i);await verify(x,mode);console.log('SERIES VERIFIED',label,mode,10);
+  await x.h.context.close();await x.p.$disconnect();await stopCore();
+ }
+ fs.writeFileSync(base+'/benchmark-complete','complete');
+}catch(e){console.error(e.stack);fs.writeFileSync(base+'/benchmark-error.json',JSON.stringify({message:e.message,stack:e.stack}));process.exitCode=1;}finally{fs.writeFileSync(base+'/benchmark-results.json',JSON.stringify({samples,summaries,http:evidence()},null,2));for(const x of variants){try{await x.h.context.close()}catch{}await x.p.$disconnect();}for(const h of opened)try{await h.context.close()}catch{}await stopCore();server.close();}

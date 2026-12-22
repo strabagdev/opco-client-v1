@@ -717,3 +717,7 @@ function attendancePayload(subjectRecordId: string, clientRequestId: string): Of
 function key(scope: SyncTelemetryScope) {
   return `${scope.ownerKey}:${scope.contractId}:${scope.entityTypeId}`;
 }
+
+it("V2.1 Retry-After stops the STATE_UPDATE snapshot and preserves a new independent command",async()=>{
+ store.operations=[operation(),operation({id:'second',localRecordId:'local-2',clientRequestId:'new-b'})];const error=new OpcoApiError('limited','RATE_LIMITED',429);error.retryAfterMs=60000;const api={saveStateUpdateWorkflow:vi.fn().mockRejectedValue(error)};const r=await syncPendingStateUpdatesOnce({api,ownerKey:'org_1:user_1',store,token:'token_1'});expect(api.saveStateUpdateWorkflow).toHaveBeenCalledOnce();expect(r.retriable).toBe(1);expect(r.failed).toBe(0);expect(store.operations).toHaveLength(2);
+});

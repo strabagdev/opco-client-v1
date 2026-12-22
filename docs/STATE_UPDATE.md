@@ -1,3 +1,21 @@
+## Local-first V2.1 — admisión de trabajo nuevo — 22-12-2026
+
+El lifecycle combinado conserva un único ticket activo. Después de un pase sin resultados recuperables reevalúa elegibilidad mediante los stores existentes y compara identidades durables (tipo, ID de outbox y clientRequestId). Un comando no observado puede abrir otro pase serial inmediato dentro del mismo ticket; las demandas concurrentes se coalescen. Una identidad sin progreso no se reproduce en bucle: conserva la recuperación existente. No se usa attempts=0 como autorización ni se modifica el cuerpo, clave, base remota o recibo.
+
+Fallos recuperables, readiness/autenticación no disponibles y trabajo sin progreso siguen usando el backoff progresivo. Retry-After HTTP429/503 se interpreta como segundos o fecha HTTP, se conserva en memoria por sesión, limita la próxima admisión y el temporizador, y detiene el snapshot activo si tiene espera explícita. Un login nuevo retira ese estado de sesión; no se persiste ni cambia el protocolo/esquema. Los conflictos y errores definitivos siguen siendo explícitos. La elegibilidad nueva no elude una restricción global vigente indicada por Core.
+
+El scheduler, su equidad y las preparaciones agrupadas V1/V2 permanecen intactos. No cambia el camino durable de captura ni el foco. Cancelación por owner/sesión/contrato, offline y background se revalidan antes de continuar. La prueba SQLite separa la cesión física al event loop del reloj simulado de reintentos; sus límites originales se conservan.
+
+Véase [validación V2.1](LOCAL_FIRST_V21_20261222.md) para RED/GREEN, barreras reales, límites y decisión. No S07 ni Local-first V3 experimental.
+
+## Local-first V2 — preparación y contención — 21-12-2026
+
+La reconciliación RECORDS compartida por caches fuente prepara registros remotos inmutables antes del coordinador y reutiliza las filas/pending de su misma transacción. Revalida generación, versiones, ámbito y cobertura dentro; consume cada prueba de ID una vez y relee los repetidos. Sin cache entre transacciones, cambios de outbox/recibos/protocolo ni Workers nuevos. Planificador V1 intacto. [Resultados y límites](LOCAL_FIRST_V2_20261221.md).
+
+## Planificación Local-first compartida — 21-12-2026
+
+El singleton conserva transacciones indivisibles, identidad/outbox/recibos/versiones y protocolos publicados. Una captura STATE_UPDATE puede adelantar únicamente secundarios explícitamente revisados pendientes, sin cruzar barreras causales ni interrumpir trabajo activo. FIFO por clase y máximo tres adelantamientos aseguran progreso de fondo. Las lecturas/validaciones de negocio se mantienen; sólo el COMMIT durable habilita feedback local y foco. No S07, TTL de autoridad, migración o simulación offline. [Política y validación acotada](LOCAL_FIRST_SHARED_ENGINE_20261221.md).
+
 ## R1/V3 — continuidad interactiva (candidato sin publicar)
 
 La búsqueda de personas tiene una generación independiente de la consulta del día; sesión, ámbito y una nueva búsqueda siguen retirando respuestas obsoletas. Una previsualización del catálogo local exige prueba de contenido/preparación del ámbito exacto y se identifica como copia local; la selección online conserva la validación remota, las políticas y la comprobación de repetición. Un adelanto local sin validación online satisfactoria mantiene Registrar deshabilitado y los tres callbacks de guardado lo rechazan también; un 401/403 no convierte ese adelanto en autorización. La selección offline validada continúa por su camino existente. Una respuesta de búsqueda no certifica ni reemplaza un día completo.

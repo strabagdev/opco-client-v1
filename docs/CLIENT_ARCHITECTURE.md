@@ -1,3 +1,7 @@
+## Local-first V2.1 — 22-12-2026
+
+El coordinador de pending work distingue relevo de comandos nuevos tras un pase saludable, recuperación de operaciones fallidas y recuperación global. Sólo identidades elegibles todavía no observadas extienden inmediatamente el vuelo combinado; fallos reales y snapshots sin progreso mantienen recuperación. Retry-After explícito limita la admisión y el lote. No hay motor, Worker, migración o protocolo nuevos; OPFS, atomicidad/outbox, idempotencia y bases de edición no cambian. [Evidencia y límites](LOCAL_FIRST_V21_20261222.md).
+
 # Opco Client Architecture
 
 This is the canonical architecture map for the real Opco Client codebase. It documents the current implementation, not the intended future product. If a behavior is unclear or only partially implemented, it is marked `UNKNOWN`, `PARTIAL`, or `GAP`.
@@ -16,6 +20,14 @@ Read this together with:
 Opco Client is one generic Expo SDK 57 / React Native / Expo Web application for multiple organizations, contracts, and AppViews. It renders assigned AppViews, stores local cache and unresolved local intent in SQLite, synchronizes with Operational Core, and supports a PWA shell for web cold start.
 
 Operational Core is the source of truth while online. SQLite is not a second authoritative database; it is a cache plus durable storage for unresolved local intent.
+
+## Local-first V2 — transaction-local read window
+
+Remote RECORDS values are copied/serialized before coordinator admission. Complete reconciliation reuses its existing scoped row read and one pending-reference batch in the same transaction; proofs are consumed once per remote ID. Repeated IDs reread current SQL state. Generation, versions, live scope, pending commands and full coverage are revalidated inside the indivisible transaction. No cross-transaction cache, new Worker, storage/protocol change or Core change. Network and SDK SQLite Worker parallelism pre-existed; application transforms remain on the main JS thread. [Bounded V2 results](LOCAL_FIRST_V2_20261221.md).
+
+## Local-first scheduling — bounded 2026-12-21 iteration
+
+`local-db.ts` uses `sqlite-work-queue.ts` inside the existing singleton. Explicit interactive RECORDS/STATE_UPDATE transactions may overtake reviewed pending background transactions; unknown SQL, receipts, lifecycle and migration work remain FIFO causal fences. Active transactions are never interrupted. Background work yields one event-loop turn before dispatch and receives service after at most three interactive overtakes. No new outbox, schema, API, business policy or offline authority is introduced. Durable commit still precedes UI release; network confirmation remains separate. Results are mixed and this is not publication approval. See [implementation, measurements and limits](LOCAL_FIRST_SHARED_ENGINE_20261221.md).
 
 ## System Boundaries
 

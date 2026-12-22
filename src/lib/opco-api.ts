@@ -1145,6 +1145,7 @@ export type UniqueEntityRecordValidationResponse = {
 };
 
 export class OpcoApiError extends Error {
+  retryAfterMs?: number;
   constructor(
     message: string,
     public readonly code: string,
@@ -1323,6 +1324,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
   const tokenStore = options.tokenStore;
   const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   let generation = 0;
+  let pendingWorkRetryAfterUntil = 0;
   let sessionTokens = new Set<string>();
   let refreshFlight: { generation: number; promise: Promise<RefreshResponse> } | null = null;
   // Serialize only credential mutations (including async native storage). No business queue,
@@ -1335,6 +1337,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
   }
   function beginAuthSession() {
     generation += 1;
+    pendingWorkRetryAfterUntil = 0;
     sessionTokens = new Set();
     refreshFlight = null;
     for (const [controller, reject] of authRequests) { controller.abort(); reject(); }
@@ -1369,6 +1372,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
   }
 
   async function request<T>(path: string, init: OpcoRequestInit = {}, parser: OpcoResponseParser<T> = parseApiEnvelope<T>, scope?: { generation: number; authentication?: boolean }) {
+    const requestGeneration = generation;
     let response: Response;
     let abortControllerTriggered = false;
     let fetchResolvedAt: Date | null = null;
@@ -1478,6 +1482,15 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
     }
     if (scope?.authentication) assertAuthSessionCurrent(scope.generation);
 
+    if (requestGeneration === generation && (response.status === 429 || response.status === 503)) {
+      const header = response.headers.get("Retry-After");
+      if (header) {
+        const until = /^\d+$/.test(header.trim())
+          ? Date.now() + Number(header.trim()) * 1000 : Date.parse(header);
+        if (Number.isFinite(until)) pendingWorkRetryAfterUntil = Math.max(pendingWorkRetryAfterUntil, until);
+      }
+    }
+
     responseParsedAt = new Date();
     const errorCode = apiEnvelopeErrorCode(body);
 
@@ -1509,6 +1522,9 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
 
       return parsed;
     } catch (error) {
+      if (error instanceof OpcoApiError && (response.status === 429 || response.status === 503)) {
+        error.retryAfterMs = Math.max(0, pendingWorkRetryAfterUntil - Date.now());
+      }
       emitDiagnostics(requestDiagnostics({
         abortControllerTriggered,
         attemptNumber: diagnosticAttemptNumber,
@@ -1677,6 +1693,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
 
   return {
     getAuthSessionGeneration: () => generation,
+    getPendingWorkRetryAfterMs: () => Math.max(0, pendingWorkRetryAfterUntil - Date.now()),
     isAuthSessionCurrent,
     assertAuthSessionCurrent,
     commitAuthSession,

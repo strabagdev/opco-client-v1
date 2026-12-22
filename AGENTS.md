@@ -140,3 +140,10 @@ git diff --check
 - Document every technically unavoidable incompatibility and a controlled rollback plan. Never silently reduce concurrency protection, receipt evidence or reconciliation coverage. Older binaries cannot be assumed to implement guarantees introduced later.
 - Extended compatibility is capability-based. Retain older pending formats and idempotency identity/hash evidence without an automatic age-based purge; do not expire or erase offline intentions. A supported older client/API profile needs evidence from its real binary. Announce removal at least two releases and 90 days in advance, preserve export/recovery paths, and never extend revoked authentication or authorization.
 - See docs/VERSION_COMPATIBILITY.md for the supported profiles, evidence levels, rollout/rollback gates and unavoidable limitations. Do not include S04–S06 or independent performance work in this compatibility scope.
+
+## Shared Local-first scheduling
+
+- Preserve durable commit before interaction release; never treat local persistence as Core acceptance.
+- Reorder only explicitly reviewed independent SQLite jobs. Unknown operations remain causal fences; never interrupt an active transaction or publish a partial snapshot.
+- Bound interactive overtakes and verify background progress; never improve a benchmark by disabling sync, simulating offline or dropping authorization/conflict/coverage checks.
+- Use the standardized synthetic bank and real first-character acceptance for performance comparisons. Preserve unfavorable samples and disclose incomplete coverage; bounded measurements do not authorize publication.

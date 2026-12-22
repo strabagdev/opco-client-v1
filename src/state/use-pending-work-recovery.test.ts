@@ -36,8 +36,8 @@ function result(records = 0, state = 0) {
 }
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (reason: unknown) => void; const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; }); return { promise, resolve, reject }; }
 function fixture() {
-  let generation = 1, eligible = false;
-  const cache = { countPendingOperations: vi.fn<Input["definitionCache"]["countPendingOperations"]>(async () => Number(eligible)), listPendingStateUpdateOperations: vi.fn<Input["definitionCache"]["listPendingStateUpdateOperations"]>(async () => []), upsertContextSnapshot: vi.fn() };
+  let generation = 1, eligible = false, command = "initial";
+  const cache = { listPendingOperations: vi.fn(async () => eligible ? [{ id: "row-"+command, clientRequestId: command, operation: "CREATE" }] : []), countPendingOperations: vi.fn<Input["definitionCache"]["countPendingOperations"]>(async () => Number(eligible)), listPendingStateUpdateOperations: vi.fn<Input["definitionCache"]["listPendingStateUpdateOperations"]>(async () => []), upsertContextSnapshot: vi.fn() };
   const api = { getAuthSessionGeneration: () => generation, getReady: vi.fn<() => Promise<void>>(async () => undefined),
     getMe: vi.fn(async () => ({})), getContext: vi.fn(async () => ({ contracts: [{ id: "contract" }] })),
     commitAuthSession: vi.fn(async (_: unknown, fn: () => Promise<void>) => fn()), refreshSession: vi.fn() };
@@ -45,7 +45,7 @@ function fixture() {
     recordOfflinePreparationDiagnostics: vi.fn(), persistStateUpdateReconnectDiagnostics: vi.fn(), refreshPendingRecordsCount: vi.fn(), refreshStateUpdateDiagnostics: vi.fn(), setContext: vi.fn(), setMe: vi.fn(), setRecordsReconnectRefreshKey: vi.fn(), setSelectedContractIdState: vi.fn(), setStatus: vi.fn(), setToken: vi.fn(), shouldShowStateUpdateDiagnostics: false, syncPendingStateUpdatesWithTelemetry: vi.fn() };
   function TestComponent(next: Partial<Input> = {}) { input = { ...input, ...next }; h.begin(); const output = usePendingWorkLifecycle(input); h.flush(); return output; }
   const output = TestComponent();
-  return { api, cache, render: TestComponent, output, setEligible(value: boolean) { eligible = value; }, retire(next: Partial<Input>) { generation++; return TestComponent(next); } };
+  return { api, cache, render: TestComponent, output, newCommand(key: string) { command=key;eligible=true; }, setEligible(value: boolean) { eligible = value; }, retire(next: Partial<Input>) { generation++; return TestComponent(next); } };
 }
 beforeEach(() => { vi.useFakeTimers(); h.sync.mockReset(); h.sync.mockResolvedValue(result()); });
 afterEach(() => { h.reset(); vi.clearAllTimers(); vi.useRealTimers(); vi.clearAllMocks(); });
@@ -334,8 +334,9 @@ describe("C11 work arriving after a flight selected its commands", () => {
     await f.output.syncPendingRecords();
     expect(h.sync).toHaveBeenCalledOnce(); expect(vi.getTimerCount()).toBe(0);
     ack.resolve(result()); await first;
-    expect(vi.getTimerCount()).toBe(1);
-    await vi.advanceTimersByTimeAsync(4999); expect(h.sync).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(h.sync).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(4999); expect(h.sync).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1); expect(h.sync).toHaveBeenCalledTimes(2);
     const reads = f.cache.countPendingOperations.mock.calls.length;
     await vi.advanceTimersByTimeAsync(120000);
@@ -348,8 +349,8 @@ describe("C11 work arriving after a flight selected its commands", () => {
     const first = f.output.syncPendingRecords(); await settled(); f.setEligible(true);
     await Promise.all(Array.from({ length: 12 }, () => f.output.syncPendingRecords()));
     expect(h.sync).toHaveBeenCalledOnce();
-    ack.resolve(result()); await first; expect(vi.getTimerCount()).toBe(1);
-    await vi.advanceTimersByTimeAsync(5000); expect(h.sync).toHaveBeenCalledTimes(2);
+    ack.resolve(result()); await first; expect(vi.getTimerCount()).toBe(0);
+    expect(h.sync).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -358,8 +359,8 @@ describe("C11 work arriving after a flight selected its commands", () => {
     h.sync.mockImplementationOnce(() => ack.promise).mockImplementationOnce(async () => { f.setEligible(false); return result(); });
     const first = f.output.syncPendingRecords(); await settled(); f.setEligible(true);
     ack.resolve(result()); await first;
-    expect(vi.getTimerCount()).toBe(1);
-    await vi.advanceTimersByTimeAsync(5000); expect(h.sync).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(h.sync).toHaveBeenCalledTimes(2);
   });
 
   it("retains a new demand received while the final eligibility read returns an older empty result", async () => {
@@ -372,8 +373,8 @@ describe("C11 work arriving after a flight selected its commands", () => {
     expect(f.cache.countPendingOperations).toHaveBeenCalledTimes(reads + 1);
     f.setEligible(true); await f.output.syncPendingRecords();
     count.resolve(0); await first;
-    expect(vi.getTimerCount()).toBe(1);
-    await vi.advanceTimersByTimeAsync(5000); expect(h.sync).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(h.sync).toHaveBeenCalledTimes(2);
   });
 
   it.each(["conflicts", "definitive-errors", "other-owner"])("stops when only %s remain outside eligibility", async mode => {
@@ -454,4 +455,31 @@ it("background write recovery revalidates assignments without forcing complete p
  expect(prepare.mock.calls[0][0]).toMatchObject({trigger:"startup-with-pending",reuseCompleted:true});expect(prepare.mock.calls[0][0].invalidationKey).toBeUndefined();
  await vi.advanceTimersByTimeAsync(15000);await settled();expect(h.sync).toHaveBeenCalledTimes(3);expect(prepare).toHaveBeenCalledTimes(2);expect(prepare.mock.calls[1][0]).toMatchObject({trigger:"startup-with-pending",reuseCompleted:true});expect(prepare.mock.calls[1][0].invalidationKey).toBeUndefined();
  await vi.advanceTimersByTimeAsync(120000);expect(h.sync).toHaveBeenCalledTimes(3);expect(prepare).toHaveBeenCalledTimes(2);
+});
+
+
+describe("V2.1 independent durable command admission",()=>{
+ it("coalesces a fresh RECORDS command during a healthy pass without inherited recovery",async()=>{
+  const f=fixture();await settled();f.newCommand('old');const gate=deferred<ReturnType<typeof result>>();h.sync.mockImplementationOnce(()=>gate.promise);const active=f.output.syncPendingRecords();await settled();
+  f.newCommand('new');await f.output.syncPendingRecords();h.sync.mockImplementationOnce(async()=>{f.setEligible(false);return result();});gate.resolve(result());await active;await vi.advanceTimersByTimeAsync(0);
+  expect(h.sync).toHaveBeenCalledTimes(2);expect(vi.getTimerCount()).toBe(0);
+ });
+ it("does not inherit 5/15/30/60s across four successive clean passes",async()=>{
+  const f=fixture();await settled();f.newCommand('0');let gate=deferred<ReturnType<typeof result>>();h.sync.mockImplementationOnce(()=>gate.promise);const active=f.output.syncPendingRecords();await settled();
+  for(let i=1;i<=4;i++){f.newCommand(String(i));await f.output.syncPendingRecords();const next=deferred<ReturnType<typeof result>>();h.sync.mockImplementationOnce(()=>next.promise);gate.resolve(result());await vi.advanceTimersByTimeAsync(0);expect(h.sync).toHaveBeenCalledTimes(i+1);gate=next;}
+  f.setEligible(false);gate.resolve(result());await active;expect(vi.getTimerCount()).toBe(0);
+ });
+ it("does not busy-loop a retained identical eligible command after a noop",async()=>{
+  const f=fixture();await settled();f.newCommand('same');await f.output.syncPendingRecords();expect(h.sync).toHaveBeenCalledTimes(1);expect(vi.getTimerCount()).toBe(1);
+ });
+ it("preserves progressive recovery when a fresh command overlaps a real retriable result",async()=>{
+  const f=fixture();await settled();f.newCommand('old');const gate=deferred<ReturnType<typeof result>>();h.sync.mockImplementationOnce(()=>gate.promise);const active=f.output.syncPendingRecords();await settled();f.newCommand('new');await f.output.syncPendingRecords();gate.resolve(result(1));await active;expect(h.sync).toHaveBeenCalledTimes(1);await vi.advanceTimersByTimeAsync(4999);expect(h.sync).toHaveBeenCalledTimes(1);f.setEligible(false);await vi.advanceTimersByTimeAsync(1);expect(h.sync).toHaveBeenCalledTimes(1);
+ });
+ it("a fresh STATE_UPDATE identity is admitted through the same combined flight",async()=>{
+  const f=fixture();await settled();let key='old';f.cache.listPendingStateUpdateOperations.mockImplementation(async()=>[{id:key,clientRequestId:key,operation:'STATE_UPDATE'}] as never);const gate=deferred<ReturnType<typeof result>>();h.sync.mockImplementationOnce(()=>gate.promise);const active=f.output.syncPendingRecords();await settled();key='new';await f.output.syncPendingRecords();h.sync.mockImplementationOnce(async()=>{f.cache.listPendingStateUpdateOperations.mockResolvedValue([]);return result();});gate.resolve(result());await active;expect(h.sync).toHaveBeenCalledTimes(2);
+ });
+});
+
+it("V2.1 fresh work cannot bypass a live global Retry-After",async()=>{
+ const f=fixture();await settled();const until=Date.now()+60000;Object.assign(f.api,{getPendingWorkRetryAfterMs:()=>Math.max(0,until-Date.now())});f.newCommand('rate-limited-new');await f.output.syncPendingRecords();expect(h.sync).not.toHaveBeenCalled();await vi.advanceTimersByTimeAsync(59999);expect(h.sync).not.toHaveBeenCalled();h.sync.mockImplementationOnce(async()=>{f.setEligible(false);return result();});await vi.advanceTimersByTimeAsync(1);expect(h.sync).toHaveBeenCalledOnce();
 });

@@ -590,3 +590,7 @@ class MemorySyncStore implements RecordsSyncStore {
 function telemetryKey(scope: SyncTelemetryScope) {
   return `${scope.ownerKey}:${scope.contractId}:${scope.entityTypeId}`;
 }
+
+it("V2.1 Retry-After stops the current RECORDS snapshot without failing independent work",async()=>{
+ store.operations=[operation({localRecordId:'a',operation:'CREATE'}),operation({localRecordId:'b',operation:'CREATE',clientRequestId:'new-b'})];const error=new OpcoApiError('limited','RATE_LIMITED',429);error.retryAfterMs=60000;const api={createEntityRecord:vi.fn().mockRejectedValue(error),getEntityRecord:vi.fn(),updateEntityRecord:vi.fn()};const r=await syncPendingRecordsOnce({api,ownerKey:'org_1:user_1',store,token:'token_1'});expect(api.createEntityRecord).toHaveBeenCalledOnce();expect(r.retriable).toBe(1);expect(r.failed).toBe(0);expect(store.operations).toHaveLength(2);
+});

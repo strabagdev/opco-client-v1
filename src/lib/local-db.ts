@@ -1,3 +1,4 @@
+import {createSQLiteWorkQueue,sqliteWorkPriority} from "./sqlite-work-queue";
 import type { RecordCreateAcknowledgement } from "./record-create-evidence";
 import { assertRecordsSnapshotProof } from "./records-refresh-proof";
 import { integerReplacementFields, integerResolutionFingerprint, resolvedIntegerValues, requireIntegerResolution, originalIntegerResolutionCommand, type IntegerResolutionSnapshot } from "./integer-replacement-resolution";
@@ -193,6 +194,7 @@ type LocalDatabaseGlobalState = {
   coordinatorSequence: number;
   coordinatorWaiting: SQLiteCoordinatorOperationDiagnostics[];
   connectionOperationPromise: Promise<void> | null;
+  workQueue?: ReturnType<typeof createSQLiteWorkQueue>;
   closePromise: Promise<void> | null;
   database: SQLite.SQLiteDatabase | null;
   databasePromise: Promise<CoordinatedDatabase> | null;
@@ -727,8 +729,14 @@ function enqueueDatabaseOperation<T>(
   };
 
   state.coordinatorWaiting.push(diagnostic);
-  const previous = state.connectionOperationPromise ?? Promise.resolve();
-  const result = previous.catch(() => undefined).then(async () => {
+  if (!state.workQueue) {
+    const previous = state.connectionOperationPromise;
+    state.workQueue = createSQLiteWorkQueue();
+    // A retained global may still own work from the previous module/coordinator.
+    if (previous) state.workQueue.schedule(() => previous.catch(() => undefined), "barrier");
+  }
+  const queue = state.workQueue;
+  const {result,drained} = queue.schedule(async () => {
     const startedAtMs = Date.now();
 
     diagnostic.startedAt = new Date(startedAtMs).toISOString();
@@ -747,16 +755,16 @@ function enqueueDatabaseOperation<T>(
       completeSQLiteCoordinatorOperation(state, diagnostic, startedAtMs, "error");
       throw error;
     }
-  });
-  const tail = result.then(() => undefined, () => undefined);
+  },sqliteWorkPriority(name));
 
-  state.connectionOperationPromise = tail;
+  state.connectionOperationPromise = drained;
 
-  return result.finally(() => {
-    if (state.connectionOperationPromise === tail) {
+  void drained.finally(() => {
+    if (state.connectionOperationPromise === drained) {
       state.connectionOperationPromise = null;
     }
   });
+  return result;
 }
 
 function completeSQLiteCoordinatorOperation(
@@ -1677,27 +1685,37 @@ async function captureRecordsRefreshFence(input: {ownerKey:string;contractId:str
   return fence;
 }
 
+type PreparedRemoteRecord = {record:EntityRecord;valuesJson:string};
+function prepareRemoteRecordsForUpsert(records: readonly EntityRecord[]): PreparedRemoteRecord[] {
+  return records.map(record => {
+    const valuesJson = JSON.stringify(record.values);
+    return {record:{...record,values:JSON.parse(valuesJson)},valuesJson};
+  });
+}
+type RecordsUpsertReadWindow = {
+  byServerId:Map<string,EntityRecordRow>;
+  visited:Set<string>;
+  pendingLocalIds:Set<string>;
+};
 async function upsertRemoteRecords(input: UpsertRemoteRecordsInput) {
+  const prepared = prepareRemoteRecordsForUpsert(input.records);
+  const frozenInput = {...input,records:prepared.map(item=>item.record)};
   const db = await getDatabase();
-  await db.withTransactionAsync(tx => upsertRemoteRecordsInTransaction(tx,input), "transaction:records-upsert-remote");
+  await db.withTransactionAsync(tx => upsertRemoteRecordsInTransaction(tx,frozenInput,undefined,prepared), "transaction:records-upsert-remote");
 }
 async function upsertRemoteRecordsInTransaction(db: SQLite.SQLiteDatabase, {
-  cachedAt = new Date().toISOString(), contractId,entityTypeId,ownerKey,records,
-}: UpsertRemoteRecordsInput, fence?: RecordsRefreshFence) {
+  cachedAt = new Date().toISOString(), contractId,entityTypeId,ownerKey,
+}: UpsertRemoteRecordsInput, fence: RecordsRefreshFence|undefined, prepared: readonly PreparedRemoteRecord[], readWindow?: RecordsUpsertReadWindow) {
   const transaction = db;
-  for (const record of records) {
-      const existing = await transaction.getFirstAsync<EntityRecordRow>(
-        `
-        SELECT *
-        FROM entity_records
-        WHERE owner_key = ? AND contract_id = ? AND entity_type_id = ? AND server_id = ?
-        LIMIT 1
-      `,
-        ownerKey,
-        contractId,
-        entityTypeId,
-        record.id,
+  for (const {record,valuesJson} of prepared) {
+      // This proof belongs only to the current transaction and is consumed once.
+      // Repeated IDs must observe preceding writes/conflicts and version guards.
+      const fromWindow = readWindow !== undefined && !readWindow.visited.has(record.id);
+      const existing = fromWindow ? readWindow!.byServerId.get(record.id) ?? null : await transaction.getFirstAsync<EntityRecordRow>(
+        `SELECT * FROM entity_records WHERE owner_key = ? AND contract_id = ? AND entity_type_id = ? AND server_id = ? LIMIT 1`,
+        ownerKey,contractId,entityTypeId,record.id,
       );
+      readWindow?.visited.add(record.id);
 
       if (existing && fence && fence.rows[existing.local_id] !== recordRefreshFingerprint(existing)) continue;
       if (existing?.remote_updated_at && Date.parse(existing.remote_updated_at) > Date.parse(record.updatedAt)) continue;
@@ -1743,7 +1761,8 @@ async function upsertRemoteRecordsInTransaction(db: SQLite.SQLiteDatabase, {
       }
 
       if (existing && existing.sync_status !== "synced") continue;
-      if (existing && await transaction.getFirstAsync("SELECT 1 FROM pending_operations WHERE local_record_id=? LIMIT 1",existing.local_id)) continue;
+      if (existing && (fromWindow ? readWindow!.pendingLocalIds.has(existing.local_id) :
+        await transaction.getFirstAsync("SELECT 1 FROM pending_operations WHERE local_record_id=? LIMIT 1",existing.local_id))) continue;
 
 
 
@@ -1814,7 +1833,7 @@ async function upsertRemoteRecordsInTransaction(db: SQLite.SQLiteDatabase, {
         contractId,
         entityTypeId,
         record.displayName,
-        JSON.stringify(record.values),
+        valuesJson,
         record.updatedAt,
         cachedAt,
       );
@@ -1843,19 +1862,30 @@ function createRemoteRecordLocalId({
 }
 
 async function reconcileRemoteRecordsSnapshot(input: ReconcileRemoteRecordsSnapshotInput) {
-  const {ownerKey,contractId,entityTypeId,records,proof,fence,isActive} = input;
+  const {ownerKey,contractId,entityTypeId,proof,fence,isActive} = input;
+  assertRecordsReadActive(isActive);
+  const prepared = prepareRemoteRecordsForUpsert(input.records);
+  const records = prepared.map(item=>item.record);
+  const frozenInput = {...input,records};
   const db = await getDatabase();
   let diagnostics!: RecordsReconcileDiagnostics;
   await db.withTransactionAsync(async tx => {
     assertRecordsReadActive(isActive);
     if (proof) assertRecordsSnapshotProof(proof,{ownerKey,contractId,entityTypeId},records);
     if (fence) {
-      const active = await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",recordsRefreshGenerationKey(input));
+      const active = await tx.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",recordsRefreshGenerationKey(frozenInput));
       if (active?.value !== fence.generation) throw new RecordsReadCancelledError();
     }
     const before = await tx.getAllAsync<EntityRecordRow>("SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?",ownerKey,contractId,entityTypeId);
-    await upsertRemoteRecordsInTransaction(tx,input,fence);
-    const afterUpsert = await getRecordCacheStatusCountsFromDatabase(tx,input);
+    // Capture pending protection in the same transaction, including inconsistent
+    // cross-scope pending references: the original per-row guard matched local ID alone.
+    const pending = await tx.getAllAsync<{local_record_id:string}>(`SELECT p.local_record_id
+      FROM pending_operations p INNER JOIN entity_records r ON r.local_id=p.local_record_id
+      WHERE r.owner_key=? AND r.contract_id=? AND r.entity_type_id=?`,ownerKey,contractId,entityTypeId);
+    const readWindow:RecordsUpsertReadWindow = {byServerId:new Map(before.filter(row=>row.server_id).map(row=>[row.server_id!,row])),
+      visited:new Set(),pendingLocalIds:new Set(pending.map(row=>row.local_record_id))};
+    await upsertRemoteRecordsInTransaction(tx,frozenInput,fence,prepared,readWindow);
+    const afterUpsert = await getRecordCacheStatusCountsFromDatabase(tx,frozenInput);
     const seen = new Set(records.map(record => record.id));
     // Unverified and partial callers may hydrate, but never authorize deletion.
     if (proof && fence) for (const row of before) {
@@ -1865,9 +1895,9 @@ async function reconcileRemoteRecordsSnapshot(input: ReconcileRemoteRecordsSnaps
         AND NOT EXISTS (SELECT 1 FROM pending_operations WHERE local_record_id=entity_records.local_id)`,row.local_id);
     }
     assertRecordsReadActive(isActive);
-    const afterReconcile = await getRecordCacheStatusCountsFromDatabase(tx,input);
+    const afterReconcile = await getRecordCacheStatusCountsFromDatabase(tx,frozenInput);
     assertRecordsReadActive(isActive);
-    const scope = fingerprintRecordsScope(input);
+    const scope = fingerprintRecordsScope(frozenInput);
     diagnostics = {afterUpsert,afterReconcile,reconcileScope:scope,writeScope:scope};
   }, "transaction:records-reconcile-snapshot");
   return diagnostics;
