@@ -1,5 +1,9 @@
 # Opco Client
 
+## Método de trabajo permanente
+
+Lee [Método de trabajo en OPCO](docs/METODO_DE_TRABAJO.md) al iniciar una tarea. Prioriza que OPCO sea fácil de mantener y modificar en cada tarea, incluidas las pendientes. Reutiliza lo existente y reduce duplicaciones y complejidad dentro del alcance, sin perder funcionalidades productivas ni iniciar refactorizaciones ajenas. Reutiliza evidencia vigente, evita diagnósticos repetidos y resuelve el objetivo en la misma intervención cuando sea posible. Respeta el plazo y los controles obligatorios. No abras frentes adicionales.
+
 ## Project
 
 - Opco Client is an Expo SDK 57 / React Native / Expo Web app.
