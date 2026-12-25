@@ -1408,7 +1408,11 @@ describe("createOpcoApi", () => {
     const urls: string[] = [];
     const api = createOpcoApi({
       apiUrl: "https://opco.test",
-      fetcher: async (url) => {
+      fetcher: async (url, init) => {
+        const accept=new Headers(init?.headers).get("Accept")!;
+        expect(accept.length).toBeLessThanOrEqual(128);
+        expect(accept).toContain("independent=1");
+        expect(accept).toContain("operational-day-v1.capture-time-v1");
         urls.push(String(url));
 
         return jsonResponse({

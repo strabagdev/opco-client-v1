@@ -1,3 +1,4 @@
+import type {IndependentOperation,OperationReceipt,IndependentResolutionCommand,IndependentResolutionReceipt,IndependentIntentRead} from "./operation-integrity";
 import {attendanceRepetitionMetadata, type AttendanceRepetitionCommand} from "./attendance-repetition";
 import {workflowWriteMetadata, type WorkflowWriteMetadata} from "./workflow-write-contract";
 import { stateUpdateScheduleMetadata, stateUpdateSchedulesEqual, stateUpdateScheduleIntentFingerprint, type StateUpdateScheduleMetadata } from "./state-update-schedule";
@@ -18,6 +19,8 @@ import { CachedEntityRecord, PendingOperation } from "./offline-records";
 import { ConnectivityStatus } from "./connectivity";
 
 export const STATE_UPDATE_OPERATION = "STATE_UPDATE";
+export const INDEPENDENT_STATE_UPDATE_OPERATION = "STATE_UPDATE_INDEPENDENT";
+export const isStateUpdateOperation=(value:string)=>value===STATE_UPDATE_OPERATION||value===INDEPENDENT_STATE_UPDATE_OPERATION;
 export const STATE_UPDATE_COMPATIBLE_WORKFLOW_KEYS = ["state-update", "attendance"] as const;
 
 export type StateUpdateCompatibleWorkflowKey = typeof STATE_UPDATE_COMPATIBLE_WORKFLOW_KEYS[number];
@@ -25,6 +28,12 @@ export type StateUpdateCompatibleWorkflowKey = typeof STATE_UPDATE_COMPATIBLE_WO
 export type StateUpdateSyncStatus = "synced" | "pending" | "syncing" | "failed" | "conflict";
 
 export type OfflineStateUpdatePayload = AttendanceRepetitionCommand & WorkflowWriteMetadata & StateUpdateScheduleMetadata & {
+  independentOperation?: IndependentOperation;
+  independentResolution?:IndependentResolutionCommand;
+  independentConflict?:OperationReceipt;
+  independentReviewRequired?:boolean;
+  independentResolutionDisagreement?:IndependentResolutionReceipt;
+  operationReceipt?:OperationReceipt;
   identity?: CompositeStateIdentity;
   snapshotConfiguration?: string;
   expectedRecordId?: string;
@@ -82,6 +91,12 @@ export type StateUpdateSyncErrorDetails = {
 };
 
 export type OfflineStateUpdateValues = AttendanceRepetitionCommand & WorkflowWriteMetadata & StateUpdateScheduleMetadata & {
+  independentOperation?: IndependentOperation;
+  independentResolution?:IndependentResolutionCommand;
+  independentConflict?:OperationReceipt;
+  independentReviewRequired?:boolean;
+  independentResolutionDisagreement?:IndependentResolutionReceipt;
+  operationReceipt?:OperationReceipt;
   attendanceCreationCommand?: import("./attendance-command-origin").AttendanceCreationCommand;
   extraValuesFormat?: "field-value";
   identity?: CompositeStateIdentity;
@@ -102,6 +117,13 @@ export type OfflineStateUpdateValues = AttendanceRepetitionCommand & WorkflowWri
 };
 
 export type CachedStateUpdateRecord = AttendanceRepetitionCommand & WorkflowWriteMetadata & StateUpdateScheduleMetadata & {
+  independentOperation?:IndependentOperation;
+  independentResolution?:IndependentResolutionCommand;
+  independentConflict?:OperationReceipt;
+  independentReviewRequired?:boolean;
+  independentResolutionDisagreement?:IndependentResolutionReceipt;
+  conflictRemoteCaptureTime?:import("./capture-time").CaptureTimeRead;
+  conflictRemoteEventOccurredAt?:string;
   conflictRemoteSchedule?: StateUpdateScheduleMetadata["schedule"];
   conflictRemoteScheduleApplication?: StateUpdateScheduleMetadata["scheduleApplication"];
   extraValuesFormat?: "field-value";
@@ -792,9 +814,11 @@ export type StateUpdateScope = {
 };
 
 export type SaveStateUpdateLocallyInput = AttendanceRepetitionCommand & WorkflowWriteMetadata & StateUpdateScope & StateUpdateScheduleMetadata & {
+  independentOperation?: IndependentOperation;
   // Attendance may repeat an already-confirmed immutable intent without resetting its delivery.
   preserveIdenticalConfirmedIntent?: boolean;
   targetLocalRecordId?: string;
+  editLocalIntent?: true;
   expectedUpdatedAt?: string | null;
   extraValues?: Record<string, EntityRecordValue>;
   historyMode: "append" | "update-current";
@@ -915,6 +939,10 @@ export type StateUpdateOfflineStore = {
     /** Persist every checkpoint; defer only its visual invalidation until the batch boundary. */
     notifyCacheChange?: boolean;
   }): Promise<void>;
+  hasIndependentPolicyFence?(input:{ownerKey:string;contractId:string;appViewId:string;targetEntityTypeId:string}):Promise<boolean>;
+  queueIndependentResolution?(input:DiscardStateUpdateConflictInput & {action:IndependentResolutionCommand["action"]}):Promise<void>;
+  completeIndependentResolution?(operation:PendingOperation,result:IndependentResolutionReceipt):Promise<void>;
+  restoreIndependentOperations?(input:{ownerKey:string;contractId:string;appViewId:string;targetEntityTypeId:string;items:IndependentIntentRead[];assertCurrent?:()=>void}):Promise<void>;
   completeStateUpdateOperation(operation: PendingOperation, result: Extract<StateUpdateBatchResult, { result: "CREATED" | "UNCHANGED" | "UPDATED" }>): Promise<void>;
   discardStateUpdateLocalChange(input: DiscardStateUpdateConflictInput): Promise<void>;
   failStateUpdateOperation(operation: PendingOperation, code: string, message: string, details?: unknown, httpStatus?: number | null): Promise<void>;
@@ -925,7 +953,7 @@ export type StateUpdateOfflineStore = {
   getStateUpdateOutboxDiagnostics(ownerKey: string): Promise<StateUpdateOutboxDiagnostics>;
   getStateUpdateSyncDiagnosticsTelemetry(ownerKey: string): Promise<StateUpdateSyncDiagnosticsTelemetry | null>;
   listPendingStateUpdateOperations(ownerKey: string): Promise<PendingOperation[]>;
-  getStateUpdateResolutionOutcome(input: StateUpdateScope & { localRecordId: string; clientRequestId: string }): Promise<"confirmed" | "pending" | "conflict" | "failed" | "superseded">;
+  getStateUpdateResolutionOutcome(input: StateUpdateScope & { localRecordId: string; clientRequestId: string }): Promise<"confirmed" | "pending" | "conflict" | "failed" | "superseded" | "discarded">;
   listStateUpdateConflicts(input: StateUpdateScope): Promise<CachedStateUpdateRecord[]>;
   listStateUpdateLatest(input: StateUpdateScope & { page?: number; pageSize?: number; search?: string; searchFieldId?: string }): Promise<{
     items: StateUpdateLatestItem[];
@@ -1028,6 +1056,13 @@ export function normalizeStateUpdateRecord(record: CachedEntityRecord, clientReq
   const conflictValues = record.conflictRemoteValues as Partial<OfflineStateUpdateValues> | null;
 
   return {
+    ...(values.independentOperation?{independentOperation:values.independentOperation}:{}),
+    ...(values.independentResolution?{independentResolution:values.independentResolution}:{}),
+    ...(conflictValues?.independentConflict?{independentConflict:conflictValues.independentConflict}:{}),
+    independentReviewRequired:conflictValues?.independentReviewRequired,
+    independentResolutionDisagreement:conflictValues?.independentResolutionDisagreement,
+    conflictRemoteEventOccurredAt:conflictValues?.eventOccurredAt,
+    conflictRemoteCaptureTime:conflictValues?.captureTime as import("./capture-time").CaptureTimeRead|undefined,
     ...attendanceRepetitionMetadata(values),
     clientRequestId: clientRequestId ?? (typeof values.clientRequestId === "string" ? values.clientRequestId : undefined),
     conflictIdentity: JSON.stringify([record.localId, record.serverId, record.values, record.conflictRemoteValues,
@@ -1087,7 +1122,7 @@ export function stateUpdateRecordToItem(record: CachedStateUpdateRecord): StateU
     current: {
       ...stateUpdateScheduleMetadata(record),
       ...(record.scheduleApplication && record.syncStatus==="failed" && record.syncErrorCode==="SCHEDULE_REVISION_CHANGED" && !record.expectedUpdatedAt ? {localScheduleReviewRequired:true} : {}),
-      ...(Object.keys(stateUpdateScheduleMetadata(record)).length && record.syncStatus !== "synced"
+      ...((Object.keys(stateUpdateScheduleMetadata(record)).length || record.independentOperation) && record.syncStatus !== "synced"
         ? { localExpectedUpdatedAt: record.expectedUpdatedAt ?? null } : {}),
       extraValues: record.extraValues,
       extraValuesFormat: record.extraValuesFormat,
@@ -1128,6 +1163,8 @@ export function normalizeStateUpdateIntent(payload: OfflineStateUpdatePayload) {
   const schedule = stateUpdateScheduleIntentFingerprint(payload);
   return {
     ...workflowWriteMetadata(payload),
+    ...(payload.independentOperation?{independentOperation:payload.independentOperation}:{}),
+    ...(payload.independentResolution?{independentResolution:payload.independentResolution}:{}),
     ...attendanceRepetitionMetadata(payload),
     ...(schedule !== undefined ? { schedule } : {}),
     ...(payload.identity ? { identity: compositeIdentityKey(payload.identity) } : {}),

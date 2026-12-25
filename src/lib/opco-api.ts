@@ -1,3 +1,4 @@
+import type {OperationIntegrity,IndependentOperation,OperationReceipt,IndependentResolutionCommand,IndependentResolutionReceipt,IndependentIntentRead} from "./operation-integrity";
 import { classifyCreateAcknowledgement, type RecordCreateAcknowledgement } from "./record-create-evidence";
 import type { AttendanceCreationCommand } from "./attendance-command-origin";
 import {type OperationalCalendar,type OperationalDayCommand,type OperationalDayContract} from "./operational-calendar";
@@ -168,6 +169,7 @@ export type ReportSelectValueDisplay = "LABEL" | "INTERNAL_VALUE";
 export type WorkflowCodeSearchField = { id: string; key: string; name: string; type: "TEXT" | "TEXTAREA" };
 
 export type AttendanceWorkflowConfig = {
+  operationIntegrity?: OperationIntegrity;
   transitionNotice?: import("./transition-notice").TransitionNotice;
   captureTime?: CaptureTimeConfig;
   operationalCalendar?: OperationalCalendar;
@@ -187,6 +189,7 @@ export type AttendanceWorkflowConfig = {
 };
 
 export type StateUpdateWorkflowConfig = {
+  operationIntegrity?: OperationIntegrity;
   workflowWritePolicy?: unknown;
   subjectPresentation?: SubjectPresentationConfig;
   codeSearch?: { fieldId: string };
@@ -1007,7 +1010,7 @@ type StateUpdateRawResponse = Omit<StateUpdateResponse, "items" | "latest" | "la
   subjects?: StateUpdateRawItem[];
 };
 
-export type StateUpdateEntry = AttendanceRepetitionCommand & StateUpdateScheduleMetadata & {
+export type StateUpdateEntry = {independentOperation?:IndependentOperation} & AttendanceRepetitionCommand & StateUpdateScheduleMetadata & {
   writeCommand?: WorkflowWriteCommand;
   identity?: CompositeStateIdentity;
   expectedUpdatedAt?: string;
@@ -1038,6 +1041,8 @@ export type StateUpdateBatchResult = (
     }
   | {
       existing: StateUpdateScheduleMetadata & {
+        captureTime?:CaptureTimeRead;
+        eventOccurredAt?:string;
         extraValuesFormat?: "field-value";
         extraValues?: Record<string, EntityRecordValue>;
         recordId: string;
@@ -1051,6 +1056,9 @@ export type StateUpdateBatchResult = (
         stateValues: StateUpdateCurrentFieldValue[];
       };
       extraValues?: StateUpdateConflictExtraValue[];
+      resolutionReviewRequired?: boolean;
+      independentResolutionDisagreement?:IndependentResolutionReceipt;
+      conflictReason?: "CURRENT_VALUE_DIFFERS" | "EXPECTED_UPDATED_AT_MISMATCH" | "INDEPENDENT_OPERATION";
       result: "CONFLICT";
       subjectRecordId: string;
     }
@@ -1059,7 +1067,7 @@ export type StateUpdateBatchResult = (
       message: string;
       result: "ERROR";
       subjectRecordId: string;
-    }) & {writeCommand?:WorkflowWriteCommand;captureTime?:CaptureTimeRead};
+    }) & {operationReceipt?:OperationReceipt;writeCommand?:WorkflowWriteCommand;captureTime?:CaptureTimeRead};
 
 export type StateUpdateBatchResponse = {
   identity?: CompositeStateIdentity;
@@ -1073,6 +1081,8 @@ export type StateUpdateBatchResponse = {
 };
 
 type StateUpdateApiConflictResult = {
+  conflictReason?: "CURRENT_VALUE_DIFFERS" | "EXPECTED_UPDATED_AT_MISMATCH" | "INDEPENDENT_OPERATION";
+  operationReceipt?:OperationReceipt;
   differences: {
     currentValue?: EntityRecordValue;
     existingValue?: EntityRecordValue;
@@ -1090,6 +1100,8 @@ type StateUpdateApiConflictResult = {
     source?: "extra" | "state" | string | null;
   }[];
   existing: StateUpdateScheduleMetadata & {
+    captureTime?:CaptureTimeRead;
+    eventOccurredAt?:string;
     stateValues?: StateUpdateCurrentFieldValue[];
     extraValuesFormat?: "field-value";
     extraValues?: Record<string,EntityRecordValue>;
@@ -1449,7 +1461,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
         ...fetchInit,
         signal: controller.signal,
         headers: {
-          Accept: /\/(?:views(?:\/[^/?]+\/workflow\/attendance)?|panels\/[^/?]+|offline\/manifest)(?:\?|$)/.test(path) ? PANEL_ACCEPT : "application/json",
+          Accept: /\/workflow\/(?:attendance|state-update)(?:[/?]|$)/.test(path) ? "application/json;opco-panel=1;features=operational-day-v1.capture-time-v1;independent=1" : /\/(?:views(?:\/[^/?]+\/workflow\/attendance)?|panels\/[^/?]+|offline\/manifest)(?:\?|$)/.test(path) ? PANEL_ACCEPT : "application/json",
           "Content-Type": "application/json",
           ...fetchInit.headers,
           [OPCO_REQUEST_ID_HEADER]: diagnosticRequestId,
@@ -1933,13 +1945,14 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
     async getSyncCapabilities(token:string,contractId:string,entityTypeId:string) {
       try {
         const value=await authenticatedRequest<unknown>(`/api/v1/contracts/${encodeURIComponent(contractId)}/sync-capabilities`,token);
-        const c=value as {version?:number;scope?:{contractId?:string};records?:{create?:string;legacyReplay?:string;patch?:string;reconciliation?:string};stateUpdate?:{atomicReceipt?:boolean}};
+        const c=value as {version?:number;scope?:{contractId?:string};records?:{create?:string;legacyReplay?:string;patch?:string;reconciliation?:string};stateUpdate?:{atomicReceipt?:boolean;independentOperations?:{version?:number;ownReceipts?:boolean;durableConflicts?:boolean;resolutions?:boolean}}};
         if(c?.version!==1 || c.scope?.contractId!==contractId || !c.records || !["original-receipt-v1","identity-v1"].includes(c.records?.create??"") ||
            c.records.legacyReplay!=="identity-v1" || c.records.patch!=="original-receipt-v1" ||
            !["revision-bound-v1","hydrate-only"].includes(c.records.reconciliation??"") || typeof c.stateUpdate?.atomicReceipt!=="boolean") {
           throw new OpcoApiError("Capacidades de sincronización no reconocidas. Se conservan los pendientes.","SYNC_CAPABILITIES_INCOMPATIBLE",409);
         }
-        return {profile:"receipt-v1" as const,originalCreateReceipt:c.records.create==="original-receipt-v1",atomicStateUpdateReceipt:c.stateUpdate.atomicReceipt};
+        if(c.stateUpdate.independentOperations&&(c.stateUpdate.independentOperations.version!==1||c.stateUpdate.independentOperations.ownReceipts!==true||c.stateUpdate.independentOperations.durableConflicts!==true||c.stateUpdate.independentOperations.resolutions!==true))throw new OpcoApiError("Contrato de operaciones independientes no reconocido.","OPERATION_CAPABILITIES_INCOMPATIBLE",409);
+        return {...(c.stateUpdate.independentOperations?{independentOperations:true as const}:{}),profile:"receipt-v1" as const,originalCreateReceipt:c.records.create==="original-receipt-v1",atomicStateUpdateReceipt:c.stateUpdate.atomicReceipt};
       } catch(error) {
         if(!(error instanceof OpcoApiError) || error.status!==404)throw error;
         // A missing route alone does not authenticate or identify a usable legacy API.
@@ -2110,11 +2123,11 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
       let policy;
       try { policy=attendanceRepetitionPolicy({repetitionPolicy:submitted.repetitionPolicy}); }
       catch { throw new OpcoApiError("La política del comando no es compatible. La intención se conserva.","ATTENDANCE_POLICY_UNVERIFIED",409); }
-      if(policy==="ONE_PER_DAY" && (submitted.targetRecordId!==undefined || (submitted.eventOccurredAt!==undefined && !submitted.captureTime && !submitted.operationalDay) || submitted.repetitionAcknowledged!==undefined)) {
+      if(!submitted.independentOperation && policy==="ONE_PER_DAY" && (submitted.targetRecordId!==undefined || (submitted.eventOccurredAt!==undefined && !submitted.captureTime && !submitted.operationalDay) || submitted.repetitionAcknowledged!==undefined)) {
         throw new OpcoApiError("El comando conserva metadata de repetición sin una política compatible. Revisa la intención.","ATTENDANCE_POLICY_UNVERIFIED",409);
       }
       // Old Core has no handler for this path: even a rollback after the compatibility GET cannot run its update-current engine.
-      const commandPath=submitted.operationalDay ? "/operational-day" : submitted.captureTime ? "/capture" : policy==="ONE_PER_DAY" ? "" : "/repetition";
+      const commandPath=submitted.independentOperation ? "/independent" : submitted.operationalDay ? "/operational-day" : submitted.captureTime ? "/capture" : policy==="ONE_PER_DAY" ? "" : "/repetition";
       return authenticatedRequest<StateUpdateApiResponse>(
         `/api/v1/contracts/${encodeURIComponent(contractId)}/views/${encodeURIComponent(appViewId)}/workflow/state-update${commandPath}`,
         token,
@@ -2125,6 +2138,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
           method: "POST",
         },
       ).then(response => normalizeStateUpdateBatchResponse(response, submitted)).catch(error=>{
+        if(submitted.independentOperation && error instanceof OpcoApiError && (error.status===404||error.status===405))throw new OpcoApiError("El servidor no admite estas garantías. La intención se conserva para reintentar con un servidor compatible.","OPERATION_PROTOCOL_UNAVAILABLE",error.status);
         if(submitted.operationalDay && error instanceof OpcoApiError && (error.status===404||error.status===405)) throw new OpcoApiError("Este servidor no admite el calendario operativo. La intención conserva su fecha e instante; no se reenvió por otra ruta.","OPERATIONAL_DAY_UNSUPPORTED",error.status);
         if(submitted.captureTime && error instanceof OpcoApiError && (error.status===404||error.status===405)) throw new OpcoApiError("Este servidor no admite la captura automática. La intención se conserva sin reenviarla a un endpoint antiguo.","CAPTURE_TIME_UNSUPPORTED",error.status);
         if(commandPath && error instanceof OpcoApiError && (error.status===404||error.status===405)) {
@@ -2132,6 +2146,20 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
         }
         throw error;
       });
+    },
+    async resolveIndependentOperation(token:string,contractId:string,appViewId:string,command:IndependentResolutionCommand){
+      const response=await authenticatedRequest<IndependentResolutionReceipt>(`/api/v1/contracts/${encodeURIComponent(contractId)}/views/${encodeURIComponent(appViewId)}/workflow/state-update/independent/resolution`,token,{method:"POST",body:JSON.stringify(command),diagnosticOperation:"SAVE"}).catch(error=>{
+        const details=error instanceof OpcoApiError?error.details as {independentConflict?:StateUpdateApiResult;resolution?:IndependentResolutionReceipt}|undefined:undefined;
+        if(error instanceof OpcoApiError&&["OPERATION_BASE_CHANGED","OPERATION_RESOLUTION_ALREADY_RECORDED"].includes(error.code)&&details?.independentConflict?.result==="CONFLICT")throw new OpcoApiError(error.message,error.code,error.status,{...details,independentConflict:{...normalizeStateUpdateBatchResult(details.independentConflict),...(error.code==="OPERATION_BASE_CHANGED"?{resolutionReviewRequired:true}:{}),...(details.resolution?{independentResolutionDisagreement:details.resolution}: {})}},error.diagnosticRequestId);
+        throw error;
+      });
+      if(response.version!==1||response.intentRequestId!==command.clientRequestId||response.action!==command.action||response.appView?.id!==appViewId||!response.resolverUserId||!Number.isFinite(Date.parse(response.resolvedAt))||!["CREATED","DISCARDED"].includes(response.result?.result))throw new OpcoApiError("La resolución no acredita tu intención. Se conserva el pendiente.","OPERATION_RESOLUTION_UNVERIFIED",409);
+      return response;
+    },
+    async getIndependentOperations(token:string,contractId:string,appViewId:string,cursor?:string){
+      const response=await authenticatedRequest<{version:1;items:IndependentIntentRead[];nextCursor:string|null}>(`/api/v1/contracts/${encodeURIComponent(contractId)}/views/${encodeURIComponent(appViewId)}/workflow/state-update/independent${cursor?"?cursor="+encodeURIComponent(cursor):""}`,token);
+      if(response.version!==1||!Array.isArray(response.items)||response.nextCursor!==null&&typeof response.nextCursor!=="string")throw new OpcoApiError("La lectura de intenciones no es verificable. Se conserva tu copia local.","OPERATION_LEDGER_UNVERIFIED",409);
+      return {...response,items:response.items.map(item=>({...item,result:normalizeStateUpdateBatchResult(item.result as StateUpdateApiResult)}))};
     },
     getHealth() {
       return request<unknown>("/api/v1/health", {
@@ -2473,6 +2501,7 @@ function normalizeStateUpdateBatchResponse(response: StateUpdateApiResponse, sub
 
 function serializeStateUpdateRequest(input: StateUpdateRequest) {
   return {
+    ...(input.independentOperation?{independentOperation:input.independentOperation}:{}),
     ...attendanceRepetitionMetadata({...input,repetitionPolicy:input.repetitionPolicy==="ONE_PER_DAY"?undefined:input.repetitionPolicy}),
     ...workflowWriteMetadata(input),
     ...stateUpdateScheduleRequest(input),
@@ -2507,8 +2536,12 @@ function normalizeStateUpdateBatchResult(result: StateUpdateApiResult, submitted
     }));
 
   return {
+    ...(result.operationReceipt?{operationReceipt:result.operationReceipt}:{}),
+    ...(result.conflictReason?{conflictReason:result.conflictReason}:{}),
     existing: {
       ...stateUpdateScheduleMetadata(result.existing),
+      ...(result.existing.captureTime?{captureTime:result.existing.captureTime}:{}),
+      ...(result.existing.eventOccurredAt?{eventOccurredAt:result.existing.eventOccurredAt}:{}),
       extraValuesFormat: result.existing.extraValuesFormat,
       extraValues: result.existing.extraValues ?? objectFromConflictExtraValues(extraDifferences, "remoteValue"),
       recordId: result.existing.recordId,

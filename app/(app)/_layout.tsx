@@ -196,6 +196,8 @@ export default function AppLayout() {
   const isAnyPendingWorkSyncing = (isPendingWorkSyncing && isStateUpdateActivityActive) || recordsSyncSummary.syncingCount > 0;
   const appVersion = useAppVersion({ open: isUserMenuOpen || isDiagnosticsOpen,
     scope: JSON.stringify([ownerKey, selectedContractId, api.getAuthSessionGeneration()]),
+    automaticEnabled: Boolean(ownerKey),
+    automaticSafe: pathname === '/' && !isUserMenuOpen && !isDiagnosticsOpen && !isSyncErrorModalOpen && !isAuthSessionRestoring && !isOfflinePreparationRunning && !isOfflinePreparationChecking && !isOperationalCoreReadinessChecking,
     writesActive: isPendingWorkSyncing || isAnyPendingWorkSyncing });
   const appShellFeedbackInput = {
     connectivityStatus,

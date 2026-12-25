@@ -1,3 +1,6 @@
+import { useIndependentIntentionRecovery } from "../../../lib/use-independent-intention-recovery";
+import { IndependentConflictDisclosure, IndependentOperationConflict } from "../../../components/independent-operation-conflict";
+import { operationPolicyKey, isOperationalFact, type IndependentResolutionCommand } from "../../../lib/operation-integrity";
 import { useCaptureSearchFocus } from "./use-capture-search-focus";
 import { revisionCanonical } from "../../../lib/revision-receipts";
 import { attendanceCreationMatchesPending } from "../../../lib/attendance-command-origin";
@@ -329,6 +332,9 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const stateUpdateRefreshKeyRef = useRef(stateUpdateReconnectRefreshKey);
   const supportsObservation = Boolean(appView.config.observationFieldId);
   const isOnline = connectivityStatus === "online";
+  const independentRecoveryError = useIndependentIntentionRecovery({api, store:definitionCache, online:isOnline,
+    ownerKey, token, contractId:selectedContractId, appViewId:appView.id, config:appView.config});
+
   const contextRelations = useAttendanceContextRelations({ appView, authGeneration, api, store: definitionCache, token, ownerKey, contractId: selectedContractId,
     fields: contextFields, values: contextValues, selectedItem, online: isOnline, scope: resolutionScope });
   function attendanceContextValidationErrors(fields: AttendanceContextField[], values: Record<string, string | null>) {
@@ -1874,10 +1880,11 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           throw Error("Esta persona ya tiene una intención pendiente para ese día. Espera su resultado o resuelve su incidencia antes de cambiarla.");
         }
       }
-      if ((!selectedItem.attendance && !entry.targetRecordId && !onlineAttemptsRef.current.get(commandKey)?.uncertain) || entry.operationalDay || entry.captureTime || !isOnline || (entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY") || (entry.targetLocalRecordId && !entry.targetRecordId)) {
+      if ((!selectedItem.attendance && !entry.targetRecordId && !onlineAttemptsRef.current.get(commandKey)?.uncertain) || isOperationalFact(appView.config) || entry.operationalDay || entry.captureTime || !isOnline || (entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY") || (entry.targetLocalRecordId && !entry.targetRecordId)) {
         const extraValues = attendanceEntryExtraValues(entry, appView.config, contextFields);
+        let selectedLocalIntentId:string|undefined;
         let expectedUpdatedAt = entry.targetLocalRecordId && !entry.targetRecordId ? null : entry.expectedUpdatedAt ?? selectedItem.attendance?.updatedAt ?? null;
-        if (calendar && (!entry.repetitionPolicy || entry.repetitionPolicy === "ONE_PER_DAY") && selectedItem.attendance) {
+        if ((calendar || isOperationalFact(appView.config)) && (!entry.repetitionPolicy || entry.repetitionPolicy === "ONE_PER_DAY") && selectedItem.attendance) {
           const selected = await definitionCache.getCachedRecord({ ownerKey, contractId: selectedContractId, appViewId: appView.id,
             date: writeDate, entityTypeId: appView.config.targetEntityTypeId, recordId: selectedItem.attendance.recordId });
           if (!isCurrent()) return;
@@ -1886,10 +1893,12 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
             // A local updatedAt is not a server version. Keep the unsent creation's
             // original base, identity and request key rather than turning it into UPDATE.
             expectedUpdatedAt = typeof selected.values.expectedUpdatedAt === "string" ? selected.values.expectedUpdatedAt : null;
+            if(selected.values.independentOperation)selectedLocalIntentId=selected.localId;
           }
         }
 
         const localIntent = await definitionCache.saveStateUpdateLocally({
+          ...(isOperationalFact(appView.config)?{independentOperation:{version:1 as const,kind:expectedUpdatedAt?"UPDATE" as const:"CREATE" as const,policyKey:operationPolicyKey(appView.config)}}:{}),
           ...workflowWriteMetadata(capturedEntry),
           ...(entry.operationalDay ? {operationalDay:entry.operationalDay} : {}),
           ...(entry.captureTime ? {captureTime:entry.captureTime} : {}),
@@ -1898,6 +1907,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           ...(entry.repetitionAcknowledged ? {repetitionAcknowledged:true} : {}),
           ...(entry.targetRecordId ? {targetRecordId:entry.targetRecordId} : {}),
           ...(entry.targetLocalRecordId ? {targetLocalRecordId:entry.targetLocalRecordId} : {}),
+          ...(selectedLocalIntentId?{targetLocalRecordId:selectedLocalIntentId,editLocalIntent:true as const}:{}),
           appViewId: appView.id,
           contractId: selectedContractId,
           date: writeDate,
@@ -2012,6 +2022,20 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     setConfirmationError(null);
     setConflict(null);
     setError(null);
+  }
+
+  async function handleIndependentDecision(record: CachedAttendanceRecord, action: IndependentResolutionCommand["action"]) {
+    if (!ownerKey || !selectedContractId || !definitionCache.queueIndependentResolution) throw new Error("La resolución no está disponible.");
+    const generation=api.getAuthSessionGeneration(),selectedScope=resolutionScope;
+    await definitionCache.queueIndependentResolution({
+      ownerKey, contractId: selectedContractId, appViewId: appView.id,
+      targetEntityTypeId: appView.config.targetEntityTypeId, localRecordId: record.localRecordId,
+      subjectRecordId: record.person.id, date: record.date, conflictIdentity: record.conflictIdentity ?? "", action,
+    });
+    if(!api.isAuthSessionCurrent(generation)||resolutionScopeRef.current!==selectedScope||!resolutionMountedRef.current)return;
+    // The durable decision uses the shared background engine. Never clear or lock a new capture.
+    if (isOnline) void syncPendingRecords().catch(() => undefined);
+    void refreshRecordsSyncSummary().catch(() => undefined);
   }
 
   async function handleUseLocalConflictChange(record: CachedAttendanceRecord) {
@@ -2217,11 +2241,29 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         <Text style={styles.meta}>{calendar.timeZone}</Text>
       </View> : null}
 
+      {independentRecoveryError ? <Text style={styles.statusMeta}>{independentRecoveryError}</Text> : null}
       {localConflicts.length > 0 ? (
+        <IndependentConflictDisclosure defer={localConflicts.some(record=>record.independentOperation?.kind==="CREATE")} count={localConflicts.length} scope={resolutionScope}>
         <View style={styles.latestBlock}>
           <Text style={styles.sectionTitle}>Conflictos por resolver</Text>
           {[...localConflicts].sort((a, b) => Number(b.localRecordId === attentionParams.attentionRecordId) - Number(a.localRecordId === attentionParams.attentionRecordId)).map((record) => (
-            <View key={record.localRecordId} style={[styles.latestRow, isDesktop && styles.conflictRow]}>
+            record.independentOperation?.kind === "CREATE" ? <IndependentOperationConflict
+              key={record.localRecordId} subject={record.person.displayName} date={record.date}
+              pendingError={record.syncErrorCode&&record.syncErrorCode!=="CONFLICT"?record.syncErrorMessage:null} otherDecision={record.independentResolutionDisagreement?.action} reviewRequired={record.independentReviewRequired} capturedAt={record.eventOccurredAt} remoteCapturedAt={record.conflictRemoteCaptureTime?.value??record.conflictRemoteEventOccurredAt} remoteUpdatedAt={record.conflictRemoteUpdatedAt}
+              presentation={appView.config.operationIntegrity?.presentation}
+              allowAdditional={appView.config.operationIntegrity?.allowAdditionalResolution === true}
+              onDecision={action => handleIndependentDecision(record, action)}>
+              {contextFields.map(field => {
+                const display = (value: import("../../../lib/opco-api").EntityRecordValue | undefined) => {
+                  if(value === undefined || value === null) return "Sin selección";
+                  if(field.type === "SELECT") return field.options.find(option=>option.optionId===value||option.value===value)?.label ?? "Valor conservado";
+                  return contextRelations.catalogs[field.id]?.options.find(option=>option.id===value)?.displayName ?? (typeof value==="object" && !Array.isArray(value) && "displayName"in value ? String(value.displayName) : "Valor conservado");
+                };
+                return <View key={field.id}><Text>{field.name} · tu captura: {display(record.contextValues?.[field.id])}</Text><Text>{field.name} · registro existente: {display(record.conflictRemoteContextValues?.[field.id])}</Text></View>;
+              })}
+              {record.observation ? <Text>Tu observación: {record.observation}</Text> : null}
+              {record.conflictRemoteObservation ? <Text>Observación existente: {record.conflictRemoteObservation}</Text> : null}
+            </IndependentOperationConflict> : <View key={record.localRecordId} style={[styles.latestRow, isDesktop && styles.conflictRow]}>
               <View style={[styles.personText, isDesktop && { flexDirection: "column", alignItems: "stretch" }]} >
                 <Text style={styles.personName}>{record.person.displayName}</Text>
                 {record.localRecordId === attentionParams.attentionRecordId ? <Text>Conflicto seleccionado</Text> : null}
@@ -2239,6 +2281,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
             </View>
           ))}
         </View>
+        </IndependentConflictDisclosure>
       ) : null}
 
       <View testID="attendance-search" style={{ gap: 8, width: "100%" }}>

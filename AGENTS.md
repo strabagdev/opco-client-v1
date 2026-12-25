@@ -147,3 +147,12 @@ git diff --check
 - Reorder only explicitly reviewed independent SQLite jobs. Unknown operations remain causal fences; never interrupt an active transaction or publish a partial snapshot.
 - Bound interactive overtakes and verify background progress; never improve a benchmark by disabling sync, simulating offline or dropping authorization/conflict/coverage checks.
 - Use the standardized synthetic bank and real first-character acceptance for performance comparisons. Preserve unfavorable samples and disclose incomplete coverage; bounded measurements do not authorize publication.
+
+## Independent operational intentions — permanent integrity rule
+
+- Equal content never proves the identity of independent intentions. Operational facts retain their original command, author, capture time and own receipt.
+- Distinguish configurable STATE convergence from FACT recording; old configurations default to STATE. Never hardcode business labels or entity IDs in the engine.
+- Conflict decisions must be explicit, durable, idempotent and auditable. An exception is linked to an owned, centrally received conflict and never overwrites the original business record.
+- Reuse shared SQLite, outbox, sync, recovery and conflict surfaces. Do not introduce parallel queues or incident inboxes.
+- New guarantees must preserve local interaction after durable commit; no extra remote checks on the normal capture critical path without demonstrated necessity.
+- Capability loss retains intentions and decisions. Never retry FACT through a legacy endpoint, regenerate an idempotency key or confirm from another intention's equal snapshot.

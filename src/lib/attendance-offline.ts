@@ -21,6 +21,15 @@ import { CachedStateUpdateRecord } from "./state-update-offline";
 export type AttendanceSyncStatus = "synced" | "pending" | "syncing" | "failed" | "conflict";
 
 export type CachedAttendanceRecord = AttendanceRepetitionCommand & WorkflowWriteMetadata & {
+  independentOperation?: CachedStateUpdateRecord["independentOperation"];
+  independentResolution?: CachedStateUpdateRecord["independentResolution"];
+  independentConflict?: CachedStateUpdateRecord["independentConflict"];
+  independentReviewRequired?:boolean;
+  independentResolutionDisagreement?:CachedStateUpdateRecord["independentResolutionDisagreement"];
+  conflictRemoteCaptureTime?: CachedStateUpdateRecord["conflictRemoteCaptureTime"];
+  conflictRemoteEventOccurredAt?:string;
+  conflictRemoteContextValues?: Record<string, EntityRecordValue>;
+  conflictRemoteObservation?: string | null;
   conflictIdentity?: string;
   attempts?: number;
   conflictRemoteStatusLabel?: string | null;
@@ -144,6 +153,15 @@ export function stateUpdateConflictToAttendanceRecord(
 
   return {
     ...attendanceRepetitionMetadata(record),
+    independentOperation: record.independentOperation,
+    independentResolution: record.independentResolution,
+    independentConflict: record.independentConflict,
+    independentReviewRequired: record.independentReviewRequired,
+    independentResolutionDisagreement: record.independentResolutionDisagreement,
+    conflictRemoteCaptureTime: record.conflictRemoteCaptureTime,
+    conflictRemoteEventOccurredAt: record.conflictRemoteEventOccurredAt,
+    conflictRemoteContextValues: record.conflictRemoteExtraValues && Object.fromEntries(Object.entries(record.conflictRemoteExtraValues).map(([fieldId,value])=>[fieldId,readAttendanceContextValue(contextFields?.find(field=>field.id===fieldId),value)??null])),
+    conflictRemoteObservation: readObservation(record.conflictRemoteExtraValues,observationFieldId),
     conflictIdentity: record.conflictIdentity,
     attempts: record.attempts,
     conflictRemoteStatusLabel: remoteStatus?.label ?? null,

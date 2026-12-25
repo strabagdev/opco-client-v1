@@ -1,3 +1,6 @@
+import { useIndependentIntentionRecovery } from "../../../lib/use-independent-intention-recovery";
+import { IndependentConflictDisclosure, IndependentOperationConflict } from "../../../components/independent-operation-conflict";
+import { operationPolicyKey, isOperationalFact, type IndependentResolutionCommand } from "../../../lib/operation-integrity";
 import { ExperienceHeading } from "../../../components/shell-experience-heading";
 import { actionSurface } from "../../../theme/operational-presentation";
 import { metrics, type ThemeColors } from "../../../theme/tokens";
@@ -224,6 +227,9 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
   }, []);
   const stateUpdateRefreshKeyRef = useRef(stateUpdateReconnectRefreshKey);
   const isOnline = connectivityStatus === "online";
+  const independentRecoveryError = useIndependentIntentionRecovery({api, store:definitionCache, online:isOnline,
+    ownerKey, token, contractId:selectedContractId, appViewId:appView.id, config:appView.config});
+
   const visibleResponse = response && response.appView.id === appView.id && (!compositeMode || (contextReady && compositeIdentityKey(response.identityContext) === identityKey)) && (!response.date || normalizeStateUpdateLogicalDate(response.date) === date) ? response : null;
   const relationCatalogs = useExtraRelations({ appView, authGeneration:api.getAuthSessionGeneration(), api, store: definitionCache, token, ownerKey, contractId: selectedContractId,
     fields: visibleResponse?.extraFields ?? [], online: isOnline, scope: resolutionScope });
@@ -920,12 +926,15 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     setResolutionFeedback(null);
 
     try {
-      if (!isOnline || compositeMode) {
+      const knownFact = isOperationalFact(appView.config) || Boolean(ownerKey && await definitionCache.hasIndependentPolicyFence?.({ownerKey,contractId:selectedContractId,appViewId:appView.id,targetEntityTypeId:response.targetEntityType.id}));
+      if (!isOnline || compositeMode || knownFact) {
         if (!ownerKey) {
           return;
         }
 
         const localRecord = await definitionCache.saveStateUpdateLocally({
+          ...(isOperationalFact(appView.config)?{independentOperation:{version:1 as const,kind:expectedUpdatedAt?"UPDATE" as const:"CREATE" as const,policyKey:operationPolicyKey(appView.config)}}:{}),
+          ...(knownFact&&selectedItem.current?.localExpectedUpdatedAt===null?{targetLocalRecordId:selectedItem.current.recordId,editLocalIntent:true as const}:{}),
           ...selectedSchedule,
       ...workflowWriteMetadata(entry),
           appViewId: appView.id,
@@ -958,6 +967,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         clearVisibleError();
         clearEditor();
         await refreshRecordsSyncSummary();
+        if (knownFact && !compositeMode && isOnline) void syncPendingRecords().catch(() => undefined);
         if (compositeMode && isOnline) {
           await syncPendingRecords();
           await loadWorkflow({ operation: "refresh", subjectRecordId: localRecord.subject.id });
@@ -1096,6 +1106,20 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     setError(null);
     setSuccessMessage(null);
     setResolutionFeedback(null);
+  }
+
+  async function handleIndependentDecision(record: CachedStateUpdateRecord, action: IndependentResolutionCommand["action"]) {
+    if (!ownerKey || !selectedContractId || !definitionCache.queueIndependentResolution) throw new Error("La resolución no está disponible.");
+    const generation=api.getAuthSessionGeneration(),selectedScope=resolutionScope;
+    await definitionCache.queueIndependentResolution({
+      ownerKey, contractId: selectedContractId, appViewId: appView.id,
+      targetEntityTypeId: appView.config.targetEntityTypeId, localRecordId: record.localRecordId,
+      subjectRecordId: record.subject.id, date: record.date, conflictIdentity: record.conflictIdentity ?? "", action,
+    });
+    if(!api.isAuthSessionCurrent(generation)||resolutionScopeRef.current!==selectedScope||!resolutionMountedRef.current)return;
+    // The durable decision uses the shared background engine. Never clear or lock a new capture.
+    if (isOnline) void syncPendingRecords().catch(() => undefined);
+    void refreshRecordsSyncSummary().catch(() => undefined);
   }
 
   async function handleUseLocalConflictChange(record: CachedStateUpdateRecord) {
@@ -1298,15 +1322,21 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         </Text>
       ) : null}
 
+      {independentRecoveryError ? <Text style={styles.offline}>{independentRecoveryError}</Text> : null}
       {durableConflicts.length > 0 && visibleResponse ? (
+        <IndependentConflictDisclosure defer={durableConflicts.some(record=>record.independentOperation?.kind==="CREATE")} count={durableConflicts.length} scope={resolutionScope}>
         <DurableConflictList
           conflicts={[...durableConflicts].sort((a, b) => Number(b.localRecordId === attentionParams.attentionRecordId) - Number(a.localRecordId === attentionParams.attentionRecordId))}
           extraFields={presentationExtraFields}
           fields={visibleResponse.stateFields}
           isSaving={isSaving}
+          presentation={appView.config.operationIntegrity?.presentation}
+          allowAdditional={appView.config.operationIntegrity?.allowAdditionalResolution === true}
+          onIndependentDecision={handleIndependentDecision}
           onUseLocal={openDurableConflict}
           onUseRemote={(record) => void handleUseRemoteConflictChange(record)}
         />
+        </IndependentConflictDisclosure>
       ) : null}
 
       {compositeMode ? <FormLayout><View style={styles.contextPanel}>
@@ -1685,7 +1715,11 @@ function DurableConflictList({
   isSaving,
   onUseLocal,
   onUseRemote,
+  presentation, allowAdditional, onIndependentDecision,
 }: {
+  presentation?: import("../../../lib/operation-integrity").OperationIntegrity["presentation"];
+  allowAdditional: boolean;
+  onIndependentDecision(record: CachedStateUpdateRecord, action: IndependentResolutionCommand["action"]): Promise<void>;
   conflicts: CachedStateUpdateRecord[];
   extraFields: EntityDefinition["fields"];
   fields: StateUpdateField[];
@@ -1700,6 +1734,14 @@ function DurableConflictList({
       {conflicts.map((record) => {
         const rows = buildStateUpdateConflictRows(stateUpdateDurableConflictState(record), fields, extraFields);
 
+        if (record.independentOperation?.kind === "CREATE") return <IndependentOperationConflict
+          key={record.localRecordId} subject={record.subject.displayName} date={record.date}
+          pendingError={record.syncErrorCode&&record.syncErrorCode!=="CONFLICT"?record.syncErrorMessage:null} otherDecision={record.independentResolutionDisagreement?.action} reviewRequired={record.independentReviewRequired} capturedAt={record.eventOccurredAt} remoteCapturedAt={record.conflictRemoteCaptureTime?.value??record.conflictRemoteEventOccurredAt} remoteUpdatedAt={record.conflictRemoteUpdatedAt}
+          presentation={presentation} allowAdditional={allowAdditional}
+          onDecision={action => onIndependentDecision(record, action)}>
+          <StateUpdateConflictValues rows={rows} fields={fields} extraFields={extraFields}
+            serverFormat={record.conflictRemoteExtraValuesFormat} localFormat={record.extraValuesFormat} persisted />
+        </IndependentOperationConflict>;
         return (
           <View key={record.localRecordId} style={styles.conflictListRow}>
             <Text style={styles.subjectName}>{record.subject.displayName}</Text>

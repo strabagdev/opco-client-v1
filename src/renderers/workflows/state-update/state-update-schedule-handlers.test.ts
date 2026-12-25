@@ -4,6 +4,7 @@ import ts from "typescript";
 import { expect, it, vi } from "vitest";
 import { captureWorkflowWriteCommand, workflowWriteMetadata } from "../../../lib/workflow-write-contract";
 import { stateUpdateScheduleMetadata, stateUpdateSchedulesEqual, scheduleForStateUpdateEdit } from "../../../lib/state-update-schedule";
+import {isOperationalFact,operationPolicyKey} from "../../../lib/operation-integrity";
 import { compositeConfirmationKey } from "../../../lib/state-update-identity";
 
 const source = ts.createSourceFile("StateUpdateWorkflow.tsx", readFileSync(`${process.cwd()}/src/renderers/workflows/state-update/StateUpdateWorkflow.tsx`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -45,7 +46,7 @@ it("a revision change invalidates the shown confirmation without authorizing ano
 
 it("editing an unsent scheduled create uses its durable null base rather than the cache timestamp", async () => {
   const context = {
-    captureWorkflowWriteCommand, workflowWriteMetadata, writeContractRequirementRef:{current:{required:false}}, conflict:null,
+    isOperationalFact, operationPolicyKey, captureWorkflowWriteCommand, workflowWriteMetadata, writeContractRequirementRef:{current:{required:false}}, conflict:null,
     response: { stateFields: [], extraFields: [], historyMode: "update-current", uniqueness: "subject-date-fields", targetEntityType: { id: "target" } },
     selectedItem: { subject: { id: "subject", displayName: "Synthetic" }, current: { recordId: "local", updatedAt: "local-cache-time", localExpectedUpdatedAt: null, stateValues: [], schedule } },
     selectedContractId: "contract", ownerKey: "owner", appView: { id: "view", name: "Synthetic", config: {} }, isSaving: false, contextReady: true,

@@ -1398,9 +1398,11 @@ describe("local database singleton", () => {
       expect.stringContaining("entity_records.sync_status IN ('pending_create', 'pending_update', 'syncing')"),
       "org_1:user_1",
       "STATE_UPDATE",
+      "STATE_UPDATE_INDEPENDENT",
     );
     expect(db.getAllAsync).not.toHaveBeenCalledWith(
       expect.stringContaining("entity_records.sync_status IN ('pending_create', 'pending_update', 'syncing', 'failed')"),
+      expect.anything(),
       expect.anything(),
       expect.anything(),
     );

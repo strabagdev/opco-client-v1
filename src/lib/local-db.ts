@@ -1,4 +1,6 @@
 import {createSQLiteWorkQueue,sqliteWorkPriority} from "./sqlite-work-queue";
+
+import {preserveKnownFact,isOperationalFact,independentPolicyFenceKey,independentOriginalMatchesPayload,type OperationIntegrity,type IndependentResolutionCommand,type IndependentResolutionReceipt,type IndependentIntentRead} from "./operation-integrity";
 import type { RecordCreateAcknowledgement } from "./record-create-evidence";
 import { assertRecordsSnapshotProof } from "./records-refresh-proof";
 import { integerReplacementFields, integerResolutionFingerprint, resolvedIntegerValues, requireIntegerResolution, originalIntegerResolutionCommand, type IntegerResolutionSnapshot } from "./integer-replacement-resolution";
@@ -53,6 +55,8 @@ import {
   AttendanceDaySnapshotHydration,
   AttendanceDaySnapshotScope,
   STATE_UPDATE_OPERATION,
+  INDEPENDENT_STATE_UPDATE_OPERATION,
+  isStateUpdateOperation,
   StateUpdateSyncDiagnosticsTelemetry,
   StateUpdateOutboxDiagnostics,
   StateUpdateOfflineStore,
@@ -195,6 +199,7 @@ type LocalDatabaseGlobalState = {
   coordinatorWaiting: SQLiteCoordinatorOperationDiagnostics[];
   connectionOperationPromise: Promise<void> | null;
   workQueue?: ReturnType<typeof createSQLiteWorkQueue>;
+  coordinatorIdleListeners?: Set<() => void>;
   closePromise: Promise<void> | null;
   database: SQLite.SQLiteDatabase | null;
   databasePromise: Promise<CoordinatedDatabase> | null;
@@ -363,6 +368,10 @@ export function getLocalDatabase(): LocalDatabase {
     resolveStateUpdateConflictWithLocal,
     getAttendanceDailyRecords,
     saveStateUpdateLocally,
+    queueIndependentResolution,
+    restoreIndependentOperations,
+    hasIndependentPolicyFence,
+    completeIndependentResolution,
     getStateUpdateLocalCancellation,
     cancelNeverDispatchedStateUpdate,
     searchStateUpdateSubjects,
@@ -762,6 +771,13 @@ function enqueueDatabaseOperation<T>(
   void drained.finally(() => {
     if (state.connectionOperationPromise === drained) {
       state.connectionOperationPromise = null;
+      // Drain completion is outside the SQL critical section. A subsequent
+      // admission supersedes this drain and must prevent a premature idle signal.
+      if (!state.coordinatorActive && state.coordinatorWaiting.length === 0) {
+        for (const listener of [...(state.coordinatorIdleListeners ?? [])]) {
+          try { listener(); } catch { /* observers cannot break SQLite progress */ }
+        }
+      }
     }
   });
   return result;
@@ -1005,6 +1021,15 @@ export function __getLocalDatabaseDebugStateForTests() {
 
 export function getLocalDatabaseStorageState() {
   return getLocalDatabaseGlobalState().storageState;
+}
+
+/** One notification per completed drain, including failed SQL. No polling and
+ * no callback inside a transaction. Retained singleton state supports Fast Refresh. */
+export function subscribeSQLiteCoordinatorIdle(listener: () => void) {
+  const state = getLocalDatabaseGlobalState();
+  const listeners = state.coordinatorIdleListeners ??= new Set();
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 }
 
 export function subscribeLocalDatabaseStorageState(listener: () => void) {
@@ -1322,10 +1347,11 @@ async function getAppViews(ownerKey: string, contractId: string): Promise<Cached
     return null;
   }
 
-  return {
-    syncedAt: row.synced_at,
-    views: JSON.parse(row.views_json) as AppView[],
-  };
+  const views=JSON.parse(row.views_json) as AppView[];
+  const prefix="independent_policy_fence:"+JSON.stringify([ownerKey,contractId]).slice(0,-1)+",";
+  const fences=await db.getAllAsync<{value:string}>("SELECT value FROM app_metadata WHERE substr(key,1,?)=?",prefix.length,prefix);
+  const known=fences.map(fence=>JSON.parse(fence.value) as AppView);
+  return {syncedAt:row.synced_at,views:views.map(view=>preserveKnownFact(view,known.find(prior=>prior.id===view.id)))};
 }
 
 async function upsertReportSnapshot({
@@ -1565,8 +1591,15 @@ async function upsertAppViewDefinition({
   workflowKey = null,
 }: UpsertAppViewDefinitionInput) {
   const db = await getDatabase();
-  const normalizedDefinition = normalizePreparedAppViewDefinition(definition);
+  let normalizedDefinition = normalizePreparedAppViewDefinition(definition);
 
+  if(normalizedDefinition.kind==="state-update"){
+    const key=independentPolicyFenceKey(ownerKey,contractId,appViewId);
+    const prior=await db.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",key);
+    if(prior){const view=JSON.parse(prior.value) as AppView;normalizedDefinition={...normalizedDefinition,appView:preserveKnownFact(normalizedDefinition.appView,view)};}
+    if(isOperationalFact(normalizedDefinition.appView.config))await db.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,JSON.stringify(normalizedDefinition.appView));
+    else if(normalizedDefinition.appView.type==="WORKFLOW"&&(normalizedDefinition.appView.config.operationIntegrity as OperationIntegrity|undefined)?.semantics==="STATE")await db.runAsync("DELETE FROM app_metadata WHERE key=?",key);
+  }
   await db.runAsync(
     `
       INSERT INTO app_view_definitions (
@@ -3056,7 +3089,7 @@ async function saveStateUpdateLocallyWithRecordId(
   conflictIdentity?: string,
 ) {
   if(rawInput.targetRecordId && !rawInput.targetLocalRecordId && !resolvedLocalRecordId) throw Error("Selecciona primero la copia local del registro que se va a editar.");
-  if(rawInput.targetLocalRecordId && (!rawInput.repetitionPolicy || rawInput.repetitionPolicy==="ONE_PER_DAY")) throw Error("La edición por registro requiere una política compatible.");
+  if(rawInput.targetLocalRecordId && (!rawInput.repetitionPolicy || rawInput.repetitionPolicy==="ONE_PER_DAY") && !rawInput.editLocalIntent) throw Error("La edición por registro requiere una política compatible.");
   if (rawInput.uniqueness === "subject-date-fields" && (!rawInput.identity || !rawInput.date)) throw new Error("COMPOSITE_CONTEXT_REQUIRED");
   const input = {
     ...rawInput,
@@ -3067,10 +3100,21 @@ async function saveStateUpdateLocallyWithRecordId(
   let localRecordId = resolvedLocalRecordId ?? input.targetLocalRecordId ?? (input.repetitionPolicy && input.repetitionPolicy!=="ONE_PER_DAY" ? `state_update_${encodeURIComponent(input.appViewId)}_${createClientRequestId()}` : createStateUpdateLocalRecordId(input));
   let saved: ReturnType<typeof normalizeStateUpdateRecord> | undefined;
   await db.withTransactionAsync(async (transaction) => {
+    const projectionScope = await stateUpdateV10Scope(transaction, input);
+    const independent=input.independentOperation??projectionScope.independentOperation;
+    if(independent&&!projectionScope.independentFenceKnown){
+      projectionScope.independentOperation=independent;
+      if(JSON.parse(projectionScope.configuration).at(-2)!=="independent-operation-v1")projectionScope.configuration=JSON.stringify([...JSON.parse(projectionScope.configuration),"independent-operation-v1",independent.policyKey]);
+      await transaction.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING",independentPolicyFenceKey(input.ownerKey,input.contractId,input.appViewId),JSON.stringify({id:input.appViewId,type:"WORKFLOW",config:{targetEntityTypeId:input.targetEntityTypeId,operationIntegrity:{version:1,semantics:"FACT"}},independentOperation:{...independent,kind:"CREATE"}}));
+    }
+
+    if(input.editLocalIntent&&!independent)throw Error("La edición local requiere una intención FACT preparada.");
+    if(independent){input.independentOperation={...independent,kind:input.targetLocalRecordId||input.expectedUpdatedAt?"UPDATE":"CREATE"};
+      if(input.independentOperation.kind==="CREATE"&&!resolvedLocalRecordId&&!input.targetLocalRecordId){input.eventOccurredAt??=now;localRecordId=`state_update_${encodeURIComponent(input.appViewId)}_${createClientRequestId()}`;}}
     if (!resolvedLocalRecordId && !input.targetLocalRecordId) {
       const isolated = `state_update_intent_${JSON.stringify([input.ownerKey, input.contractId, input.targetEntityTypeId,
         input.appViewId, input.uniqueness, input.uniqueness === "subject-date" || input.uniqueness === "subject-date-fields" ? input.date ?? null : null,
-        ...(input.identity ? [compositeIdentityKey(input.identity)] : []), input.subjectRecordId, input.historyMode === "append" ? localRecordId : null])}`;
+        ...(input.identity ? [compositeIdentityKey(input.identity)] : []), input.subjectRecordId, input.historyMode === "append" || input.independentOperation?.kind==="CREATE" ? localRecordId : null])}`;
       const readIdentity = (id: string) => transaction.getFirstAsync<EntityRecordRow>("SELECT * FROM entity_records WHERE local_id=?", id);
       const belongs = (r: EntityRecordRow) => {
         const v = JSON.parse(r.values_json);
@@ -3082,14 +3126,15 @@ async function saveStateUpdateLocallyWithRecordId(
       else if (original && !belongs(original)) localRecordId = isolated;
     }
     if (resolvedLocalRecordId) {
-      await readSelectedStateUpdateConflict(transaction, { ...input, localRecordId, conflictIdentity: conflictIdentity ?? "" });
+      const selectedConflict=await readSelectedStateUpdateConflict(transaction, { ...input, localRecordId, conflictIdentity: conflictIdentity ?? "" });
+      if((selectedConflict.operation.payload as OfflineStateUpdatePayload).independentOperation?.kind==="CREATE")throw new Error("Resuelve tu operación independiente confirmando una excepción o un descarte; no sobrescribas el registro original.");
     }
     const selectedLookup = {contractId:input.contractId,entityTypeId:input.targetEntityTypeId,ownerKey:input.ownerKey,recordId:localRecordId};
     let existingRecord = (input.targetLocalRecordId ? await getCachedRecordFromDatabase(transaction, {...selectedLookup,appViewId:input.appViewId,date:input.date}) : null) ?? await getCachedRecordFromDatabase(transaction, selectedLookup);
     if (input.targetLocalRecordId && (!existingRecord || existingRecord.values.appViewId!==input.appViewId || existingRecord.values.subjectRecordId!==input.subjectRecordId || existingRecord.values.date!==input.date || (existingRecord.serverId??undefined)!==input.targetRecordId)) throw Error("El registro seleccionado cambió. No se modificó otro registro.");
     if(input.repetitionPolicy && input.repetitionPolicy!=="ONE_PER_DAY" && !input.targetLocalRecordId && !resolvedLocalRecordId && existingRecord)throw Error("La identidad local ya existe; no se sobrescribió ningún registro.");
-    const projectionScope = await stateUpdateV10Scope(transaction, input);
-    if (!resolvedLocalRecordId && !input.targetLocalRecordId && !input.targetRecordId && input.historyMode === "update-current" && (!existingRecord || existingRecord.syncStatus === "synced")) {
+
+    if (input.independentOperation?.kind!=="CREATE" && !resolvedLocalRecordId && !input.targetLocalRecordId && !input.targetRecordId && input.historyMode === "update-current" && (!existingRecord || existingRecord.syncStatus === "synced")) {
       const remote = await findStateUpdateRecordForSubject({ ...input, subjectRecordId: input.subjectRecordId }, transaction);
       existingRecord = remote;
     }
@@ -3115,7 +3160,7 @@ async function saveStateUpdateLocallyWithRecordId(
               AND contract_id = ?
               AND entity_type_id = ?
               AND local_record_id = ?
-              AND operation = ?
+              AND operation IN (?, 'STATE_UPDATE_INDEPENDENT')
             LIMIT 1
           `,
           input.ownerKey,
@@ -3127,6 +3172,11 @@ async function saveStateUpdateLocallyWithRecordId(
       : null;
     if (input.targetLocalRecordId && !existingRecord?.serverId && existingOperation && existingOperation.attempts>0 && !(existingOperation.last_error_code==="ATTENDANCE_REPEAT_CONFIRMATION_REQUIRED" && input.repetitionAcknowledged===true)) throw Error("El envío de este registro debe resolverse antes de editarlo; se conserva la intención.");
     const pinnedPayload = existingOperation ? parsePendingStateUpdatePayload(existingOperation.payload_json) : null;
+    if(input.editLocalIntent){
+      if(input.expectedUpdatedAt!=null||!input.targetLocalRecordId||!existingRecord||existingRecord.serverId||existingRecord.syncStatus!=="pending_create"||!existingOperation||existingOperation.attempts!==0||(pinnedPayload as Record<string,unknown>|null)?.localDelivery!=="never-dispatched"||pinnedPayload?.independentOperation?.kind!=="CREATE")throw Error("Esta intención ya pudo enviarse. Se conserva sin convertir la edición en otra entrega.");
+      input.independentOperation=pinnedPayload.independentOperation;input.overwrite=false;
+    }
+
     if(input.targetLocalRecordId && input.targetRecordId && pinnedPayload && (input.expectedUpdatedAt??null)!==(pinnedPayload.expectedUpdatedAt??null)) throw Error("La versión base de la edición seleccionada requiere una resolución explícita.");
     const writeMetadata = pinnedWorkflowWriteMetadata(input,pinnedPayload,!!pinnedPayload);
     if (pinnedPayload?.writeCommand && !resolvedLocalRecordId && input.expectedUpdatedAt !== undefined && (input.expectedUpdatedAt ?? null) !== (pinnedPayload.expectedUpdatedAt ?? null)) throw new Error("La versión base de la intención requiere revisión explícita.");
@@ -3162,6 +3212,7 @@ async function saveStateUpdateLocallyWithRecordId(
       assertOperationalCommand(parseOperationalCalendar(calendar),{...input,operationalDay,eventOccurredAt:originalInstant});
     }
     const values: OfflineStateUpdateValues = {
+      ...(input.independentOperation?{independentOperation:input.independentOperation,eventOccurredAt:originalInstant}:{}),
       ...(typeof existingRecord?.values.eventOccurredAt==="string"?{eventOccurredAt:existingRecord.values.eventOccurredAt}:{}),
       ...attendanceRepetitionMetadata(input),
       ...(operationalDay?{operationalDay,eventOccurredAt:originalInstant}:{}),
@@ -3182,6 +3233,7 @@ async function saveStateUpdateLocallyWithRecordId(
       subjectRecordId: input.subjectRecordId,
     };
     const nextPayload: OfflineStateUpdatePayload = {
+      ...(input.independentOperation?{independentOperation:input.independentOperation,eventOccurredAt:originalInstant}:{}),
       ...attendanceRepetitionMetadata(input),
       ...(operationalDay?{operationalDay,eventOccurredAt:originalInstant}:{}),
       ...(capture?{captureTime:asCaptureCommand(capture),eventOccurredAt:originalInstant}:{}),
@@ -3222,7 +3274,7 @@ async function saveStateUpdateLocallyWithRecordId(
     if (resolvedLocalRecordId && !existingOperation) {
       throw new Error("La operacion del conflicto ya no esta disponible.");
     }
-    const clientRequestId = resolveStateUpdateClientRequestId({
+    const clientRequestId = input.editLocalIntent && existingOperation ? existingOperation.client_request_id : resolveStateUpdateClientRequestId({
       existingClientRequestId: resolvedLocalRecordId ? undefined : existingOperation?.client_request_id,
       existingPayload: resolvedLocalRecordId ? null : existingPayload,
       nextPayload,
@@ -3441,18 +3493,18 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
       }
       const receivedDate = eventDate ?? (dated ? undefined : normalizeStateUpdateLogicalDate(input.date));
       // Preserve existing exact snapshot recovery, but never infer an append ACK or resolve a conflict.
-      if ((scope.historyMode ?? "update-current") === "update-current" && scope.uniqueness !== "none" &&
+      if (!scope.independentOperation && (scope.historyMode ?? "update-current") === "update-current" && scope.uniqueness !== "none" &&
           input.items.some(subject => subject.subject.id === item.subject.id && subject.current?.recordId === id)) {
         for (const local of physical.filter(r => ["pending_create", "pending_update", "failed"].includes(r.sync_status))) {
           const values = JSON.parse(local.values_json) as OfflineStateUpdateValues;
-          if ((values.snapshotConfiguration && values.snapshotConfiguration !== scope.configuration) ||
+          if (values.independentOperation || (values.snapshotConfiguration && values.snapshotConfiguration !== scope.configuration) ||
               values.subjectRecordId !== item.subject.id ||
               normalizeStateUpdateLogicalDate(values.date) !== receivedDate ||
               !stateUpdateRemoteItemMatchesPayload(item, { ...values, clientRequestId: values.clientRequestId ?? "", historyMode: "update-current", uniqueness: scope.uniqueness ?? (receivedDate ? "subject-date" : "subject") })) continue;
           const pending = await getStateUpdatePendingOperation(transaction, input.ownerKey, local.local_id);
           if (pending) {
             const payload = pending.payload as OfflineStateUpdatePayload;
-            if (payload.historyMode !== "update-current" || payload.uniqueness === "none" ||
+            if (pending.operation===INDEPENDENT_STATE_UPDATE_OPERATION || payload.independentOperation || payload.historyMode !== "update-current" || payload.uniqueness === "none" ||
                 normalizeStateUpdateLogicalDate(payload.date) !== receivedDate ||
                 (payload.expectedRecordId && payload.expectedRecordId !== id) ||
                 (pending.serverRecordId && pending.serverRecordId !== id) ||
@@ -3592,7 +3644,7 @@ async function listStateUpdateConflicts(input: StateUpdateScope) {
           AND pending_operations.contract_id = entity_records.contract_id
           AND pending_operations.entity_type_id = entity_records.entity_type_id
           AND pending_operations.local_record_id = entity_records.local_id
-          AND operation = 'STATE_UPDATE' LIMIT 1) AS selected_client_request_id
+          AND operation IN ('STATE_UPDATE', 'STATE_UPDATE_INDEPENDENT') LIMIT 1) AS selected_client_request_id
       FROM entity_records
       WHERE owner_key = ?
         AND contract_id = ?
@@ -3616,12 +3668,13 @@ async function listStateUpdateConflicts(input: StateUpdateScope) {
 
 async function getStateUpdateResolutionOutcome(input: StateUpdateScope & { localRecordId: string; clientRequestId: string }) {
   const db = await getDatabase();
-  let outcome: "confirmed" | "pending" | "conflict" | "failed" | "superseded" = "superseded";
+  let outcome: "confirmed" | "pending" | "conflict" | "failed" | "superseded" | "discarded" = "superseded";
   await db.withTransactionAsync(async (transaction) => {
     const record = await getCachedRecordFromDatabase(transaction, {
       ownerKey: input.ownerKey, contractId: input.contractId,
       entityTypeId: input.targetEntityTypeId, recordId: input.localRecordId,
     });
+    if(!record){const key="state_update_independent_resolution:"+JSON.stringify([input.ownerKey,input.contractId,input.appViewId,input.localRecordId,input.clientRequestId]);const row=await transaction.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",key);if(row){const archive=JSON.parse(row.value);if(archive.receipt?.intentRequestId===input.clientRequestId&&archive.receipt?.action==="DISCARD"&&archive.receipt?.result?.result==="DISCARDED"&&normalizeStateUpdateLogicalDate(archive.original?.date)===normalizeStateUpdateLogicalDate(input.date))outcome="discarded";}return;}
     const operation = await getStateUpdatePendingOperation(transaction, input.ownerKey, input.localRecordId);
     const values = record?.values as OfflineStateUpdateValues | undefined;
     if (!record || record.localId !== input.localRecordId || values?.appViewId !== input.appViewId ||
@@ -3793,12 +3846,13 @@ async function listPendingStateUpdateOperations(ownerKey: string) {
       FROM pending_operations
       INNER JOIN entity_records ON entity_records.local_id = pending_operations.local_record_id
       WHERE pending_operations.owner_key = ?
-        AND pending_operations.operation = ?
+        AND pending_operations.operation IN (?, ?)
         AND entity_records.sync_status IN ('pending_create', 'pending_update', 'syncing')
       ORDER BY pending_operations.created_at ASC
     `,
     ownerKey,
     STATE_UPDATE_OPERATION,
+    INDEPENDENT_STATE_UPDATE_OPERATION,
   );
 
   return rows.map(mapPendingOperationRow);
@@ -3823,7 +3877,7 @@ async function getStateUpdateOutboxDiagnostics(ownerKey: string): Promise<StateU
         AND app_view_definitions.contract_id = pending_operations.contract_id
         AND app_view_definitions.app_view_id = json_extract(pending_operations.payload_json, '$.appViewId')
       WHERE pending_operations.owner_key = ?
-        AND pending_operations.operation = ?
+        AND pending_operations.operation IN (?, 'STATE_UPDATE_INDEPENDENT')
       ORDER BY pending_operations.created_at ASC
     `,
     ownerKey,
@@ -3841,7 +3895,7 @@ async function getStateUpdateOutboxDiagnostics(ownerKey: string): Promise<StateU
       FROM entity_records
       LEFT JOIN pending_operations ON pending_operations.owner_key = entity_records.owner_key
         AND pending_operations.local_record_id = entity_records.local_id
-        AND pending_operations.operation = ?
+        AND pending_operations.operation IN (?, 'STATE_UPDATE_INDEPENDENT')
       LEFT JOIN app_view_definitions ON app_view_definitions.owner_key = entity_records.owner_key
         AND app_view_definitions.contract_id = entity_records.contract_id
         AND app_view_definitions.app_view_id = json_extract(entity_records.values_json, '$.appViewId')
@@ -3901,12 +3955,13 @@ async function getStateUpdatePendingOperation(db: SQLite.SQLiteDatabase, ownerKe
     `
       SELECT *
       FROM pending_operations
-      WHERE owner_key = ? AND local_record_id = ? AND operation = ?
+      WHERE owner_key = ? AND local_record_id = ? AND operation IN (?, ?)
       LIMIT 1
     `,
     ownerKey,
     localRecordId,
     STATE_UPDATE_OPERATION,
+    INDEPENDENT_STATE_UPDATE_OPERATION,
   );
 
   return row?.id ? mapPendingOperationRow(row) : null;
@@ -3917,7 +3972,7 @@ async function markStateUpdateOperationSyncing(operationId: string, expectedRequ
   let claimed = false;
   await db.withTransactionAsync(async transaction => {
     const operation = await readPendingOperationInTransaction(transaction, operationId);
-    if (!operation || operation.operation !== STATE_UPDATE_OPERATION ||
+    if (!operation || !isStateUpdateOperation(operation.operation) ||
         (expectedRequestId && operation.clientRequestId !== expectedRequestId) ||
         !Array.isArray((operation.payload as OfflineStateUpdatePayload).stateValues) ||
         !await isCurrentStateUpdateOperation(transaction, operation)) return;
@@ -4115,6 +4170,7 @@ async function completeStateUpdateOperationInTransaction(
 ) {
   if (!await isCurrentStateUpdateOperation(db, operation)) return;
   const payload = operation.payload as OfflineStateUpdatePayload;
+  if(payload.independentOperation && (!result.operationReceipt || result.operationReceipt.version!==1 || result.operationReceipt.clientRequestId!==operation.clientRequestId || result.operationReceipt.outcome!=="ACCEPTED" || result.operationReceipt.policyKey!==payload.independentOperation.policyKey))throw new OpcoApiError("No se pudo acreditar la confirmación de tu operación. La intención se conserva.","OPERATION_PROVENANCE_UNVERIFIED",409);
   if (result.subjectRecordId !== payload.subjectRecordId ||
       (payload.expectedRecordId && result.recordId !== payload.expectedRecordId)) {
     throw new OpcoApiError("Opco devolvio un registro distinto de la intencion seleccionada.", "STATE_UPDATE_RESULT_IDENTITY_MISMATCH", 422);
@@ -4126,6 +4182,8 @@ async function completeStateUpdateOperationInTransaction(
     throw new StateUpdateScheduleReviewError();
   }
   const values: OfflineStateUpdateValues = {
+    ...(payload.independentOperation?{independentOperation:payload.independentOperation}:{}),
+    ...(result.operationReceipt?{operationReceipt:result.operationReceipt}:{}),
     ...attendanceRepetitionMetadata(payload),
     ...workflowWriteMetadata(payload),
     ...sentSchedule,
@@ -4172,7 +4230,7 @@ async function persistStateUpdateReceipt(db: SQLite.SQLiteDatabase, operation: P
     __opcoStateUpdateRemote: stateUpdateRemoteBinding(remoteId), snapshotConfiguration: scope.configuration,
     snapshotDateFieldId: scope.dateFieldId, snapshotEventDate: normalizeStateUpdateLogicalDate(typeof fieldDate === "string" ? fieldDate : undefined) ?? null };
   const now = new Date().toISOString();
-  await db.runAsync("DELETE FROM pending_operations WHERE id=? AND client_request_id=? AND operation=?", operation.id, operation.clientRequestId, STATE_UPDATE_OPERATION);
+  await db.runAsync("DELETE FROM pending_operations WHERE id=? AND client_request_id=? AND operation=?", operation.id, operation.clientRequestId, operation.operation);
   await db.runAsync(`UPDATE entity_records SET values_json=?, server_id=?, display_name=?, remote_updated_at=?,
     cached_at=?,sync_status='synced',sync_error_code=NULL,sync_error_message=NULL,
     conflict_remote_values_json=NULL,conflict_remote_display_name=NULL,conflict_remote_updated_at=NULL WHERE local_id=?`,
@@ -4358,6 +4416,11 @@ async function markStateUpdateOperationConflict(
   const now = new Date().toISOString();
   const payload = operation.payload as OfflineStateUpdatePayload;
   const remoteValues: OfflineStateUpdateValues = {
+    ...(result.operationReceipt?{independentConflict:result.operationReceipt}:{}),
+    ...(result.resolutionReviewRequired?{independentReviewRequired:true}:{}),
+    ...(result.independentResolutionDisagreement?{independentResolutionDisagreement:result.independentResolutionDisagreement}:{}),
+    ...(result.existing.captureTime?{captureTime:result.existing.captureTime}:{}),
+    ...(result.existing.eventOccurredAt?{eventOccurredAt:result.existing.eventOccurredAt}:{}),
     ...stateUpdateScheduleMetadata(result.existing),
     remoteRecordId: result.existing.recordId,
     identity: payload.identity,
@@ -4411,6 +4474,7 @@ async function discardStateUpdateLocalChange(input: DiscardStateUpdateConflictIn
   const db = await getDatabase();
   await db.withTransactionAsync(async (transaction) => {
     const { existing, operation } = await readSelectedStateUpdateConflict(transaction, input);
+    if((operation.payload as OfflineStateUpdatePayload).independentOperation?.kind==="CREATE")throw new Error("Confirma el descarte de tu intención mediante la resolución; el registro original se conserva.");
 
     const conflictValues = existing.conflictRemoteValues as Record<string, EntityRecordValue> | null;
     if (Object.keys(stateUpdateScheduleMetadata(operation.payload)).length && !Object.keys(stateUpdateScheduleMetadata(conflictValues)).length) {
@@ -4418,7 +4482,7 @@ async function discardStateUpdateLocalChange(input: DiscardStateUpdateConflictIn
     }
 
     await transaction.runAsync(
-      `DELETE FROM pending_operations WHERE id = ? AND client_request_id = ? AND operation = ?`,
+      `DELETE FROM pending_operations WHERE id = ? AND client_request_id = ? AND operation IN (?, 'STATE_UPDATE_INDEPENDENT')`,
       operation.id, operation.clientRequestId, STATE_UPDATE_OPERATION,
     );
 
@@ -5053,7 +5117,7 @@ async function upsertStateUpdatePendingOperation(db: SQLite.SQLiteDatabase, {
     `,
     id,
     clientRequestId,
-    STATE_UPDATE_OPERATION,
+    payload.independentOperation ? INDEPENDENT_STATE_UPDATE_OPERATION : STATE_UPDATE_OPERATION,
     input.ownerKey,
     input.contractId,
     input.targetEntityTypeId,
@@ -5101,10 +5165,10 @@ async function setOperationError(
   details?: unknown,
   httpStatus?: number | null,
 ) {
-  if (operation.operation === STATE_UPDATE_OPERATION && !await isCurrentStateUpdateOperation(db, operation)) return;
+  if (isStateUpdateOperation(operation.operation) && !await isCurrentStateUpdateOperation(db, operation)) return;
   let payload = operation.payload;
 
-  if (operation.operation !== STATE_UPDATE_OPERATION) {
+  if (!isStateUpdateOperation(operation.operation)) {
     const currentOperation = await readPendingOperationInTransaction(
       db,
       operation.id,
@@ -5141,7 +5205,7 @@ async function setOperationError(
   // Retired authentication is not a new backend rejection. Keep the exact durable
   // command (including any frozen update) and record this reason in existing columns.
   const payloadJson = code === "AUTH_SESSION_CHANGED" ? null :
-    operation.operation === STATE_UPDATE_OPERATION ||
+    isStateUpdateOperation(operation.operation) ||
     operation.operation === "CREATE" ||
     operation.operation === "UPDATE"
       ? JSON.stringify({
@@ -5190,7 +5254,7 @@ async function isCurrentStateUpdateOperation(db: SQLite.SQLiteDatabase, operatio
   return Boolean(row && row.owner_key === operation.ownerKey && row.contract_id === operation.contractId &&
     row.entity_type_id === operation.entityTypeId && values?.appViewId === payload.appViewId && values.subjectRecordId === payload.subjectRecordId &&
     (!values.clientRequestId || values.clientRequestId === operation.clientRequestId) &&
-    current && current.operation === STATE_UPDATE_OPERATION && current.ownerKey === operation.ownerKey &&
+    current && isStateUpdateOperation(current.operation) && current.ownerKey === operation.ownerKey &&
     current.contractId === operation.contractId && current.entityTypeId === operation.entityTypeId &&
     current.localRecordId === operation.localRecordId && current.clientRequestId === operation.clientRequestId &&
     stateUpdateIntentsEqual(current.payload as OfflineStateUpdatePayload, operation.payload as OfflineStateUpdatePayload));
@@ -5558,9 +5622,9 @@ function mapStateUpdateOutboxDiagnosticsRow(row: StateUpdateOutboxDiagnosticsRow
     lastHttpStatus: normalizeHttpStatus((payload as OfflineStateUpdatePayload).lastErrorHttpStatus),
     operationType: row.operation,
     payloadSchema: getDiagnosticPayloadSchema(payload),
-    manualRetryToken: syncStatus === "failed" && row.operation === STATE_UPDATE_OPERATION ? stateUpdateManualRetryToken(row.id) : null,
-    manualRetryable: syncStatus === "failed" && row.operation === STATE_UPDATE_OPERATION,
-    retryable: row.operation === STATE_UPDATE_OPERATION && isStateUpdateAutoSyncStatus(syncStatus),
+    manualRetryToken: syncStatus === "failed" && isStateUpdateOperation(row.operation) ? stateUpdateManualRetryToken(row.id) : null,
+    manualRetryable: syncStatus === "failed" && isStateUpdateOperation(row.operation),
+    retryable: isStateUpdateOperation(row.operation) && isStateUpdateAutoSyncStatus(syncStatus),
     retryCount: row.attempts,
     stateValuesCount: selectedStateValues.length,
     subjectFingerprint: fingerprintDiagnosticValue(getDiagnosticSubjectRecordId(payload)),
@@ -7048,4 +7112,128 @@ async function applyAttendanceCatalog(update:AttendanceCatalogUpdate):Promise<At
   if(!result)throw Error("CATALOG_COMMIT_UNAVAILABLE");
   notifyLocalDatabaseCacheChangeListeners({kind:"coverage",ownerKey:scope.ownerKey,contractId:scope.contractId});
   return result;
+}
+
+/** A durable decision in the same outbox. Original identity and payload values never change. */
+async function queueIndependentResolution(input:DiscardStateUpdateConflictInput & {action:IndependentResolutionCommand["action"]}){
+ const db=await getDatabase();await db.withTransactionAsync(async tx=>{
+  const {existing,operation}=await readSelectedStateUpdateConflict(tx,input);const payload=operation.payload as OfflineStateUpdatePayload;
+  const remote=existing.conflictRemoteValues as OfflineStateUpdateValues|undefined,proof=remote?.independentConflict;
+  if(!payload.independentOperation||payload.independentOperation.kind!=="CREATE"||proof?.version!==1||proof.clientRequestId!==operation.clientRequestId||proof.outcome!=="CONFLICT"||proof.policyKey!==payload.independentOperation.policyKey||!remote?.remoteRecordId||!existing.conflictRemoteUpdatedAt)throw new Error("No se pudo acreditar esta intención independiente. Se conserva para revisión.");
+  const decision:IndependentResolutionCommand={version:1,clientRequestId:operation.clientRequestId,action:input.action,expectedRecordId:remote.remoteRecordId,expectedUpdatedAt:existing.conflictRemoteUpdatedAt,policyKey:proof.policyKey};
+  if(payload.independentResolution&&JSON.stringify(payload.independentResolution)!==JSON.stringify(decision))await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING","state_update_resolution_attempt:"+JSON.stringify([input.ownerKey,input.contractId,input.appViewId,operation.clientRequestId,payload.independentResolution.expectedUpdatedAt,payload.independentResolution.action]),JSON.stringify({decision:payload.independentResolution,replacedAfterExplicitReviewAt:new Date().toISOString()}));
+  const next={...payload,independentResolution:decision},values={...existing.values,independentResolution:decision};
+  await tx.runAsync("UPDATE pending_operations SET payload_json=?,updated_at=?,last_error_code=NULL,last_error_message=NULL WHERE id=? AND client_request_id=?",JSON.stringify(next),new Date().toISOString(),operation.id,operation.clientRequestId);
+  await tx.runAsync("UPDATE entity_records SET values_json=?,sync_status='pending_create',sync_error_code=NULL,sync_error_message=NULL WHERE local_id=?",JSON.stringify(values),existing.localId);
+ },"transaction:independent-resolution-save");notifyLocalDatabaseCacheChangeListeners({kind:"sync",ownerKey:input.ownerKey,contractId:input.contractId});
+}
+async function completeIndependentResolution(operation:PendingOperation,receipt:IndependentResolutionReceipt){
+ const db=await getDatabase();await db.withTransactionAsync(async tx=>{
+  await completeIndependentResolutionInTransaction(tx,operation,receipt,false);
+ },"transaction:independent-resolution-complete");
+ notifyLocalDatabaseCacheChangeListeners({kind:"sync",ownerKey:operation.ownerKey,contractId:operation.contractId});
+}
+async function completeIndependentResolutionInTransaction(tx:SQLite.SQLiteDatabase,operation:PendingOperation,receipt:IndependentResolutionReceipt,centrallyRecovered:boolean){
+ if(!await isCurrentStateUpdateOperation(tx,operation))return;
+ const payload=operation.payload as OfflineStateUpdatePayload,proposal=payload.independentResolution;
+ if(!payload.independentOperation||receipt.version!==1||receipt.intentRequestId!==operation.clientRequestId||
+    (!centrallyRecovered&&(!proposal||receipt.action!==proposal.action||receipt.originalRecordId!==proposal.expectedRecordId))||
+    receipt.appView.id!==payload.appViewId||receipt.result.subjectRecordId!==payload.subjectRecordId||
+    !receipt.resolverUserId||!Number.isFinite(Date.parse(receipt.resolvedAt)))throw new Error("La resolución no corresponde a tu intención. El pendiente se conserva.");
+ const archiveKey="state_update_independent_resolution:"+JSON.stringify([operation.ownerKey,operation.contractId,payload.appViewId,operation.localRecordId,operation.clientRequestId]);
+ await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",archiveKey,JSON.stringify({version:1,original:payload,receipt}));
+ if(centrallyRecovered&&proposal&&proposal.action!==receipt.action){
+  const message="Esta intención ya fue resuelta en otra sesión. Tu decisión distinta sigue conservada y no se aplicó.";
+  await tx.runAsync("UPDATE pending_operations SET last_error_code='CONFLICT',last_error_message=? WHERE id=? AND client_request_id=?",message,operation.id,operation.clientRequestId);
+  await tx.runAsync("UPDATE entity_records SET sync_status='conflict',sync_error_code='CONFLICT',sync_error_message=?,conflict_remote_values_json=json_set(COALESCE(conflict_remote_values_json,'{}'),'$.independentResolutionDisagreement',json(?)) WHERE local_id=?",message,JSON.stringify(receipt),operation.localRecordId);
+  return;
+ }
+ if(receipt.action==="DISCARD"){
+  if(receipt.result.result!=="DISCARDED")throw new Error("No se acreditó el descarte.");
+  await tx.runAsync("DELETE FROM pending_operations WHERE id=? AND client_request_id=?",operation.id,operation.clientRequestId);
+  await tx.runAsync("DELETE FROM entity_records WHERE local_id=? AND owner_key=? AND contract_id=?",operation.localRecordId,operation.ownerKey,operation.contractId);
+ }else{
+  if(receipt.action!=="CONFIRM_ADDITIONAL"||receipt.result.result!=="CREATED")throw new Error("No se acreditó la operación adicional.");
+  await completeStateUpdateOperationInTransaction(tx,operation,receipt.result);
+ }
+}
+
+/** Rehydrate owned, centrally sealed conflicts into the existing outbox, never replay a new CREATE. */
+async function restoreIndependentOperations(input: {ownerKey:string;contractId:string;appViewId:string;targetEntityTypeId:string;items:IndependentIntentRead[];assertCurrent?:()=>void}) {
+ if(!input.items.length){input.assertCurrent?.();return;}
+ const db=await getDatabase();let changed=false;
+ await db.withTransactionAsync(async tx=>{
+  input.assertCurrent?.();
+  const localKeys=new Set((await tx.getAllAsync<{client_request_id:string}>("SELECT client_request_id FROM pending_operations WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND operation IN (?,?)",input.ownerKey,input.contractId,input.targetEntityTypeId,STATE_UPDATE_OPERATION,INDEPENDENT_STATE_UPDATE_OPERATION)).map(row=>row.client_request_id));
+  for(const item of input.items){
+   const original=item.intent?.original,proof=item.result?.operationReceipt;
+   if(item.result?.result==="ERROR")continue;
+   if(item.intent?.version!==1||!original||item.intent.clientRequestId!==item.clientRequestId||proof?.version!==1||proof.clientRequestId!==item.clientRequestId||proof.policyKey!==item.intent.policyKey||proof.semantics!=="FACT"||proof.outcome!==(item.result.result==="CONFLICT"?"CONFLICT":"ACCEPTED"))throw Error("OPERATION_LEDGER_UNVERIFIED");
+   const unresolvedCandidate=item.result.result==="CONFLICT"&&item.result.conflictReason==="INDEPENDENT_OPERATION"&&proof.kind==="CREATE";
+   if(!unresolvedCandidate&&!localKeys.has(item.clientRequestId))continue;
+   const existing=await tx.getFirstAsync<PendingOperationRow>("SELECT * FROM pending_operations WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND client_request_id=?",input.ownerKey,input.contractId,input.targetEntityTypeId,item.clientRequestId);
+   if(existing){
+    let operation=mapPendingOperationRow(existing);let payload=operation.payload as OfflineStateUpdatePayload;
+    if(payload.appViewId!==input.appViewId||item.result.subjectRecordId!==payload.subjectRecordId||!independentOriginalMatchesPayload(original,payload))continue;
+    if(!payload.independentOperation){
+      if(!independentOriginalMatchesPayload(original,payload))continue;
+      if(item.result.result==="CREATED"||item.result.result==="UPDATED"||item.result.result==="UNCHANGED"){
+        if(proof.kind==="CREATE"&&item.result.result!=="CREATED"||proof.kind==="UPDATE"&&!payload.expectedUpdatedAt)continue;
+        await completeStateUpdateOperationInTransaction(tx,operation,item.result);changed=true;continue;
+      }
+      if(item.result.result!=="CONFLICT"||item.result.conflictReason!=="INDEPENDENT_OPERATION"||proof.kind!=="CREATE")continue;
+      // Keep the frozen legacy body as evidence; metadata promotion never resends it as a new CREATE.
+      await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING","state_update_independent_legacy:"+JSON.stringify([input.ownerKey,input.contractId,input.appViewId,item.clientRequestId]),JSON.stringify({original:payload,received:item.intent}));
+      const marker={version:1 as const,kind:"CREATE" as const,policyKey:proof.policyKey};payload={...payload,independentOperation:marker};operation={...operation,operation:INDEPENDENT_STATE_UPDATE_OPERATION,payload};
+      const remote={appViewId:input.appViewId,subjectRecordId:payload.subjectRecordId,subjectDisplayName:payload.subjectDisplayName,date:payload.date,remoteRecordId:item.result.existing.recordId,stateValues:item.result.existing.stateValues,extraValues:item.result.existing.extraValues,extraValuesFormat:item.result.existing.extraValuesFormat,independentConflict:proof};
+      changed=true;
+      await tx.runAsync("UPDATE pending_operations SET operation=?,payload_json=?,last_error_code='CONFLICT' WHERE id=? AND client_request_id=?",INDEPENDENT_STATE_UPDATE_OPERATION,JSON.stringify(payload),operation.id,operation.clientRequestId);
+      await tx.runAsync("UPDATE entity_records SET values_json=json_set(values_json,'$.independentOperation',json(?)),sync_status='conflict',conflict_remote_values_json=?,conflict_remote_updated_at=? WHERE local_id=?",JSON.stringify(marker),JSON.stringify(remote),item.result.existing.updatedAt,operation.localRecordId);
+    }
+    if(payload.independentOperation?.policyKey!==proof.policyKey)continue;
+    if(item.resolution){await completeIndependentResolutionInTransaction(tx,operation,item.resolution,true);changed=true;}
+    else if(!payload.independentResolution && (item.result.result==="CREATED"||item.result.result==="UPDATED"||item.result.result==="UNCHANGED")){await completeStateUpdateOperationInTransaction(tx,operation,item.result);changed=true;}
+    else if(payload.independentResolution&&item.result.result==="CONFLICT"){
+      const restored=await tx.runAsync("UPDATE entity_records SET sync_status='conflict' WHERE local_id=? AND owner_key=? AND contract_id=? AND sync_status='failed' AND json_extract(conflict_remote_values_json,'$.independentConflict.clientRequestId')=?",operation.localRecordId,input.ownerKey,input.contractId,operation.clientRequestId);
+      if(restored.changes){changed=true;await tx.runAsync("UPDATE pending_operations SET last_error_code='CONFLICT' WHERE id=? AND client_request_id=?",operation.id,operation.clientRequestId);}
+    }
+    // An unresolved server read cannot replace a newer local decision or frozen body.
+    continue;
+   }
+   if(!unresolvedCandidate)continue;
+   const resolvedLocally=await tx.getFirstAsync<{key:string}>("SELECT key FROM app_metadata WHERE key LIKE 'state_update_independent_resolution:%' AND json_extract(value,'$.receipt.intentRequestId')=? AND json_extract(value,'$.receipt.appView.id')=? AND substr(key,1,?)=? LIMIT 1",item.clientRequestId,input.appViewId,("state_update_independent_resolution:"+JSON.stringify([input.ownerKey,input.contractId]).slice(0,-1)+",").length,"state_update_independent_resolution:"+JSON.stringify([input.ownerKey,input.contractId]).slice(0,-1)+",");
+   if(resolvedLocally)continue;
+   if(item.result.result!=="CONFLICT"||item.result.conflictReason!=="INDEPENDENT_OPERATION"||proof.kind!=="CREATE")continue;
+   if(typeof original.subjectRecordId!=="string"||!original.states||typeof original.states!=="object"||Array.isArray(original.states))throw Error("OPERATION_LEDGER_UNVERIFIED");
+   const localRecordId="state_update_recovered_"+JSON.stringify([input.ownerKey,input.contractId,input.appViewId,item.clientRequestId]);
+   const archiveKey="state_update_independent_resolution:"+JSON.stringify([input.ownerKey,input.contractId,input.appViewId,localRecordId,item.clientRequestId]);
+   if(item.resolution){
+    if(item.resolution.intentRequestId!==item.clientRequestId||item.resolution.appView.id!==input.appViewId)throw Error("OPERATION_LEDGER_UNVERIFIED");
+    const archived=await tx.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING",archiveKey,JSON.stringify({version:1,original,receipt:item.resolution}));changed ||= archived.changes>0;
+    continue;
+   }
+   const already=await tx.getFirstAsync<{local_id:string}>("SELECT local_id FROM entity_records WHERE local_id=?",localRecordId);
+   if(already)continue;
+   const definition=await stateUpdateV10Scope(tx,input);
+   const independentOperation={version:1 as const,kind:"CREATE" as const,policyKey:item.intent.policyKey};
+   const stateValues=Object.entries(original.states as Record<string,unknown>).map(([fieldId,value])=>({fieldId,optionId:typeof value==="string"?value:undefined,...(typeof value!=="string"?{value:value as EntityRecordValue}:{})}));
+   const subject=await tx.getFirstAsync<{display_name:string}>("SELECT display_name FROM entity_records WHERE owner_key=? AND contract_id=? AND server_id=?",input.ownerKey,input.contractId,original.subjectRecordId);
+   const payload={...original,independentOperation,appViewId:input.appViewId,clientRequestId:item.clientRequestId,date:original.dateValue,subjectDisplayName:subject?.display_name??"Operación conservada",stateValues,
+    snapshotConfiguration:definition.configuration,historyMode:definition.historyMode??"update-current",uniqueness:definition.uniqueness??"subject-date"} as OfflineStateUpdatePayload;
+   const values={...payload,__opcoStateUpdateIntent:1,extraValuesFormat:"field-value"} as OfflineStateUpdateValues;
+   const remote={appViewId:input.appViewId,subjectRecordId:original.subjectRecordId,subjectDisplayName:payload.subjectDisplayName,date:payload.date,remoteRecordId:item.result.existing.recordId,
+    stateValues:item.result.existing.stateValues,extraValues:item.result.existing.extraValues,extraValuesFormat:item.result.existing.extraValuesFormat,independentConflict:proof};
+   changed=true;
+   await tx.runAsync("INSERT INTO entity_records(local_id,owner_key,contract_id,entity_type_id,display_name,values_json,cached_at,sync_status,conflict_remote_values_json,conflict_remote_display_name,conflict_remote_updated_at) VALUES(?,?,?,?,?,?,?,'conflict',?,?,?)",localRecordId,input.ownerKey,input.contractId,input.targetEntityTypeId,payload.subjectDisplayName,JSON.stringify(values),item.intent.receivedAt,JSON.stringify(remote),payload.subjectDisplayName,item.result.existing.updatedAt);
+   await tx.runAsync("INSERT INTO pending_operations(id,client_request_id,operation,owner_key,contract_id,entity_type_id,local_record_id,payload_json,created_at,updated_at,attempts,last_error_code) VALUES(?,?,?,?,?,?,?,?,?,?,1,'CONFLICT')",`state_update_${localRecordId}`,item.clientRequestId,INDEPENDENT_STATE_UPDATE_OPERATION,input.ownerKey,input.contractId,input.targetEntityTypeId,localRecordId,JSON.stringify(payload),item.intent.receivedAt,item.intent.receivedAt);
+  }
+  input.assertCurrent?.();
+ },"transaction:independent-intentions-recover");
+ if(changed)notifyLocalDatabaseCacheChangeListeners({kind:"sync",ownerKey:input.ownerKey,contractId:input.contractId});
+}
+
+async function hasIndependentPolicyFence(input:{ownerKey:string;contractId:string;appViewId:string;targetEntityTypeId:string}){
+ const db=await getDatabase();const row=await db.getFirstAsync<{value:string}>("SELECT value FROM app_metadata WHERE key=?",independentPolicyFenceKey(input.ownerKey,input.contractId,input.appViewId));
+ if(!row)return false;const view=JSON.parse(row.value) as AppView;
+ return view.id===input.appViewId&&view.type==="WORKFLOW"&&view.config.targetEntityTypeId===input.targetEntityTypeId&&isOperationalFact(view.config);
 }

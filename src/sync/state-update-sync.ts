@@ -1,3 +1,4 @@
+import {isOperationalFact} from "../lib/operation-integrity";
 import {assertOperationalCommand, operationalCalendarKey, OperationalCalendarError} from "../lib/operational-calendar";
 import type { AppViewDefinitionCache } from "../lib/app-view-definitions-cache";
 import { loadAppViewsWithCache, type AppNavigationCache } from "../lib/app-navigation-cache";
@@ -10,7 +11,8 @@ import { PendingOperation } from "../lib/offline-records";
 import { type AttendanceWorkflowConfig, OpcoApi, OpcoApiError, OpcoAuthSessionChangedError, OpcoNetworkError, StateUpdateBatchResult } from "../lib/opco-api";
 import {
   OfflineStateUpdatePayload,
-  STATE_UPDATE_OPERATION,
+  INDEPENDENT_STATE_UPDATE_OPERATION,
+  isStateUpdateOperation,
   stateUpdateRequestDiagnosticsFromNetwork,
   stateUpdateRemoteItemMatchesPayload,
   workflowTelemetryScopeId,
@@ -18,6 +20,7 @@ import {
 import { classifySyncTelemetryError, SyncTelemetryStore } from "../lib/sync-telemetry";
 
 export type StateUpdateSyncStore = {
+  completeIndependentResolution?:import("../lib/state-update-offline").StateUpdateOfflineStore["completeIndependentResolution"];
   completeStateUpdateOperation(operation: PendingOperation, result: Extract<StateUpdateBatchResult, { result: "CREATED" | "UNCHANGED" | "UPDATED" }>): Promise<void>;
   failStateUpdateOperation(operation: PendingOperation, code: string, message: string, details?: unknown, httpStatus?: number | null): Promise<void>;
   listPendingStateUpdateOperations(ownerKey: string): Promise<PendingOperation[]>;
@@ -42,7 +45,7 @@ let syncPromise: Promise<StateUpdateSyncResult> | null = null;
 let syncScope: { ownerKey: string; token: string; generation: number | undefined; store: StateUpdateSyncStore } | null = null;
 
 export function syncPendingStateUpdatesOnce(params: {
-  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews" | "getSyncCapabilities">>;
+  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews" | "getSyncCapabilities" | "resolveIndependentOperation">>;
   ownerKey: string;
   store: StateUpdateSyncStore;
   syncRunId?: string | null;
@@ -75,7 +78,7 @@ async function runSync({
   syncRunId = null,
   token,
 }: {
-  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews" | "getSyncCapabilities">>;
+  api: Pick<OpcoApi, "saveStateUpdateWorkflow"> & Partial<Pick<OpcoApi, "getStateUpdateWorkflow" | "getAuthSessionGeneration" | "getAppViews" | "getSyncCapabilities" | "resolveIndependentOperation">>;
   ownerKey: string;
   store: StateUpdateSyncStore;
   syncRunId?: string | null;
@@ -90,7 +93,7 @@ async function runSync({
     failed: 0,
     lastRequestDiagnostics: null,
     operationsAttempted: 0,
-    operationsSelected: operations.filter((operation) => operation.operation === STATE_UPDATE_OPERATION).length,
+    operationsSelected: operations.filter((operation) => isStateUpdateOperation(operation.operation)).length,
     reconciledAfterTimeout: false,
     retriable: 0,
     timeoutOccurred: false,
@@ -110,7 +113,7 @@ async function runSync({
   // Share this authenticated compatibility read inside this run, never across owners or reconnects.
   const repetitionChecks=new Map<string,Promise<void>>();
   const definitionRecoveries = new Map<string, Promise<AttendanceWorkflowConfig>>();
-  const negotiated = new Set<string>();
+  const negotiated = new Map<string,boolean>();
   for (const operation of operations) {
     if (api.getAuthSessionGeneration?.() !== generation) {
       for (const scope of scopes) scopesWithErrors.add(stateUpdateScopeKey(scope, scope.contractId));
@@ -119,15 +122,11 @@ async function runSync({
     const payload = operation.payload as OfflineStateUpdatePayload;
 
     try {
-      if (operation.operation !== STATE_UPDATE_OPERATION) {
+      if (!isStateUpdateOperation(operation.operation)) {
         continue;
       }
 
       const negotiationKey=operation.contractId+":"+operation.entityTypeId;
-      if(api.getSyncCapabilities && !negotiated.has(negotiationKey)){
-        await api.getSyncCapabilities(token,operation.contractId,operation.entityTypeId);
-        negotiated.add(negotiationKey);
-      }
       if (await store.markStateUpdateOperationSyncing(operation.id, operation.clientRequestId) === false) continue;
       result.operationsAttempted += 1;
 
@@ -168,7 +167,22 @@ async function runSync({
         await compatible;
       }
       if (api.getAuthSessionGeneration?.() !== generation) throw new OpcoAuthSessionChangedError();
+      if(payload.independentOperation||operation.operation===INDEPENDENT_STATE_UPDATE_OPERATION||isOperationalFact(cachedConfig)){
+      if(api.getSyncCapabilities && !negotiated.has(negotiationKey)){
+        const available=await api.getSyncCapabilities(token,operation.contractId,operation.entityTypeId);
+        negotiated.set(negotiationKey,"independentOperations"in available&&available.independentOperations===true);
+      }
+
+        if(negotiated.get(negotiationKey)!==true)throw new OpcoApiError("El servidor no admite todavía estas garantías. Tu intención se conserva sin reenviarla por un protocolo anterior.","OPERATION_PROTOCOL_UNAVAILABLE",409);
+        if(!payload.independentOperation)throw new OpcoApiError("La intención anterior no acredita su procedencia. Se conserva para revisión explícita.","OPERATION_LEGACY_PROVENANCE_REQUIRED",409);
+        if(payload.independentResolution){
+          if(!api.resolveIndependentOperation||!store.completeIndependentResolution)throw new OpcoApiError("La resolución requiere un protocolo compatible. Tu decisión se conserva.","OPERATION_PROTOCOL_UNAVAILABLE",409);
+          const receipt=await api.resolveIndependentOperation(token,operation.contractId,payload.appViewId,payload.independentResolution);
+          await store.completeIndependentResolution(operation,receipt);result.completed+=1;continue;
+        }
+      }
       const response = await api.saveStateUpdateWorkflow(token, operation.contractId, payload.appViewId, {
+        ...(payload.independentOperation?{independentOperation:payload.independentOperation}:{}),
         ...attendanceRepetitionMetadata(payload),
         ...workflowWriteMetadata(payload),
         ...stateUpdateScheduleMetadata(payload),
@@ -214,6 +228,20 @@ async function runSync({
       await store.completeStateUpdateOperation(operation, operationResult);
       result.completed += 1;
     } catch (error) {
+      if(payload.independentResolution&&error instanceof OpcoApiError&&error.code==="OPERATION_RESOLUTION_ALREADY_RECORDED"){
+        const accepted=(error.details as {resolution?:import("../lib/operation-integrity").IndependentResolutionReceipt}|undefined)?.resolution;
+        if(accepted?.intentRequestId===operation.clientRequestId&&accepted.action===payload.independentResolution.action&&accepted.appView.id===payload.appViewId&&accepted.originalRecordId===payload.independentResolution.expectedRecordId&&store.completeIndependentResolution){
+          try{await store.completeIndependentResolution(operation,accepted);result.completed+=1;}
+          catch{await store.failStateUpdateOperation(operation,"OPERATION_RESOLUTION_UNVERIFIED","La resolución anterior no acredita tu intención. Se conserva para revisión.");result.failed+=1;}
+          continue;
+        }
+      }
+      if(payload.independentResolution&&error instanceof OpcoApiError&&["OPERATION_BASE_CHANGED","OPERATION_RESOLUTION_ALREADY_RECORDED"].includes(error.code)){
+        const conflict=(error.details as {independentConflict?:Extract<StateUpdateBatchResult,{result:"CONFLICT"}>}|undefined)?.independentConflict;
+        if(conflict?.result==="CONFLICT"&&conflict.subjectRecordId===payload.subjectRecordId&&conflict.operationReceipt?.clientRequestId===operation.clientRequestId&&conflict.operationReceipt.policyKey===payload.independentOperation?.policyKey&&conflict.operationReceipt.outcome==="CONFLICT"&&conflict.existing.recordId===payload.independentResolution.expectedRecordId){
+          await store.markStateUpdateOperationConflict(operation,conflict);result.conflicts+=1;scopesWithErrors.add(stateUpdateScopeKey(payload,operation.contractId));continue;
+        }
+      }
       const classification = classifyStateUpdateSyncError(error);
       const requestDiagnostics = error instanceof OpcoNetworkError
         ? stateUpdateRequestDiagnosticsFromNetwork(error.diagnostics)
@@ -347,7 +375,7 @@ async function completeOperationIfRemoteStateMatches({
   syncRunId: string | null;
   token: string;
 }) {
-  if (!api.getStateUpdateWorkflow) {
+  if (payload.independentOperation || !api.getStateUpdateWorkflow) {
     return false;
   }
 
@@ -394,6 +422,7 @@ function shouldAttemptRemoteStateUpdateReconcile(
 }
 
 function classifyStateUpdateSyncError(error: unknown): { action: "fail" | "retry"; code: string; message: string } {
+  if (error instanceof OpcoApiError && error.code === "OPERATION_PROTOCOL_UNAVAILABLE") return {action:"retry",code:error.code,message:error.message};
   if (error instanceof OpcoAuthSessionChangedError) return { action: "retry", code: error.code, message: error.message };
   if(error instanceof OperationalCalendarError) return {action:"fail",code:error.code,message:error.message};
   if(error instanceof WorkflowWriteReviewError) return {action:"fail",code:error.code,message:error.message};

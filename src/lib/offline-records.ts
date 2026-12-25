@@ -38,7 +38,7 @@ export type CachedEntityRecord = EntityRecord & {
   syncStatus: RecordSyncStatus;
 };
 
-export type PendingOperationType = "CREATE" | "UPDATE" | "STATE_UPDATE";
+export type PendingOperationType = "CREATE" | "UPDATE" | "STATE_UPDATE" | "STATE_UPDATE_INDEPENDENT";
 
 export type PendingOperation = {
   attempts: number;

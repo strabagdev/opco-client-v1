@@ -1,20 +1,21 @@
+import { automaticScreenSafe, createAutomaticVersionUpdater } from '../lib/automatic-version-update';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { checkPublishedRelease, executingRelease, preparePublishedShell, sameRelease, VERSION_RELOAD_KEY, versionDiagnostic, versionStatus, versionWorkerSnapshot, verifyReloadDocument, type VersionCheck } from '../lib/app-version';
 import { getExecutingWebBundleName } from '../lib/pwa';
-import { reloadApplicationAfterLocalWrites } from '../lib/local-db';
+import { reloadApplicationAfterLocalWrites, subscribeSQLiteCoordinatorIdle } from '../lib/local-db';
 import { colors } from '../theme/paint';
 import { typography } from '../theme/tokens';
 import { FormAction, FormActions } from './form-actions';
 
-export function useAppVersion({ open, scope, writesActive }: { open: boolean; scope: string; writesActive: boolean }) {
+export function useAppVersion({ open, scope, writesActive, automaticEnabled=false, automaticSafe=false }: { open: boolean; scope: string; writesActive: boolean; automaticEnabled?:boolean; automaticSafe?:boolean }) {
   const [executed] = useState(executingRelease), [bundle] = useState(getExecutingWebBundleName);
   const [check, setCheck] = useState<VersionCheck | null>(null), [workers, setWorkers] = useState<Awaited<ReturnType<typeof versionWorkerSnapshot>>>({ active: null, waiting: null, installing: null });
   const [online, setOnline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine);
   const [updating, setUpdating] = useState(false);
   const [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false), [message, setMessage] = useState<string | null>(null);
-  const current = useRef({ scope, writesActive }), generation = useRef(0), mounted = useRef(false), running = useRef(false);
-  useLayoutEffect(() => { current.current = { scope, writesActive }; }, [scope, writesActive]);
+  const current = useRef({ scope, writesActive,automaticSafe }), generation = useRef(0), mounted = useRef(false), running = useRef(false);
+  useLayoutEffect(() => { current.current = { scope, writesActive,automaticSafe }; }, [scope, writesActive,automaticSafe]);
   useEffect(() => { mounted.current=true; return () => { mounted.current=false; }; }, []);
   useEffect(() => { const ticket=++generation.current; void Promise.resolve().then(()=>{if(mounted.current&&generation.current===ticket){setConfirm(false);setMessage(null);}}); }, [scope]);
   useEffect(() => {
@@ -23,6 +24,22 @@ export function useAppVersion({ open, scope, writesActive }: { open: boolean; sc
     addEventListener('online',changed); addEventListener('offline',changed);
     return () => { removeEventListener('online',changed); removeEventListener('offline',changed); };
   }, []);
+  const automatic = useRef<ReturnType<typeof createAutomaticVersionUpdater>|null>(null);
+  useEffect(()=>{
+    if(!automaticEnabled||Platform.OS!=='web')return;
+    const capturedScope=scope;
+    const controller=createAutomaticVersionUpdater({executed,check:async()=>{const result=await checkPublishedRelease();if(mounted.current&&current.current.scope===capturedScope)setCheck(result);return result},prepare:preparePublishedShell,verify:verifyReloadDocument,close:reloadApplicationAfterLocalWrites,reload:()=>window.location.reload(),
+      safe:()=>current.current.scope===capturedScope&&current.current.automaticSafe&&!current.current.writesActive&&automaticScreenSafe(window.location.pathname,false)&&(()=>{const db=(globalThis as typeof globalThis&{__opcoClientLocalDatabaseState?:{coordinatorActive:unknown;coordinatorWaiting:unknown[]}}).__opcoClientLocalDatabaseState;return !!db&&!db.coordinatorActive&&db.coordinatorWaiting.length===0})(),
+      online:()=>navigator.onLine,visible:()=>document.visibilityState==='visible',
+      acquire:()=>{if(running.current)return false;running.current=true;return true},release:()=>{running.current=false},
+      storage:{getItem:k=>sessionStorage.getItem(k),setItem:(k,v)=>sessionStorage.setItem(k,v),removeItem:k=>sessionStorage.removeItem(k)}});
+    const unsubscribeIdle=subscribeSQLiteCoordinatorIdle(()=>controller.reevaluate());
+    automatic.current=controller;const online=()=>controller.request(true),foreground=()=>{if(document.visibilityState==='visible')controller.request(false)},input=()=>controller.reevaluate();
+    addEventListener('online',online);addEventListener('pageshow',foreground);document.addEventListener('visibilitychange',foreground);document.addEventListener('input',input);document.addEventListener('change',input);document.addEventListener('focusout',input);
+    const observer=new MutationObserver(input);observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-modal','open','style']});controller.request(true);
+    return()=>{unsubscribeIdle();controller.dispose();automatic.current=null;observer.disconnect();removeEventListener('online',online);removeEventListener('pageshow',foreground);document.removeEventListener('visibilitychange',foreground);document.removeEventListener('input',input);document.removeEventListener('change',input);document.removeEventListener('focusout',input)};
+  },[automaticEnabled,scope,executed]);
+  useEffect(()=>{automatic.current?.reevaluate()},[automaticSafe,writesActive]);
   async function refresh() {
     if (running.current) return;
     const ticket=++generation.current, capturedScope=current.current.scope; running.current=true; setBusy(true);

@@ -1,3 +1,11 @@
+## A01.1 — señal de disponibilidad SQLite, sin cambios al protocolo
+
+El coordinador emite una notificación al terminar el drenaje completo de trabajo admitido, fuera de las secciones críticas, tanto con SQL exitoso como rechazado. No se alteran prioridades, transacciones, admisión V2.1, outbox ni Retry-After. A01 se suscribe por scope y reevalúa la actualización preparada conservando todas sus guardas; cancela la suscripción al desmontar o cambiar scope. No hay polling ni nuevos workers. [Corrección y validación RED/GREEN](A011_SQLITE_IDLE_20261225.md).
+
+## S07.1 — integración con Local-first V2.1
+
+Las garantías S07 STATE/FACT se integran sobre Client e7804aa conservando el scheduler y admisión publicados. Sin cambios de esquema ni activación productiva. [Validación por capas y pendientes S07.2](S071_INTEGRATION_20261222.md).
+
 ## Local-first V2.1 — admisión de trabajo nuevo — 22-12-2026
 
 El lifecycle combinado conserva un único ticket activo. Después de un pase sin resultados recuperables reevalúa elegibilidad mediante los stores existentes y compara identidades durables (tipo, ID de outbox y clientRequestId). Un comando no observado puede abrir otro pase serial inmediato dentro del mismo ticket; las demandas concurrentes se coalescen. Una identidad sin progreso no se reproduce en bucle: conserva la recuperación existente. No se usa attempts=0 como autorización ni se modifica el cuerpo, clave, base remota o recibo.
@@ -15,6 +23,10 @@ La reconciliación RECORDS compartida por caches fuente prepara registros remoto
 ## Planificación Local-first compartida — 21-12-2026
 
 El singleton conserva transacciones indivisibles, identidad/outbox/recibos/versiones y protocolos publicados. Una captura STATE_UPDATE puede adelantar únicamente secundarios explícitamente revisados pendientes, sin cruzar barreras causales ni interrumpir trabajo activo. FIFO por clase y máximo tres adelantamientos aseguran progreso de fondo. Las lecturas/validaciones de negocio se mantienen; sólo el COMMIT durable habilita feedback local y foco. No S07, TTL de autoridad, migración o simulación offline. [Política y validación acotada](LOCAL_FIRST_SHARED_ENGINE_20261221.md).
+
+## S07 — desarrollo en validación
+
+La semántica configurable de hechos, procedencia propia, decisiones durables y límites de rollback se documentan en [S07](S07_INDEPENDENT_OPERATIONS.md). No constituye GO mientras la matriz siga pendiente.
 
 ## R1/V3 — continuidad interactiva (candidato sin publicar)
 

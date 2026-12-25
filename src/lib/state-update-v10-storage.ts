@@ -1,3 +1,4 @@
+import {independentPolicyFenceKey,preserveKnownFact,isOperationalFact,operationPolicyKey,operationPoliciesEqual,type IndependentOperation} from "./operation-integrity";
 import { attendanceCreationMatchesPending } from "./attendance-command-origin";
 import { localScopeKeyPrefix, parseLocalScopeKey } from "./local-scope-key";
 import { compositeIdentityKey } from "./state-update-identity";
@@ -12,7 +13,7 @@ const CURRENT = "state_update_v10_current:";
 const REMOTE = "state_update_v10_remote:";
 const MANIFEST = "state_update_v10_manifest:";
 type Envelope = { format: 1; verified: boolean; row: EntityRecordRow; key?: string };
-export type V10StateScope = StateUpdateScope & { configuration: string };
+export type V10StateScope = {independentOperation?:IndependentOperation;independentFenceKnown?:boolean} & StateUpdateScope & { configuration: string };
 
 export function stateUpdateLogicalRemoteId(row: Pick<EntityRecordRow, "server_id" | "values_json">) {
   const values = JSON.parse(row.values_json);
@@ -37,20 +38,27 @@ async function write(db: SQLite.SQLiteDatabase, key: string, value: unknown) {
   await db.runAsync("INSERT INTO app_metadata(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, JSON.stringify(value));
 }
 export async function stateUpdateV10Scope(db: SQLite.SQLiteDatabase, input: StateUpdateScope, definition?: StateUpdateProjectionDefinition): Promise<V10StateScope> {
-  const cached = await db.getFirstAsync<{ definition_json: string }>(
-    "SELECT definition_json FROM app_view_definitions WHERE owner_key=? AND contract_id=? AND app_view_id=?",
-    input.ownerKey, input.contractId, input.appViewId,
+  const cached = await db.getFirstAsync<{ definition_json: string|null; fence_json?:string }>(
+    "SELECT (SELECT definition_json FROM app_view_definitions WHERE owner_key=? AND contract_id=? AND app_view_id=? LIMIT 1) AS definition_json,(SELECT value FROM app_metadata WHERE key=? LIMIT 1) AS fence_json",
+    input.ownerKey,input.contractId,input.appViewId,independentPolicyFenceKey(input.ownerKey,input.contractId,input.appViewId),
   );
   let fields: unknown = null;
+  let independentOperation:IndependentOperation|undefined=(input as StateUpdateScope & {independentOperation?:IndependentOperation}).independentOperation;
+  let independentFenceKnown=false;
   let configuredDateFieldId: string | undefined;
   let cachedMode: StateUpdateScope["historyMode"], cachedUniqueness: StateUpdateScope["uniqueness"];
   try {
     const d = cached?.definition_json ? normalizePreparedAppViewDefinition(JSON.parse(cached.definition_json)) : null;
+    const fence=cached?.fence_json?JSON.parse(cached.fence_json):null;
+    if(fence?.id===input.appViewId&&fence?.config?.targetEntityTypeId===input.targetEntityTypeId&&isOperationalFact(fence.config)){
+      independentFenceKnown=true;independentOperation??=fence.independentOperation?.version===1?fence.independentOperation:{version:1,kind:"CREATE",policyKey:operationPolicyKey(fence.config)};
+    }
     const cachedDefinition = d?.kind === "state-update" && d.targetEntityTypeId === input.targetEntityTypeId ? d : null;
     const selected = definition ?? cachedDefinition;
     if (selected) {
       const d = selected;
-      const config = cachedDefinition?.appView.config;
+      const config = cachedDefinition ? preserveKnownFact(cachedDefinition.appView,cached?.fence_json?JSON.parse(cached.fence_json):undefined).config : undefined;
+      if(config&&isOperationalFact(config))independentOperation={version:1,kind:"CREATE",policyKey:operationPolicyKey(config)};
       const observation = definition ? definition.observationFieldId : (config && "workflowKey" in config && config.workflowKey === "attendance" && "observationFieldId" in config ? config.observationFieldId : undefined);
       configuredDateFieldId = d.dateFieldId;
       if (!definition && cachedDefinition) { cachedMode = cachedDefinition.historyMode; cachedUniqueness = cachedDefinition.uniqueness; }
@@ -60,10 +68,11 @@ export async function stateUpdateV10Scope(db: SQLite.SQLiteDatabase, input: Stat
     }
   } catch { /* Unknown cached definition cannot certify additional configuration. */ }
   const effective = { ...input, dateFieldId: input.dateFieldId ?? configuredDateFieldId, historyMode: input.historyMode ?? cachedMode, uniqueness: input.uniqueness ?? cachedUniqueness };
-  return { ...effective, configuration: JSON.stringify([
+  return { ...effective, ...(independentFenceKnown?{independentFenceKnown:true}:{}), ...(independentOperation?{independentOperation}:{}), configuration: JSON.stringify([
     effective.historyMode ?? "update-current", effective.uniqueness ?? (effective.date ? "subject-date" : "subject"),
     usesDatedSubjectHistory(effective) ? effective.dateFieldId : null, fields,
     ...(effective.uniqueness === "subject-date-fields" ? [compositeIdentityKey(effective.identity)] : []),
+    ...(independentOperation?["independent-operation-v1",independentOperation.policyKey]:[]),
   ]) };
 }
 export function stateUpdateEventDate(row: EntityRecordRow, scope: StateUpdateScope) {
@@ -77,6 +86,7 @@ function compatibleConfiguration(stored: string, current: string) {
   if (stored === current) return true;
   try {
     const a = JSON.parse(stored), b = JSON.parse(current);
+    if(a.at(-2)==="independent-operation-v1"&&b.at(-2)==="independent-operation-v1"&&JSON.stringify(a.slice(0,-1))===JSON.stringify(b.slice(0,-1))&&operationPoliciesEqual(a.at(-1),b.at(-1)))return true;
     if (a[1] === "subject-date-fields" || b[1] === "subject-date-fields") return false;
     // First preparation persists before caching its definition. Preserve that known mode/date
     // instead of making those snapshots disappear when the same definition becomes available.

@@ -7,7 +7,7 @@ import { AppVersionDiagnostic, AppVersionMenu, formatVersionCheckTime, type useA
 import type { AppRelease, VersionCheck } from '../lib/app-version';
 
 vi.mock('react-native', async () => import('react-native-web'));
-vi.mock('../lib/local-db', () => ({ reloadApplicationAfterLocalWrites: vi.fn() }));
+vi.mock('../lib/local-db', () => ({ reloadApplicationAfterLocalWrites: vi.fn(), subscribeSQLiteCoordinatorIdle: vi.fn(() => vi.fn()) }));
 const release: AppRelease = { schema: 1, version: '2026.11.28.1', commit: 'a'.repeat(40), bundle: '/_expo/static/js/web/entry-'+'a'.repeat(32)+'.js', bundleSHA256: 'a'.repeat(64) };
 const verified = (published = release): VersionCheck => ({ at: '2026-11-29T03:12:34.000Z', result: 'verified', published });
 const value = (overrides: Partial<ReturnType<typeof useAppVersion>> = {}): ReturnType<typeof useAppVersion> => ({

@@ -1,3 +1,19 @@
+## Publicación controlada A01.1 + S07 — 25-12-2026
+
+FACT permanece desactivado. [Alcance, actualización, compatibilidad y rollback](PUBLICATION_A011_S07_20261225.md). Identidad y resultados efectivos se registran en el informe de cierre externo.
+
+## A01.1 + S07 — corrección de reevaluación SQLite
+
+GO técnico del candidato corregido con FACT desactivado:190 pruebas dirigidas, typecheck, lint, build y diff-check aprobados. Se conecta la transición SQLite ocupado→disponible con A01, sin cambios en Core, esquema, protocolo ni garantías de sincronización. Prueba RED anterior preservada; GREEN sin control DOM ni intervención manual. FACT desactivado y D01 excluido. [Informe de implementación y validación](A011_SQLITE_IDLE_20261225.md). Los cierres NO-GO/C anteriores se conservan como historia.
+
+## A01 + S07 — candidato conjunto sin publicación
+
+Cierre C: integración preservada, sin GO; activación automática de retorno no completó30s bajo503 sintético y requiere explicación. A/B/C/D y retorno por reapertura aprobaron. FACT desactivado y D01 excluido. [Contrato y alcance](A01_S07_20261223.md). La conclusión y las transiciones reales se conservan en el respaldo final de esta ejecución; no presumir GO a partir de esta nota.
+
+## Etapa 4 S07.1 — integración sobre V2.1, sin publicación
+
+Integración completa para S07.2; bases Client e7804aa / Core4fa0fa5 publicadas intactas.406 pruebas Client y32 Core dirigidas, tipos y diff-check aprobados; Chromium/OPFS dos perfiles. No GO de publicación ni comparación de latencia. [Informe y límites](S071_INTEGRATION_20261222.md). Los apartados siguientes son históricos.
+
 ## Local-first V2.1 — admisión corregida / sin GO de publicación — 22-12-2026
 
 Relevo serial inmediato de identidades nuevas después de pases saludables, recuperación progresiva conservada, Retry-After explícito y fixture SQLite corregido sin ampliar timeouts. RED/GREEN y barreras reales: esperas de5/15/30/60s pasan a~0,5s; mecanismo también reproducido en fuente publicada. Suite3313/0/100;5 lifecycle reparados. Rendimiento: mejores medianas, máximo online y captura15 desfavorables; no certificar colas sin evaluación focalizada. No GO de publicación ni otra etapa automática. Core/V2/V1/S07 intactos, sin commit/push/merge/despliegue. [Informe y diez respuestas](LOCAL_FIRST_V21_20261222.md).
@@ -9,6 +25,10 @@ Continúa desde V1 íntegro en worktree independiente; V1/S07 congelados, Core s
 ## Motor Local-first compartido — 21-12-2026 — iteración acotada / sin GO de publicación
 
 Desde Client a5f2c97 y Core 4fa0fa5 publicados, worktrees independientes y S07 completamente congelado. Prioridad no preemptiva con barreras causales, equidad y cesión cooperativa en el singleton.100 capturas OPFS en banco500personas/150retiros/30días: mediana online589,6→358,2ms, resultados mixtos y reconexión peor.315 pruebas dirigidas únicas aprobadas, typecheck/lint/build comprobados; no suites completas ni despliegue. [Informe, límites y muestras](LOCAL_FIRST_SHARED_ENGINE_20261221.md). No integrar S07 ni declarar GO con este banco. Los apartados siguientes conservan historia.
+
+## Etapa 3 S07 — validación local final / NO-GO
+
+Bases publicadas preservadas: Client `a5f2c97dc27786de67955e603967cc694bbd9669`, Core `4fa0fa578e2844e2988a4ea471d9891991e5279e`. Implementación genérica STATE/FACT, recibos propios, conflictos durables y resolución explícita en infraestructura compartida. Core 1637 y Client 3301 aprobadas; 178 integraciones PostgreSQL pertinentes y 74 opt-in Client aparte; Chromium/OPFS y barreras reales verificadas. **No cerrado para publicación: regresión online equivalente frente a V3.** Sin commit/push/merge/despliegue ni cambios productivos. [Informe, trece respuestas y bloqueo](S07_VALIDATION_20261221.md), [arquitectura](S07_INDEPENDENT_OPERATIONS.md). Las secciones siguientes conservan historia.
 
 ## R1/V3 — validación cerrada, sin publicación
 

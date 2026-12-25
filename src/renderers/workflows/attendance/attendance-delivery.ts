@@ -1,4 +1,4 @@
-type Delivery = "confirmed" | "pending" | "conflict" | "failed" | "superseded";
+type Delivery = "confirmed" | "pending" | "conflict" | "failed" | "superseded" | "discarded";
 
 /** Observe the committed outbox result, not completion of provider diagnostics.
  * The existing sync keeps running and owns all writes/retries. Notifications only

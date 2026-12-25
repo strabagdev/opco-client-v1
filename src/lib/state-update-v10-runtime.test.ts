@@ -517,3 +517,157 @@ it("overlays only the exact pending creation, persists the remote projection and
  await reopenFile();expect((await read()).map(r=>r.clientRequestId).sort()).toEqual([a.clientRequestId,b.clientRequestId].sort());
  expect(await harness.db.getAllAsync("SELECT * FROM pending_operations ORDER BY id")).toEqual(outbox);
 });
+
+it("S07 FACT: a snapshot of another equal intention cannot complete the local command", async()=>{
+ await fileDatabase();await cacheAttendanceDefinition();
+ const prepared=(await store.getAppViewDefinition(scope.ownerKey,scope.contractId,attendanceScope.appViewId))!;
+ await store.upsertAppViewDefinition({...prepared,definition:{...prepared.definition,appView:{...prepared.definition.appView!,config:{...prepared.definition.appView!.config,operationIntegrity:{version:1,semantics:"FACT",allowAdditionalResolution:true}}}}} as Parameters<typeof store.upsertAppViewDefinition>[0]);
+ const own=await store.saveStateUpdateLocally(inputFor());
+ const before=await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId);
+ await snapshot(attendanceScope,"absent");
+ expect(await harness.db.getAllAsync("SELECT client_request_id FROM pending_operations WHERE client_request_id=?",own.clientRequestId)).toHaveLength(1);
+ expect((await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId)).values_json).toBe(before.values_json);
+ await reopenFile();expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:own.localRecordId,clientRequestId:own.clientRequestId!})).not.toBe("confirmed");
+});
+
+function coreOriginalFromPayload(raw:unknown){
+ const p=raw as import("./state-update-offline").OfflineStateUpdatePayload;
+ return {clientRequestId:p.clientRequestId,subjectRecordId:p.subjectRecordId,dateValue:p.date,states:Object.fromEntries(p.stateValues.map(value=>[value.fieldId,value.optionId??value.value])),extraValues:p.extraValues??{},overwrite:p.overwrite===true,expectedUpdatedAt:p.expectedUpdatedAt??undefined,targetRecordId:p.targetRecordId,repetitionPolicy:p.repetitionPolicy,repetitionAcknowledged:p.repetitionAcknowledged,eventOccurredAt:p.eventOccurredAt,captureTime:p.captureTime,operationalDay:p.operationalDay,writeCommand:p.writeCommand,schedule:p.schedule,identity:p.identity,independentOperation:p.independentOperation};
+}
+async function independentFixture() {
+ await fileDatabase(); await cacheAttendanceDefinition(); await seedSubject();
+ const prepared=(await store.getAppViewDefinition(scope.ownerKey,scope.contractId,attendanceScope.appViewId))!;
+ await store.upsertAppViewDefinition({...prepared,definition:{...prepared.definition,appView:{...prepared.definition.appView!,config:{...prepared.definition.appView!.config,operationIntegrity:{version:1,semantics:"FACT",allowAdditionalResolution:true}}}}} as Parameters<typeof store.upsertAppViewDefinition>[0]);
+ const own=await store.saveStateUpdateLocally(inputFor());
+ const operation=(await store.listPendingStateUpdateOperations(scope.ownerKey)).find(op=>op.clientRequestId===own.clientRequestId)!;
+ const marker=(operation.payload as import("./state-update-offline").OfflineStateUpdatePayload).independentOperation!;
+ const proof={version:1 as const,semantics:"FACT" as const,kind:"CREATE" as const,outcome:"CONFLICT" as const,clientRequestId:own.clientRequestId!,policyKey:marker.policyKey};
+ const conflict={result:"CONFLICT" as const,subjectRecordId:subject.id,conflictReason:"INDEPENDENT_OPERATION" as const,operationReceipt:proof,existing:{recordId:event.recordId,updatedAt:event.updatedAt,stateValues:[{fieldId:"status",optionId:"absent",label:null}]},requested:{stateValues:[]},differences:[]};
+ await store.markStateUpdateOperationConflict(operation,conflict);
+ const selected=(await store.listStateUpdateConflicts(attendanceScope))[0];
+ return {own,operation,marker,proof,selected,conflict};
+}
+it.each(["DISCARD","CONFIRM_ADDITIONAL"] as const)("S07 persists %s and accepts only its own central decision after reopening",async action=>{
+ const f=await independentFixture();
+ const original=(await harness.db.getFirstAsync("SELECT payload_json FROM pending_operations WHERE id=?",f.operation.id)).payload_json;
+ await store.queueIndependentResolution!({...attendanceScope,localRecordId:f.own.localRecordId,subjectRecordId:subject.id,conflictIdentity:f.selected.conflictIdentity!,action});
+ await reopenFile();
+ const pending=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];
+ expect(pending.operation).toBe("STATE_UPDATE_INDEPENDENT");expect(pending.clientRequestId).toBe(f.own.clientRequestId);
+ expect(pending.payload).toMatchObject({...JSON.parse(original),independentResolution:{action}});
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:f.own.localRecordId,clientRequestId:f.own.clientRequestId!})).toBe("pending");
+ const receipt={version:1 as const,intentRequestId:f.own.clientRequestId!,action,appView:{id:attendanceScope.appViewId},resolverUserId:"synthetic-operator",resolvedAt:"2026-10-12T13:00:00Z",originalRecordId:event.recordId,result:action==="DISCARD"?{result:"DISCARDED" as const,subjectRecordId:subject.id}:{result:"CREATED" as const,subjectRecordId:subject.id,recordId:"own-exception",updatedAt:"2026-10-12T13:00:00Z",operationReceipt:{...f.proof,outcome:"ACCEPTED" as const}}};
+ await expect(store.completeIndependentResolution!(pending,{...receipt,intentRequestId:"foreign-intention"})).rejects.toThrow();
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(1);
+ await store.completeIndependentResolution!(pending,receipt);
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(0);
+ expect(await harness.db.getAllAsync("SELECT key FROM app_metadata WHERE key LIKE 'state_update_independent_resolution:%'")).toHaveLength(1);
+ await reopenFile();
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:f.own.localRecordId,clientRequestId:f.own.clientRequestId!})).toBe(action==="DISCARD"?"discarded":"confirmed");
+});
+it("S07 restores a centrally owned conflict without sending or minting a new CREATE",async()=>{
+ const f=await independentFixture();
+ await harness.db.runAsync("DELETE FROM pending_operations");await harness.db.runAsync("DELETE FROM entity_records WHERE local_id=?",f.own.localRecordId);
+ const item={clientRequestId:f.own.clientRequestId!,intent:{version:1 as const,operatorUserId:"synthetic-operator",clientRequestId:f.own.clientRequestId!,policyKey:f.marker.policyKey,receivedAt:"2026-10-12T12:00:00Z",original:coreOriginalFromPayload(f.operation.payload)},result:f.conflict,resolution:null};
+ const input={...attendanceScope,items:[item]};
+ await store.restoreIndependentOperations!(input);await store.restoreIndependentOperations!(input);await reopenFile();
+ const outbox=await harness.db.getAllAsync("SELECT * FROM pending_operations");expect(outbox).toHaveLength(1);expect(outbox[0].client_request_id).toBe(f.own.clientRequestId);expect(outbox[0].attempts).toBe(1);
+ const conflicts=await store.listStateUpdateConflicts(attendanceScope);expect(conflicts).toHaveLength(1);expect(conflicts[0].independentConflict?.clientRequestId).toBe(f.own.clientRequestId);
+ expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toHaveLength(0);
+});
+it("S07 a definition rewritten by V3 cannot erase the durable FACT fence",async()=>{
+ const f=await independentFixture();
+ const definition=(await store.getAppViewDefinition(scope.ownerKey,scope.contractId,attendanceScope.appViewId))!;
+ const legacy=JSON.parse(JSON.stringify(definition.definition));delete legacy.appView.config.operationIntegrity;
+ await harness.db.runAsync("UPDATE app_view_definitions SET definition_json=? WHERE owner_key=? AND contract_id=? AND app_view_id=?",JSON.stringify(legacy),scope.ownerKey,scope.contractId,attendanceScope.appViewId);
+ const next=await store.saveStateUpdateLocally({...inputFor(),subjectRecordId:"another-synthetic-subject",subjectDisplayName:"Another synthetic subject"});
+ expect(next.independentOperation?.kind).toBe("CREATE");expect(next.independentOperation?.policyKey).toBe(f.marker.policyKey);
+ expect(next.clientRequestId).not.toBe(f.own.clientRequestId);
+ await reopenFile();
+ expect(await harness.db.getAllAsync("SELECT client_request_id FROM pending_operations WHERE client_request_id IN (?,?)",next.clientRequestId,f.own.clientRequestId)).toHaveLength(2);
+});
+it("S07 an owned remote discard settles a local conflict and stale recovery cannot resurrect it",async()=>{
+ const f=await independentFixture();
+ const receipt={version:1 as const,intentRequestId:f.own.clientRequestId!,action:"DISCARD" as const,appView:{id:attendanceScope.appViewId},resolverUserId:"synthetic-operator",resolvedAt:"2026-10-12T13:00:00Z",originalRecordId:event.recordId,result:{result:"DISCARDED" as const,subjectRecordId:subject.id}};
+ const item={clientRequestId:f.own.clientRequestId!,intent:{version:1 as const,operatorUserId:"synthetic-operator",clientRequestId:f.own.clientRequestId!,policyKey:f.marker.policyKey,receivedAt:"2026-10-12T12:00:00Z",original:coreOriginalFromPayload(f.operation.payload)},result:f.conflict,resolution:receipt};
+ await store.restoreIndependentOperations!({...attendanceScope,items:[item]});
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:f.own.localRecordId,clientRequestId:f.own.clientRequestId!})).toBe("discarded");
+ await store.restoreIndependentOperations!({...attendanceScope,items:[{...item,resolution:null}]});await reopenFile();
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(0);
+ expect(await store.listStateUpdateConflicts(attendanceScope)).toHaveLength(0);
+});
+it("S07 remote version review preserves the original intention and archives the superseded proposal",async()=>{
+ const f=await independentFixture();const identity={...attendanceScope,localRecordId:f.own.localRecordId,subjectRecordId:subject.id};
+ await store.queueIndependentResolution!({...identity,conflictIdentity:f.selected.conflictIdentity!,action:"CONFIRM_ADDITIONAL"});
+ const pending=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];
+ const changed={...f.conflict,resolutionReviewRequired:true,existing:{...f.conflict.existing,updatedAt:"2026-10-12T14:00:00.000Z"}};
+ await store.markStateUpdateOperationConflict(pending,changed);
+ const review=(await store.listStateUpdateConflicts(attendanceScope))[0];expect(review.independentReviewRequired).toBe(true);expect(review.independentResolution?.expectedUpdatedAt).toBe(event.updatedAt);
+ await store.queueIndependentResolution!({...identity,conflictIdentity:review.conflictIdentity!,action:"CONFIRM_ADDITIONAL"});
+ const next=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];expect(next.clientRequestId).toBe(f.own.clientRequestId);expect(next.payload).toMatchObject({...f.operation.payload,independentResolution:{expectedUpdatedAt:changed.existing.updatedAt}});
+ expect(await harness.db.getAllAsync("SELECT key FROM app_metadata WHERE key LIKE 'state_update_resolution_attempt:%'")).toHaveLength(1);
+ // The first in-flight response cannot put this newer explicit proposal back into conflict.
+ await store.markStateUpdateOperationConflict(pending,f.conflict);
+ expect((await store.listPendingStateUpdateOperations(scope.ownerKey))[0].payload).toEqual(next.payload);
+});
+it("S07 legacy recovery uses exact own central provenance and refuses a changed body",async()=>{
+ await fileDatabase();await cacheAttendanceDefinition();const own=await store.saveStateUpdateLocally(inputFor());const op=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];
+ const proof={version:1 as const,semantics:"FACT" as const,kind:"CREATE" as const,outcome:"CONFLICT" as const,clientRequestId:own.clientRequestId!,policyKey:"sealed-policy"};
+ const original={clientRequestId:own.clientRequestId,subjectRecordId:subject.id,dateValue:scope.date,states:{status:"absent"},extraValues:{},overwrite:false};
+ const result={result:"CONFLICT" as const,subjectRecordId:subject.id,conflictReason:"INDEPENDENT_OPERATION" as const,operationReceipt:proof,existing:{recordId:event.recordId,updatedAt:event.updatedAt,stateValues:[{fieldId:"status",optionId:"absent",label:null}]},requested:{stateValues:[]},differences:[]};
+ const item={clientRequestId:own.clientRequestId!,intent:{version:1 as const,operatorUserId:"synthetic-operator",clientRequestId:own.clientRequestId!,policyKey:proof.policyKey,receivedAt:event.updatedAt,original},result,resolution:null};
+ await store.restoreIndependentOperations!({...attendanceScope,items:[{...item,intent:{...item.intent,original:{...original,extraValues:{changed:"not the original"}}}}]});
+ expect((await harness.db.getFirstAsync("SELECT operation FROM pending_operations WHERE id=?",op.id)).operation).toBe("STATE_UPDATE");
+ await store.restoreIndependentOperations!({...attendanceScope,items:[item]});
+ const restored=(await store.listStateUpdateConflicts(attendanceScope))[0];expect(restored.clientRequestId).toBe(own.clientRequestId);expect(restored.independentOperation?.kind).toBe("CREATE");
+ expect((await harness.db.getFirstAsync("SELECT operation FROM pending_operations WHERE id=?",op.id)).operation).toBe("STATE_UPDATE_INDEPENDENT");
+ const archive=await harness.db.getFirstAsync("SELECT value FROM app_metadata WHERE key LIKE 'state_update_independent_legacy:%'");expect(JSON.parse(archive.value).original).toEqual(op.payload);
+ expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toHaveLength(0);
+});
+it("S07 editing an unsent FACT preserves its intention and never creates a second physical intent",async()=>{
+ await fileDatabase();await cacheAttendanceDefinition();const prepared=(await store.getAppViewDefinition(scope.ownerKey,scope.contractId,attendanceScope.appViewId))!;
+ await store.upsertAppViewDefinition({...prepared,definition:{...prepared.definition,appView:{...prepared.definition.appView!,config:{...prepared.definition.appView!.config,operationIntegrity:{version:1,semantics:"FACT",allowAdditionalResolution:true}}}}} as Parameters<typeof store.upsertAppViewDefinition>[0]);
+ const first=await store.saveStateUpdateLocally(inputFor());const [original]=await store.listPendingStateUpdateOperations(scope.ownerKey);
+ const edited=await store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:first.localRecordId,editLocalIntent:true,overwrite:true,extraValues:{note:"Explicit local edit"},expectedUpdatedAt:null});
+ expect(edited.localRecordId).toBe(first.localRecordId);expect(edited.clientRequestId).toBe(first.clientRequestId);expect(edited.independentOperation?.kind).toBe("CREATE");
+ const [pending]=await store.listPendingStateUpdateOperations(scope.ownerKey);expect(pending.clientRequestId).toBe(original.clientRequestId);expect(pending.payload).toMatchObject({extraValues:{note:"Explicit local edit"},overwrite:false,independentOperation:{kind:"CREATE"},eventOccurredAt:(original.payload as {eventOccurredAt?:string}).eventOccurredAt});
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(1);
+ await store.markStateUpdateOperationSyncing(pending.id,pending.clientRequestId);const frozen=await harness.db.getFirstAsync("SELECT payload_json FROM pending_operations WHERE id=?",pending.id);
+ await expect(store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:first.localRecordId,editLocalIntent:true,extraValues:{note:"Too late"},expectedUpdatedAt:null})).rejects.toThrow();
+ expect((await harness.db.getFirstAsync("SELECT payload_json FROM pending_operations WHERE id=?",pending.id)).payload_json).toBe(frozen.payload_json);
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(1);
+});
+it("S07 an explicit FACT marker is durable even before its cached definition exists",async()=>{
+ await fileDatabase();const own=await store.saveStateUpdateLocally({...inputFor(),independentOperation:{version:1,kind:"CREATE",policyKey:"explicit-prepared-policy"}});
+ expect(own.independentOperation?.kind).toBe("CREATE");expect(await store.hasIndependentPolicyFence!({...attendanceScope})).toBe(true);
+ const before=await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId);
+ expect(JSON.parse(JSON.parse(before.values_json).snapshotConfiguration).slice(-2)).toEqual(["independent-operation-v1","explicit-prepared-policy"]);
+ await snapshot(attendanceScope,"absent");
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(1);
+ expect((await harness.db.getFirstAsync("SELECT values_json FROM entity_records WHERE local_id=?",own.localRecordId)).values_json).toBe(before.values_json);
+ await reopenFile();expect(await store.hasIndependentPolicyFence!({...attendanceScope})).toBe(true);
+ expect((await store.listPendingStateUpdateOperations(scope.ownerKey))[0].operation).toBe("STATE_UPDATE_INDEPENDENT");
+});
+
+it("S07 a contradictory decision from another device stays visible and cannot erase the local proposal",async()=>{
+ const f=await independentFixture();await store.queueIndependentResolution!({...attendanceScope,localRecordId:f.own.localRecordId,subjectRecordId:subject.id,conflictIdentity:f.selected.conflictIdentity!,action:"DISCARD"});
+ const receipt={version:1 as const,intentRequestId:f.own.clientRequestId!,action:"CONFIRM_ADDITIONAL" as const,appView:{id:attendanceScope.appViewId},resolverUserId:"synthetic-operator",resolvedAt:"2026-10-12T13:00:00Z",originalRecordId:event.recordId,result:{result:"CREATED" as const,subjectRecordId:subject.id,recordId:"own-exception",updatedAt:"2026-10-12T13:00:00Z",operationReceipt:{...f.proof,outcome:"ACCEPTED" as const}}};
+ const item={clientRequestId:f.own.clientRequestId!,intent:{version:1 as const,operatorUserId:"synthetic-operator",clientRequestId:f.own.clientRequestId!,policyKey:f.marker.policyKey,receivedAt:event.updatedAt,original:coreOriginalFromPayload(f.operation.payload)},result:f.conflict,resolution:receipt};
+ await store.restoreIndependentOperations!({...attendanceScope,items:[item]});await reopenFile();
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(1);const conflict=(await store.listStateUpdateConflicts(attendanceScope))[0];
+ expect(conflict.independentResolution?.action).toBe("DISCARD");expect(conflict.independentResolutionDisagreement?.action).toBe("CONFIRM_ADDITIONAL");
+ expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:f.own.localRecordId,clientRequestId:f.own.clientRequestId!})).toBe("conflict");
+ await store.queueIndependentResolution!({...attendanceScope,localRecordId:f.own.localRecordId,subjectRecordId:subject.id,conflictIdentity:conflict.conflictIdentity!,action:"CONFIRM_ADDITIONAL"});
+ const op=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];await store.completeIndependentResolution!(op,receipt);
+ expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toHaveLength(0);expect(await harness.db.getAllAsync("SELECT key FROM app_metadata WHERE key LIKE 'state_update_resolution_attempt:%'")).toHaveLength(1);
+});
+it("S07 a recovery read without mutations does not invalidate the active capture view",async()=>{
+ const {own}=await independentFixture();const before=await harness.db.getAllAsync("SELECT * FROM pending_operations");const events:unknown[]=[];const unsubscribe=subscribeLocalDatabaseCacheChanges(()=>{events.push(true);});
+ try{await store.restoreIndependentOperations!({...attendanceScope,items:[]});expect(events).toEqual([]);expect(await harness.db.getAllAsync("SELECT * FROM pending_operations")).toEqual(before);expect((await store.listStateUpdateConflicts(attendanceScope))[0].localRecordId).toBe(own.localRecordId);}finally{unsubscribe();}
+});
+it("S07 accepted central history without a local pending command leaves its receipt and view unchanged",async()=>{
+ await fileDatabase();await cacheAttendanceDefinition();await seedSubject();const prepared=(await store.getAppViewDefinition(scope.ownerKey,scope.contractId,attendanceScope.appViewId))!;await store.upsertAppViewDefinition({...prepared,definition:{...prepared.definition,appView:{...prepared.definition.appView!,config:{...prepared.definition.appView!.config,operationIntegrity:{version:1,semantics:"FACT",allowAdditionalResolution:true}}}}} as Parameters<typeof store.upsertAppViewDefinition>[0]);
+ const own=await store.saveStateUpdateLocally(inputFor()),op=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0],payload=op.payload as import("./state-update-offline").OfflineStateUpdatePayload;const marker=payload.independentOperation!;
+ const accepted={result:"CREATED" as const,recordId:"owned-accepted-history",updatedAt:event.updatedAt,subjectRecordId:subject.id,operationReceipt:{version:1 as const,semantics:"FACT" as const,kind:"CREATE" as const,outcome:"ACCEPTED" as const,clientRequestId:own.clientRequestId!,policyKey:marker.policyKey}};await store.completeStateUpdateOperation(op,accepted);const before=await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId);const events:unknown[]=[];const unsubscribe=subscribeLocalDatabaseCacheChanges(()=>{events.push(true);});
+ try{await store.restoreIndependentOperations!({...attendanceScope,items:[{clientRequestId:own.clientRequestId!,intent:{version:1,operatorUserId:"operator",clientRequestId:own.clientRequestId!,policyKey:marker.policyKey,receivedAt:event.updatedAt,original:coreOriginalFromPayload(payload)},result:accepted,resolution:null}]});expect(events).toEqual([]);expect(await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId)).toEqual(before);expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toEqual([]);}finally{unsubscribe();}
+});

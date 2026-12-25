@@ -933,10 +933,11 @@ function fallbackFieldLabel(fieldId: string) {
   return `Campo ${fieldId.slice(0, 8)}`;
 }
 
-export function stateUpdateResolutionFeedback(outcome: "local" | "confirmed" | "pending" | "conflict" | "failed" | "superseded") {
+export function stateUpdateResolutionFeedback(outcome: "local" | "confirmed" | "pending" | "conflict" | "failed" | "superseded" | "discarded") {
   const messages = {
     local: "Resolucion local guardada con el estado de Opco.",
     confirmed: "Cambio confirmado por Opco.",
+    discarded: "Tu registro fue descartado en Opco; el original se conserva.",
     pending: "Cambio guardado; envio pendiente.",
     conflict: "Opco devolvio un nuevo conflicto. Revisa ambas versiones.",
     failed: "El envio del cambio fallo. La intencion se conserva.",

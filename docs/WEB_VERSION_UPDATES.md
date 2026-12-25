@@ -92,3 +92,13 @@ The pre-existing initial SQLite-contention recovery screen (before any usable
 form mounts) is not replaced by C-15. Its behavior remains for the C-14 audit;
 this change does not certify multi-tab operational use. The version action itself
 never forces another tab to close or reload and requires a single remaining tab.
+
+
+## A01 — activación automática conservadora
+
+El hook raíz comprueba inicio, reconexión y primer plano; comparte verificación, preparación, barrera SQLite y exclusión con el flujo manual C-15. Prepara en segundo plano y activa únicamente en Inicio verificablemente seguro, sin exigir cero pendientes. Nunca recarga una experiencia entre capturas. Ante duda o fallo difiere y conserva el documento operativo. V2.1 abierto no recibe esta lógica retroactivamente. [Contrato, límites y rollback](A01_S07_20261223.md).
+
+
+## A01.1 — reevaluación al liberarse SQLite
+
+Una actualización preparada que se difirió por actividad SQLite recibe ahora la señal `subscribeSQLiteCoordinatorIdle`. La notificación ocurre una vez por drenaje terminado, después de liberar el coordinador, y no confirma operaciones ni modifica SQLite. El hook raíz mantiene una suscripción por scope, cancelada en cleanup. El controlador conserva exclusión, protección contra recargas repetidas y todas las comprobaciones originales de seguridad y publicación; una notificación durante su propio cierre no inicia otra activación. Sin polling. [Evidencia RED/GREEN y límites](A011_SQLITE_IDLE_20261225.md).
