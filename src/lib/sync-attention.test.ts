@@ -22,3 +22,9 @@ describe("read-only Attendance attention destination",()=>{
   expect(buildSyncAttentionProblems([row],[view],scope)[0].href?.params.attentionMode).toBeUndefined();
  });
 });
+
+it("a rejected composite operation reopens its own identity context without inventing a turn",()=>{
+ const generic={...view,config:{...view.config,workflowKey:"state-update"}} as AppView;
+ const problem=buildSyncAttentionProblems([{...row,sync_status:"failed",values_json:JSON.stringify({appViewId:"view",subjectRecordId:"subject",date:"2026-10-09",identity:{version:1,definitionId:"definition",values:{slot:"B"}}})}],[generic],scope)[0];
+ expect(problem.href?.params).toMatchObject({attentionRecordId:"local",attentionDate:"2026-10-09",reportContext:JSON.stringify({slot:"B"})});
+});

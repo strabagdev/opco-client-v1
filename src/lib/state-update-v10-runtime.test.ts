@@ -671,3 +671,77 @@ it("S07 accepted central history without a local pending command leaves its rece
  const accepted={result:"CREATED" as const,recordId:"owned-accepted-history",updatedAt:event.updatedAt,subjectRecordId:subject.id,operationReceipt:{version:1 as const,semantics:"FACT" as const,kind:"CREATE" as const,outcome:"ACCEPTED" as const,clientRequestId:own.clientRequestId!,policyKey:marker.policyKey}};await store.completeStateUpdateOperation(op,accepted);const before=await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId);const events:unknown[]=[];const unsubscribe=subscribeLocalDatabaseCacheChanges(()=>{events.push(true);});
  try{await store.restoreIndependentOperations!({...attendanceScope,items:[{clientRequestId:own.clientRequestId!,intent:{version:1,operatorUserId:"operator",clientRequestId:own.clientRequestId!,policyKey:marker.policyKey,receivedAt:event.updatedAt,original:coreOriginalFromPayload(payload)},result:accepted,resolution:null}]});expect(events).toEqual([]);expect(await harness.db.getFirstAsync("SELECT * FROM entity_records WHERE local_id=?",own.localRecordId)).toEqual(before);expect(await harness.db.getAllAsync("SELECT id FROM pending_operations")).toEqual([]);}finally{unsubscribe();}
 });
+
+const rejectionDetails = { entityTypeId:scope.targetEntityTypeId, fields:[{fieldId:"status",source:"state",messages:["Este campo es obligatorio."]}] };
+async function rejectedCreate() {
+  await fileDatabase();await cacheAttendanceDefinition();
+  const own=await store.saveStateUpdateLocally({...inputFor(),independentOperation:{version:1,kind:"CREATE",policyKey:"test-policy"}});
+  const [operation]=await store.listPendingStateUpdateOperations(scope.ownerKey);
+  await store.markStateUpdateOperationSyncing(operation.id,operation.clientRequestId);
+  await store.failStateUpdateOperation(operation,"INVALID_FIELD_VALUE","Completa el campo.",rejectionDetails,400);
+  return {own,operation};
+}
+it("validation correction preserves rejection, atomically creates one successor, survives reopen and rejects stale delivery",async()=>{
+  const {own,operation}=await rejectedCreate();await reopenFile();
+  const candidate=await store.getRejectedStateUpdateCandidate!({...attendanceScope,subjectRecordId:subject.id,localRecordId:own.localRecordId});
+  expect(candidate?.record.clientRequestId).toBe(operation.clientRequestId);
+  const other=await store.saveStateUpdateLocally({...inputFor(),subjectRecordId:"independent-other",independentOperation:{version:1,kind:"CREATE",policyKey:"test-policy"}});
+  const input={...inputFor(),stateValues:[{fieldId:"status",optionId:"present"}],targetLocalRecordId:own.localRecordId,
+    correctRejectedRequestId:operation.clientRequestId,expectedUpdatedAt:null,assertCorrectionActive:()=>true};
+  const corrected=await store.saveStateUpdateLocally(input);
+  expect(corrected.localRecordId).toBe(own.localRecordId);expect(corrected.clientRequestId).not.toBe(operation.clientRequestId);
+  expect(corrected.independentOperation?.kind).toBe("CREATE");
+  const traceRows=await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE key LIKE '%state-update-validation-correction%'");
+  expect(traceRows).toHaveLength(1);expect(JSON.parse(traceRows[0].value)).toMatchObject({originalOperation:{clientRequestId:operation.clientRequestId},successorClientRequestId:corrected.clientRequestId});
+  expect(await store.markStateUpdateOperationSyncing(operation.id,operation.clientRequestId)).toBe(false);
+  await expect(store.saveStateUpdateLocally(input)).rejects.toThrow();
+  await reopenFile();const pending=await store.listPendingStateUpdateOperations(scope.ownerKey);
+  expect(pending).toHaveLength(2);expect(pending.find(p=>p.localRecordId===own.localRecordId)).toMatchObject({clientRequestId:corrected.clientRequestId,attempts:0});
+  expect(pending.find(p=>p.localRecordId===other.localRecordId)).toBeDefined();
+  const next=pending.find(p=>p.localRecordId===own.localRecordId)!;
+  expect((next.payload as {localDelivery:string}).localDelivery).toBe("never-dispatched");
+  await store.completeStateUpdateOperation(next,{result:"CREATED",recordId:"corrected-remote",subjectRecordId:subject.id,updatedAt:event.updatedAt,
+    operationReceipt:{version:1,semantics:"FACT",kind:"CREATE",outcome:"ACCEPTED",clientRequestId:next.clientRequestId,policyKey:"test-policy"}});
+  await store.completeStateUpdateOperation(next,{result:"CREATED",recordId:"corrected-remote",subjectRecordId:subject.id,updatedAt:event.updatedAt,
+    operationReceipt:{version:1,semantics:"FACT",kind:"CREATE",outcome:"ACCEPTED",clientRequestId:next.clientRequestId,policyKey:"test-policy"}});
+  await reopenFile();
+  expect(await store.getStateUpdateResolutionOutcome({...attendanceScope,localRecordId:own.localRecordId,clientRequestId:next.clientRequestId})).toBe("confirmed");
+  expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toHaveLength(1);
+  expect(await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE key LIKE '%state-update-validation-correction%'")).toHaveLength(1);
+
+});
+it.each([["OpcoNetworkError",null],["INVALID_FIELD_VALUE",503],["AUTH_SESSION_CHANGED",400],["CONFLICT",409],["INVALID_FIELD_VALUE",400]] as const)("does not unlock missing/ambiguous rejection evidence: %s/%s",async(code,status)=>{
+  await fileDatabase();const own=await store.saveStateUpdateLocally(inputFor());const [op]=await store.listPendingStateUpdateOperations(scope.ownerKey);
+  await store.markStateUpdateOperationSyncing(op.id,op.clientRequestId);
+  await store.failStateUpdateOperation(op,code,"Synthetic failure",undefined,status);
+  const before=await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",op.id);
+  await expect(store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:own.localRecordId,correctRejectedRequestId:op.clientRequestId,assertCorrectionActive:()=>true,expectedUpdatedAt:null})).rejects.toThrow();
+  expect(await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",op.id)).toEqual(before);
+});
+it("correction rolls back both trace and successor when the session retires",async()=>{
+  const {own,operation}=await rejectedCreate();let active=true;
+  const run=harness.db.runAsync.getMockImplementation()!;
+  harness.db.runAsync.mockImplementation((sql,...args)=>{if(sql.startsWith("DELETE FROM pending_operations"))active=false;return run(sql,...args);});
+  await expect(store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:own.localRecordId,correctRejectedRequestId:operation.clientRequestId,expectedUpdatedAt:null,assertCorrectionActive:()=>active})).rejects.toThrow();
+  harness.db.runAsync.mockImplementation(run);await reopenFile();
+  expect(await store.getRejectedStateUpdateCandidate!({...attendanceScope,subjectRecordId:subject.id,localRecordId:own.localRecordId})).not.toBeNull();
+  expect(await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE key LIKE '%state-update-validation-correction%'")).toHaveLength(0);
+});
+
+it("a corrected successor with a lost HTTP response keeps its own frozen identity instead of permitting another correction",async()=>{
+ const {own,operation}=await rejectedCreate();
+ const corrected=await store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:own.localRecordId,correctRejectedRequestId:operation.clientRequestId,assertCorrectionActive:()=>true,expectedUpdatedAt:null});
+ const [next]=await store.listPendingStateUpdateOperations(scope.ownerKey);await store.markStateUpdateOperationSyncing(next.id,next.clientRequestId);
+ await store.failStateUpdateOperation(next,"OpcoNetworkError","Response lost",undefined,null);
+ expect(await store.getRejectedStateUpdateCandidate!({...attendanceScope,subjectRecordId:subject.id,localRecordId:own.localRecordId})).toBeNull();
+ await expect(store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:own.localRecordId,correctRejectedRequestId:corrected.clientRequestId,assertCorrectionActive:()=>true,expectedUpdatedAt:null})).rejects.toThrow();
+ await reopenFile();expect((await harness.db.getFirstAsync("SELECT client_request_id FROM pending_operations WHERE id=?",next.id)).client_request_id).toBe(next.clientRequestId);
+});
+it("correction cannot change composite identity, logical day or ownership",async()=>{
+ const {own,operation}=await rejectedCreate();
+ const before=await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",operation.id);
+ await expect(store.saveStateUpdateLocally({...inputFor(),targetLocalRecordId:own.localRecordId,correctRejectedRequestId:operation.clientRequestId,assertCorrectionActive:()=>true,expectedUpdatedAt:null,
+   identity:{version:1,definitionId:"different",values:{slot:"B"}}})).rejects.toThrow();
+ expect(await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",operation.id)).toEqual(before);
+ expect(await store.getRejectedStateUpdateCandidate!({...attendanceScope,ownerKey:"other-owner",subjectRecordId:subject.id,localRecordId:own.localRecordId})).toBeNull();
+});

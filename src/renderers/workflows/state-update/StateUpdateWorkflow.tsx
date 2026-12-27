@@ -69,6 +69,7 @@ import {
 import { RecordFieldInput } from "@/renderers/records/RecordFieldInput";
 import {
   buildEffectiveStateSnapshot,
+  stateFieldValidationErrors,
   buildStateUpdateLatestRows,
   buildStateUpdateConflictRows,
   currentStateValue,
@@ -99,7 +100,7 @@ import { useExperienceOpeningTelemetry } from "@/renderers/experience-opening";
 import { useExperienceActivityReporter } from "@/renderers/use-experience-activity";
 import { useSession } from "@/state/session";
 import { shouldHandleStateUpdateRefresh } from "@/state/state-update-refresh";
-import { normalizeStateUpdateLogicalDate, type CachedStateUpdateRecord, type StateUpdateVisibleErrorResolution } from "@/lib/state-update-offline";
+import { stateUpdateRecordToItem, type RejectedStateUpdateCandidate, normalizeStateUpdateLogicalDate, type CachedStateUpdateRecord, type StateUpdateVisibleErrorResolution } from "@/lib/state-update-offline";
 import { reportWriteFeedback } from "@/lib/write-feedback";
 import {
   createStateUpdateVisibleErrorDiagnostics,
@@ -195,6 +196,9 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
   const [latestPage, setLatestPage] = useState(1);
   const [stateValues, setStateValues] = useState<StateValues>({});
   const [extraValues, setExtraValues] = useState<RecordFormValues>({});
+  const [stateErrors, setStateErrors] = useState<Record<string,string>>({});
+  const [rejectedCorrection, setRejectedCorrection] = useState<(RejectedStateUpdateCandidate & {scope:string}) | null>(null);
+  const [correctionEnabled, setCorrectionEnabled] = useState(false);
   const [extraErrors, setExtraErrors] = useState<RecordFormErrors>({});
   const [unresolvedExtraValues, setUnresolvedExtraValues] = useState<Record<string, string[]>>({});
   const [extraReadIssues, setExtraReadIssues] = useState<RecordFormErrors>({});
@@ -776,6 +780,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
   }
 
   function clearEditor() {
+    setStateErrors({});setRejectedCorrection(null);setCorrectionEnabled(false);
     setItems([]);
     setSelectedItem(null);
     setStateValues(response ? defaultStateValues(response.stateFields) : {});
@@ -789,6 +794,14 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     return compositeMode && !isOnline && !item.current && (verifiedOfflineAbsences.scope !== readScope || !verifiedOfflineAbsences.ids.includes(item.subject.id));
   }
   async function selectSubject(item: StateUpdateItem) {
+    const selectedScope = resolutionScope;
+    const candidate = attentionParams.attentionRecordId && ownerKey && selectedContractId && definitionCache.getRejectedStateUpdateCandidate
+      ? await definitionCache.getRejectedStateUpdateCandidate({ownerKey,contractId:selectedContractId,appViewId:appView.id,targetEntityTypeId:appView.config.targetEntityTypeId,
+          date:hasDate?date:undefined,identity,historyMode:response?.historyMode,uniqueness:response?.uniqueness,subjectRecordId:item.subject.id,
+          ...(attentionParams.attentionRecordId?{localRecordId:attentionParams.attentionRecordId}:{})}) : null;
+    if (resolutionScopeRef.current !== selectedScope || !resolutionMountedRef.current) return;
+    setRejectedCorrection(candidate ? {...candidate,scope:selectedScope} : null);setCorrectionEnabled(false);setStateErrors({});
+    if (candidate) item=stateUpdateRecordToItem(candidate.record);
     if (unavailableCompositeAbsence(item)) { setError("Prepara este contexto con conexión antes de crear un reporte sin conexión.");return; }
     if(response?.schedulePolicy && isOnline && !item.current && ownerKey && selectedContractId && definitionCache.getStateUpdateScheduleReviewCandidate) {
       const capturedScope=resolutionScope;
@@ -868,6 +881,9 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       return;
     }
 
+    if (rejectedCorrection && (!correctionEnabled || rejectedCorrection.scope !== resolutionScope)) {
+      setError("Selecciona Corregir registro para revisar la intención rechazada.");return;
+    }
     let selectedSchedule:StateUpdateScheduleMetadata;
     try {
       selectedSchedule=selectedItem.scheduleSelection ?? scheduleForStateUpdateEdit(response,selectedItem.current);
@@ -881,6 +897,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       fields: response.stateFields,
       formValues: stateValues,
     });
+    setStateErrors(stateFieldValidationErrors({currentStateValues:selectedItem.current?.stateValues,fields:response.stateFields,formValues:stateValues}));
     const nextExtraErrors = { ...validateFormFields(response.extraFields, extraValues), ...extraReadIssues, ...stateUpdateExtraMetadataErrors(response.extraFields) };
 
     if (stateSnapshot.error || Object.keys(nextExtraErrors).length > 0) {
@@ -895,7 +912,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     }
 
     const selectedScope = resolutionScope;
-    if (compositeMode && selectedItem.current && !overwrite) {
+    if (compositeMode && selectedItem.current && !overwrite && !rejectedCorrection) {
       const cached = ownerKey ? await definitionCache.getCachedRecord({ ownerKey, contractId: selectedContractId, entityTypeId: response.targetEntityType.id, recordId: selectedItem.current.recordId }) : null;
       if (resolutionScopeRef.current !== selectedScope || !resolutionMountedRef.current) return;
       if (!cached || cached.serverId) {
@@ -905,6 +922,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       }
     }
     const savingScope = resolutionScope;
+    const savingAuth = api.getAuthSessionGeneration();
     let writeMetadata;
     try { writeMetadata = overwrite && conflict ? workflowWriteMetadata(conflict.requested) : captureWorkflowWriteCommand(response.workflowWriteContract,Boolean(appView.config.workflowWritePolicy)||writeContractRequirementRef.current.required); }
     catch(error) { setError(error instanceof Error ? error.message : "Actualiza la experiencia antes de guardar.");return; }
@@ -927,21 +945,23 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
 
     try {
       const knownFact = isOperationalFact(appView.config) || Boolean(ownerKey && await definitionCache.hasIndependentPolicyFence?.({ownerKey,contractId:selectedContractId,appViewId:appView.id,targetEntityTypeId:response.targetEntityType.id}));
-      if (!isOnline || compositeMode || knownFact) {
+      if (!isOnline || compositeMode || knownFact || rejectedCorrection) {
         if (!ownerKey) {
           return;
         }
 
         const localRecord = await definitionCache.saveStateUpdateLocally({
           ...(isOperationalFact(appView.config)?{independentOperation:{version:1 as const,kind:expectedUpdatedAt?"UPDATE" as const:"CREATE" as const,policyKey:operationPolicyKey(appView.config)}}:{}),
-          ...(knownFact&&selectedItem.current?.localExpectedUpdatedAt===null?{targetLocalRecordId:selectedItem.current.recordId,editLocalIntent:true as const}:{}),
+          ...(!rejectedCorrection&&knownFact&&selectedItem.current?.localExpectedUpdatedAt===null?{targetLocalRecordId:selectedItem.current.recordId,editLocalIntent:true as const}:{}),
+          ...(rejectedCorrection ? {targetLocalRecordId:rejectedCorrection.record.localRecordId, correctRejectedRequestId:rejectedCorrection.record.clientRequestId,
+            assertCorrectionActive:()=>resolutionMountedRef.current && resolutionScopeRef.current===savingScope && api.isAuthSessionCurrent(savingAuth)} : {}),
           ...selectedSchedule,
       ...workflowWriteMetadata(entry),
           appViewId: appView.id,
           identity,
           contractId: selectedContractId,
           date: hasDate ? date : undefined,
-          expectedUpdatedAt: !overwrite && selectedItem.current?.localExpectedUpdatedAt !== undefined
+          expectedUpdatedAt: rejectedCorrection ? null : !overwrite && selectedItem.current?.localExpectedUpdatedAt !== undefined
             ? selectedItem.current.localExpectedUpdatedAt : expectedUpdatedAt ?? selectedItem.current?.updatedAt ?? null,
           preserveIdenticalConfirmedIntent: compositeMode,
           extraValues: buildStateUpdateExtraSubmit(response.extraFields, extraValues),
@@ -967,7 +987,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         clearVisibleError();
         clearEditor();
         await refreshRecordsSyncSummary();
-        if (knownFact && !compositeMode && isOnline) void syncPendingRecords().catch(() => undefined);
+        if ((knownFact || rejectedCorrection) && !compositeMode && isOnline) void syncPendingRecords().catch(() => undefined);
         if (compositeMode && isOnline) {
           await syncPendingRecords();
           await loadWorkflow({ operation: "refresh", subjectRecordId: localRecord.subject.id });
@@ -1404,6 +1424,14 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         <FormLayout><View style={styles.editorPanel}>
           <View style={styles.subjectText}>
             <SubjectIdentity subject={selectedItem.subject} config={appView.config.subjectPresentation} definition={visibleResponse.subjectPresentation} titleStyle={styles.panelName}/>
+            {rejectedCorrection?.scope === resolutionScope ? <View>
+              <Text accessibilityRole="alert">{rejectedCorrection.message}</Text>
+              {!correctionEnabled ? <Pressable accessibilityRole="button" onPress={()=>{
+                setCorrectionEnabled(true);
+                setStateErrors(Object.fromEntries(rejectedCorrection.details.fields.filter(f=>f.source==="state").map(f=>[f.fieldId,f.messages?.join(" ")??"Revisa este campo."])));
+                setExtraErrors(Object.fromEntries(rejectedCorrection.details.fields.filter(f=>f.source==="extra").map(f=>[visibleResponse.extraFields.find(x=>x.id===f.fieldId)?.key??f.fieldId,f.messages?.join(" ")??"Revisa este campo."])));
+              }}><Text>Corregir registro</Text></Pressable> : <Text>Corrige los campos indicados. La intención rechazada se conservará como antecedente.</Text>}
+            </View> : null}
             <Text style={styles.statusMeta}>Actual: {formatCurrentState(visibleResponse, selectedItem) ?? "Sin estado"}</Text>
           </View>
 
@@ -1413,7 +1441,8 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
               <DateFieldInput labelledBy={`${contextLabelPrefix}-editor-date`} label={visibleResponse.dateField?.name ?? "Campo de fecha"} required value={date} onChange={setDate} />
             </FieldFrame> }] : []),
             ...visibleResponse.stateFields.map(field => ({ key: `state:${field.fieldId}`, full: ["TEXT", "TEXTAREA"].includes(stateFieldType(field)), content:
-              <StateFieldInput field={field} onChange={(value) => {
+              <StateFieldInput field={field} error={stateErrors[field.fieldId]} onChange={(value) => {
+                setStateErrors(current=>({...current,[field.fieldId]:""}));
                 setStateValues((current) => ({ ...current, [field.fieldId]: value }));
                 setError(null);
               }} value={stateValues[field.fieldId]} /> })),
@@ -1432,7 +1461,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           ]} />
           <FormActions>
           <FormAction label={submitLabel} busyLabel="Guardando" busy={isSaving}
-            disabled={isSaving}
+            disabled={isSaving || Boolean(rejectedCorrection && !correctionEnabled)}
             onPress={() => void saveSelected()}
           />
           {ownerKey && selectedContractId && selectedItem.current ? <LocalReportCancellation store={definitionCache}
@@ -1522,7 +1551,7 @@ function initialStateValues(response: StateUpdateResponse | null, item: StateUpd
     return {};
   }
 
-  const values = defaultStateValues(response.stateFields);
+  const values: StateValues = item.current ? {} : defaultStateValues(response.stateFields);
 
   (item.current?.stateValues ?? []).forEach((value) => {
     const field = response.stateFields.find((candidate) => candidate.fieldId === value.fieldId);
@@ -1605,20 +1634,22 @@ function LatestList({
 
 function StateFieldInput({
   field,
+  error,
   onChange,
   value,
 }: {
   field: StateUpdateField;
+  error?: string;
   onChange(value: string | boolean): void;
   value: string | boolean | undefined;
 }) {
   const styles = useStateUpdateStyles();
   const type = stateFieldType(field);
-  const a11y = useFieldAccessibility(field.label, undefined, field.required);
+  const a11y = useFieldAccessibility(field.label, error, field.required);
 
   if (type === "SELECT") {
     return (
-      <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} errorId={a11y.errorId}>
+      <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} error={error} errorId={a11y.errorId}>
         <CompactSelect {...a11y.accessibility} indicatorPlacement="end" label={field.label} required={field.required} value={typeof value === "string" ? value : ""}
           options={field.options.map(option => ({ value: option.optionId, label: option.label, disabled: option.active === false }))}
           onChange={value => onChange(String(value))} />
@@ -1628,7 +1659,7 @@ function StateFieldInput({
 
   if (type === "DATE" || type === "TIME" || type === "DATETIME") {
     const Input = type === "DATE" ? DateFieldInput : type === "TIME" ? TimeFieldInput : DateTimeFieldInput;
-    return <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} errorId={a11y.errorId}>
+    return <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} error={error} errorId={a11y.errorId}>
       <Input {...a11y.accessibility} label={field.label} required={field.required} value={typeof value === "string" ? value : ""} onChange={onChange} />
     </FieldFrame>;
   }
@@ -1637,7 +1668,7 @@ function StateFieldInput({
     const selected = value === true;
 
     return (
-      <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} errorId={a11y.errorId}>
+      <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} error={error} errorId={a11y.errorId}>
         <Pressable {...a11y.controlProps} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
           {...(Platform.OS === "web" ? { "aria-checked": selected, onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => activateCompactCheckboxFromKeyboard(event, false, () => onChange(!selected)) } : {})}
           onPress={() => onChange(!selected)}
@@ -1651,7 +1682,7 @@ function StateFieldInput({
   }
 
   return (
-    <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} errorId={a11y.errorId}>
+    <FieldFrame label={field.label} labelId={a11y.labelId} required={field.required} error={error} errorId={a11y.errorId}>
       <TextInput
         {...a11y.controlProps}
         autoCapitalize="none"

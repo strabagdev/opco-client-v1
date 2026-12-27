@@ -181,6 +181,7 @@ export function buildEffectiveStateSnapshot({
       currentValue: currentStateValue(currentValues, field.fieldId),
       field,
       formValue: formValues[field.fieldId],
+      applyDefault: currentStateValues === undefined,
     });
 
     if (snapshot.error) {
@@ -196,6 +197,13 @@ export function buildEffectiveStateSnapshot({
   }
 
   return { error, hasChanges, stateValues };
+}
+
+export function stateFieldValidationErrors(input: Parameters<typeof buildEffectiveStateSnapshot>[0]) {
+  return Object.fromEntries(input.fields.flatMap(field => {
+    const result = buildEffectiveStateSnapshot({ ...input, fields: [field] });
+    return result.error ? [[field.fieldId, result.error]] : [];
+  }));
 }
 
 export function stateFieldOptionLabel(field: StateUpdateField, optionId: string | null | undefined) {
@@ -234,15 +242,17 @@ function buildEffectiveFieldSnapshot({
   currentValue,
   field,
   formValue,
+  applyDefault,
 }: {
   currentValue: StateUpdateCurrentFieldValue | null;
   field: StateUpdateField;
   formValue: string | boolean | undefined;
+  applyDefault: boolean;
 }) {
   if (stateFieldType(field) === "SELECT") {
     const formOptionId = normalizeOptionId(typeof formValue === "string" ? formValue : undefined);
     const currentOptionId = normalizeOptionId(currentValue?.optionId);
-    const defaultOptionId = validStateFieldOption(field, field.defaultOptionId)?.optionId ?? null;
+    const defaultOptionId = applyDefault && formValue === undefined ? validStateFieldOption(field, field.defaultOptionId)?.optionId ?? null : null;
     const effectiveOptionId = formOptionId ?? currentOptionId ?? defaultOptionId;
 
     if (!effectiveOptionId) {

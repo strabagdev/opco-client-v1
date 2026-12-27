@@ -819,6 +819,8 @@ export type SaveStateUpdateLocallyInput = AttendanceRepetitionCommand & Workflow
   preserveIdenticalConfirmedIntent?: boolean;
   targetLocalRecordId?: string;
   editLocalIntent?: true;
+  correctRejectedRequestId?: string;
+  assertCorrectionActive?: () => boolean;
   expectedUpdatedAt?: string | null;
   extraValues?: Record<string, EntityRecordValue>;
   historyMode: "append" | "update-current";
@@ -929,7 +931,23 @@ export type ReviewStateUpdateScheduleInput = StateUpdateScope & {
   previousApplication: import("./state-update-schedule").StateUpdateScheduleApplication;
   application: import("./state-update-schedule").StateUpdateScheduleApplication;
 };
+export function isDefinitiveStateUpdateRejection(operation: PendingOperation, record: CachedEntityRecord): boolean {
+  const payload = operation.payload as OfflineStateUpdatePayload;
+  const details = payload.lastErrorDetails;
+  return isStateUpdateOperation(operation.operation) && record.syncStatus === "failed" &&
+    !record.serverId && !operation.serverRecordId && operation.attempts > 0 &&
+    operation.lastErrorCode === "INVALID_FIELD_VALUE" && record.syncErrorCode === "INVALID_FIELD_VALUE" &&
+    payload.lastErrorHttpStatus === 400 && !payload.expectedUpdatedAt && !payload.expectedRecordId &&
+    !payload.targetRecordId && !payload.overwrite && !payload.operationReceipt && !payload.independentConflict && !payload.independentResolution &&
+    (!payload.independentOperation || payload.independentOperation.kind === "CREATE") &&
+    details?.entityTypeId === operation.entityTypeId && details.fields.length > 0 &&
+    details.fields.every(field => Boolean(field.fieldId) && ["state", "extra"].includes(field.source ?? "") && Boolean(field.messages?.length));
+}
+
+export type RejectedStateUpdateCandidate = { record: CachedStateUpdateRecord; details: StateUpdateSyncErrorDetails; message: string };
+
 export type StateUpdateOfflineStore = {
+  getRejectedStateUpdateCandidate?(input: StateUpdateScope & {subjectRecordId:string; localRecordId?:string}): Promise<RejectedStateUpdateCandidate | null>;
   getStateUpdateScheduleReviewCandidate?(input:StateUpdateScope & {subjectRecordId:string}):Promise<StateUpdateItem|null>;
   reviewStateUpdateSchedule?(input:ReviewStateUpdateScheduleInput):Promise<void>;
   getStateUpdateScheduleContext?(input: StateUpdateScope & {policy: import("./state-update-schedule").StateUpdateSchedulePolicy}): Promise<import("./state-update-schedule").CachedStateUpdateScheduleContext | null>;

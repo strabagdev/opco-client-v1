@@ -34,13 +34,17 @@ export function buildSyncAttentionProblems(rows: AttentionRow[], definitions: Ap
     const view = candidate && (candidate.type === "RECORDS" && candidate.config.entityTypeId === row.entity_type_id || candidate.type === "WORKFLOW" && candidate.config.targetEntityTypeId === row.entity_type_id) ? candidate : null;
     const workflow = row.operation === "STATE_UPDATE" || Boolean(id && typeof values.subjectRecordId === "string");
     const date = attentionDate(values.date ?? payload.date);
+    const identity = values.identity ?? payload.identity;
+    const identityValues = identity && typeof identity === "object" && !Array.isArray(identity) ? (identity as {values?:unknown}).values : null;
+    const reportContext = identityValues && typeof identityValues === "object" && !Array.isArray(identityValues) && Object.values(identityValues).every(value=>typeof value==="string")
+      ? JSON.stringify(identityValues) : null;
     const key = JSON.stringify([scope.ownerKey, scope.contractId, row.entity_type_id, row.local_id]);
     const state = row.sync_status === "conflict" ? "conflict" : row.sync_status === "failed" ? "failed" : "pending";
     const appViewId = view?.id ?? id;
     const supportedWorkflow = view?.type === "WORKFLOW" && ["attendance", "state-update"].includes(String(view.config.workflowKey));
     const href: SyncAttentionProblem["href"] = Boolean(row.values_json) && view && (!workflow || supportedWorkflow && (date || view.config.workflowKey === "state-update" && !view.config.dateFieldId))
       ? workflow
-        ? { pathname: "/view/[appViewId]", params: { appViewId: view.id, attentionRecordId: row.local_id, ...(date ? { attentionDate: date } : {}),
+        ? { pathname: "/view/[appViewId]", params: { appViewId: view.id, attentionRecordId: row.local_id, ...(view.type === "WORKFLOW" && view.config.workflowKey === "state-update" && reportContext ? {reportContext} : {}), ...(date ? { attentionDate: date } : {}),
             ...(view.type === "WORKFLOW" && view.config.workflowKey === "attendance" && state !== "conflict" ? { attentionMode: "read" } : {}) } }
         : state === "conflict"
           ? { pathname: "/view/[appViewId]/record/[recordId]/conflict", params: { appViewId: view.id, recordId: row.local_id } }

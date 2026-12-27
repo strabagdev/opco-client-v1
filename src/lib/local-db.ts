@@ -37,6 +37,7 @@ import { getSQLiteStatementErrorDiagnostic, preserveSQLiteStatementErrors, type 
 
 import { AppNavigationCache, CachedAppViewsSnapshot, CachedContextSnapshot } from "./app-navigation-cache";
 import {
+  isDefinitiveStateUpdateRejection,
   buildOfflineStateValues,
   createStateUpdateLocalRecordId,
   isStateUpdateCompatibleWorkflow,
@@ -320,6 +321,7 @@ export function getLocalDatabase(): LocalDatabase {
       getStateUpdateCurrentCoverage,
     getStateUpdateScheduleContext,
     getStateUpdateScheduleReviewCandidate,
+    getRejectedStateUpdateCandidate,
     reviewStateUpdateSchedule,
       setStateUpdateCurrentCoverage,
 	    getOfflinePreparationDiagnostics,
@@ -3089,7 +3091,7 @@ async function saveStateUpdateLocallyWithRecordId(
   conflictIdentity?: string,
 ) {
   if(rawInput.targetRecordId && !rawInput.targetLocalRecordId && !resolvedLocalRecordId) throw Error("Selecciona primero la copia local del registro que se va a editar.");
-  if(rawInput.targetLocalRecordId && (!rawInput.repetitionPolicy || rawInput.repetitionPolicy==="ONE_PER_DAY") && !rawInput.editLocalIntent) throw Error("La edición por registro requiere una política compatible.");
+  if(rawInput.targetLocalRecordId && (!rawInput.repetitionPolicy || rawInput.repetitionPolicy==="ONE_PER_DAY") && !rawInput.editLocalIntent && !rawInput.correctRejectedRequestId) throw Error("La edición por registro requiere una política compatible.");
   if (rawInput.uniqueness === "subject-date-fields" && (!rawInput.identity || !rawInput.date)) throw new Error("COMPOSITE_CONTEXT_REQUIRED");
   const input = {
     ...rawInput,
@@ -3170,7 +3172,18 @@ async function saveStateUpdateLocallyWithRecordId(
           STATE_UPDATE_OPERATION,
         )
       : null;
-    if (input.targetLocalRecordId && !existingRecord?.serverId && existingOperation && existingOperation.attempts>0 && !(existingOperation.last_error_code==="ATTENDANCE_REPEAT_CONFIRMATION_REQUIRED" && input.repetitionAcknowledged===true)) throw Error("El envío de este registro debe resolverse antes de editarlo; se conserva la intención.");
+    if (input.correctRejectedRequestId) {
+      if (!input.targetLocalRecordId || !existingRecord || !existingOperation ||
+          existingOperation.client_request_id !== input.correctRejectedRequestId ||
+          !isDefinitiveStateUpdateRejection(mapPendingOperationRow(existingOperation), existingRecord) ||
+          !input.assertCorrectionActive?.()) throw Error("El rechazo no acredita una corrección segura. Se conserva la intención original.");
+      const original = parsePendingStateUpdatePayload(existingOperation.payload_json)!;
+      if (original.appViewId !== input.appViewId || original.subjectRecordId !== input.subjectRecordId ||
+          normalizeStateUpdateLogicalDate(original.date) !== input.date || compositeIdentityKey(original.identity) !== compositeIdentityKey(input.identity)) throw Error("La corrección no corresponde a esta intención.");
+      input.independentOperation = original.independentOperation;
+      input.overwrite = false;
+    }
+    if (!input.correctRejectedRequestId && input.targetLocalRecordId && !existingRecord?.serverId && existingOperation && existingOperation.attempts>0 && !(existingOperation.last_error_code==="ATTENDANCE_REPEAT_CONFIRMATION_REQUIRED" && input.repetitionAcknowledged===true)) throw Error("El envío de este registro debe resolverse antes de editarlo; se conserva la intención.");
     const pinnedPayload = existingOperation ? parsePendingStateUpdatePayload(existingOperation.payload_json) : null;
     if(input.editLocalIntent){
       if(input.expectedUpdatedAt!=null||!input.targetLocalRecordId||!existingRecord||existingRecord.serverId||existingRecord.syncStatus!=="pending_create"||!existingOperation||existingOperation.attempts!==0||(pinnedPayload as Record<string,unknown>|null)?.localDelivery!=="never-dispatched"||pinnedPayload?.independentOperation?.kind!=="CREATE")throw Error("Esta intención ya pudo enviarse. Se conserva sin convertir la edición en otra entrega.");
@@ -3274,7 +3287,7 @@ async function saveStateUpdateLocallyWithRecordId(
     if (resolvedLocalRecordId && !existingOperation) {
       throw new Error("La operacion del conflicto ya no esta disponible.");
     }
-    const clientRequestId = input.editLocalIntent && existingOperation ? existingOperation.client_request_id : resolveStateUpdateClientRequestId({
+    const clientRequestId = input.correctRejectedRequestId ? createClientRequestId() : input.editLocalIntent && existingOperation ? existingOperation.client_request_id : resolveStateUpdateClientRequestId({
       existingClientRequestId: resolvedLocalRecordId ? undefined : existingOperation?.client_request_id,
       existingPayload: resolvedLocalRecordId ? null : existingPayload,
       nextPayload,
@@ -3282,10 +3295,18 @@ async function saveStateUpdateLocallyWithRecordId(
     const payload: OfflineStateUpdatePayload = {
       ...nextPayload,
       clientRequestId,
-      ...(!existingOperation || (existingOperation.attempts === 0 && (existingPayload as Record<string, unknown> | null)?.localDelivery === "never-dispatched")
+      ...(input.correctRejectedRequestId || !existingOperation || (existingOperation.attempts === 0 && (existingPayload as Record<string, unknown> | null)?.localDelivery === "never-dispatched")
         ? { localDelivery: "never-dispatched" } : {}),
     };
     const syncStatus: RecordSyncStatus = existingRecord?.serverId || expectedUpdatedAt ? "pending_update" : "pending_create";
+
+    if (input.correctRejectedRequestId && existingOperation && existingRecord) {
+      if (!input.assertCorrectionActive?.()) throw Error("El contexto cambió; se conserva la intención original.");
+      await transaction.runAsync("INSERT INTO app_metadata(key,value) VALUES(?,?)",
+        localScopeKey("state-update-validation-correction", [input.ownerKey, input.contractId, input.targetEntityTypeId, input.correctRejectedRequestId, clientRequestId]),
+        JSON.stringify({ version: 1, at: now, originalOperation: mapPendingOperationRow(existingOperation), originalRecord: existingRecord, successorClientRequestId: clientRequestId }));
+      await transaction.runAsync("DELETE FROM pending_operations WHERE id=? AND client_request_id=?", existingOperation.id, input.correctRejectedRequestId);
+    }
 
     // Persist request identity in the existing JSON snapshot, without a schema change.
     values.clientRequestId = clientRequestId;
@@ -3355,6 +3376,7 @@ async function saveStateUpdateLocallyWithRecordId(
     });
 
     if (!record) throw new Error("No fue posible leer el cambio de estado local guardado.");
+    if (input.correctRejectedRequestId && !input.assertCorrectionActive?.()) throw Error("El contexto cambió; se conserva la intención original.");
     saved = normalizeStateUpdateRecord(record, clientRequestId);
   }, "transaction:state-update-save");
   return saved!;
@@ -6974,6 +6996,20 @@ async function getStateUpdateScheduleContext(input: StateUpdateScope & {policy:S
   try {const parsed=JSON.parse(row.value) as CachedStateUpdateScheduleContext;validateScheduleResolution(input.policy,parsed.resolution,input);
     return typeof parsed.refreshedAt==="string" && Number.isFinite(Date.parse(parsed.refreshedAt)) ? parsed : null;
   } catch {return null;}
+}
+
+async function getRejectedStateUpdateCandidate(input: StateUpdateScope & {subjectRecordId:string;localRecordId?:string}):Promise<import("./state-update-offline").RejectedStateUpdateCandidate|null> {
+  const db = await getDatabase();
+  const record = input.localRecordId
+    ? await getCachedRecordFromDatabase(db, {ownerKey:input.ownerKey,contractId:input.contractId,entityTypeId:input.targetEntityTypeId,recordId:input.localRecordId})
+    : await findStateUpdateRecordForSubject(input, db);
+  if (!record || record.values.appViewId !== input.appViewId || record.values.subjectRecordId !== input.subjectRecordId ||
+      normalizeStateUpdateLogicalDate(record.values.date as string|undefined) !== normalizeStateUpdateLogicalDate(input.date) ||
+      compositeIdentityKey(record.values.identity as import("./opco-api").CompositeStateIdentity|undefined) !== compositeIdentityKey(input.identity)) return null;
+  const operation = await getStateUpdatePendingOperation(db,input.ownerKey,record.localId);
+  if (!operation || operation.contractId !== input.contractId || operation.entityTypeId !== input.targetEntityTypeId || !isDefinitiveStateUpdateRejection(operation,record)) return null;
+  const payload = operation.payload as OfflineStateUpdatePayload;
+  return { record:normalizeStateUpdateRecord(record,operation.clientRequestId), details:payload.lastErrorDetails!, message:operation.lastErrorMessage ?? "Corrige los campos rechazados antes de reenviar." };
 }
 
 /** Only an explicitly rejected, not accepted create may pin another schedule as a NEW command. */

@@ -4,6 +4,7 @@ import { CachedStateUpdateRecord } from "@/lib/state-update-offline";
 import { EntityField, EntityRecordValue, StateUpdateBatchResult, StateUpdateField, StateUpdateResponse } from "@/lib/opco-api";
 import {
   buildEffectiveStateSnapshot,
+  stateFieldValidationErrors,
   compositeContextInstruction,
   buildStateUpdateLatestRows,
   buildStateUpdateConflictRows,
@@ -802,4 +803,20 @@ it("a successful read preserves the scheduled local conflict envelope in both cu
   expect(result.latest?.[0].scheduleApplication).toEqual(application);
   expect(local.conflictRemoteScheduleApplication).toEqual(remoteApplication);
   expect(remote.items[0].current?.scheduleApplication).toEqual(remoteApplication);
+});
+
+it("reports each missing required field and retains satisfied partial-edit values including zero/false",()=>{
+ const fields=[{fieldId:"count",label:"Count",required:true,type:"INTEGER",options:[]},{fieldId:"flag",label:"Flag",required:true,type:"BOOLEAN",options:[]},{fieldId:"choice",label:"Choice",required:true,type:"SELECT",options:[{optionId:"a",label:"A",value:"a"}]}] as StateUpdateField[];
+ expect(stateFieldValidationErrors({fields,formValues:{}})).toEqual({count:"Count es obligatorio.",flag:"Flag es obligatorio.",choice:"Choice es obligatorio."});
+ expect(stateFieldValidationErrors({fields,formValues:{count:"0",flag:false,choice:"a"}})).toEqual({});
+ expect(buildEffectiveStateSnapshot({fields,formValues:{},currentStateValues:[{fieldId:"count",value:0,label:null,optionId:null},{fieldId:"flag",value:false,label:null,optionId:null},{fieldId:"choice",optionId:"a",label:"A"}]}).error).toBeNull();
+});
+
+it("a new SELECT uses its default only before input and never replaces an explicit empty or an existing draft",()=>{
+ const field={fieldId:"choice",label:"Choice",required:true,type:"SELECT",defaultOptionId:"a",options:[{optionId:"a",label:"A",value:"a"},{optionId:"b",label:"B",value:"b"}]} as StateUpdateField;
+ expect(buildEffectiveStateSnapshot({fields:[field],formValues:{}}).stateValues[0].optionId).toBe("a");
+ expect(buildEffectiveStateSnapshot({fields:[field],formValues:{choice:"b"}}).stateValues[0].optionId).toBe("b");
+ expect(buildEffectiveStateSnapshot({fields:[field],formValues:{choice:""}}).error).toBe("Choice es obligatorio.");
+ expect(buildEffectiveStateSnapshot({fields:[field],currentStateValues:[],formValues:{}}).error).toBe("Choice es obligatorio.");
+ expect(buildEffectiveStateSnapshot({fields:[field],currentStateValues:[{fieldId:"choice",optionId:"b",label:"B"}],formValues:{}}).stateValues[0].optionId).toBe("b");
 });

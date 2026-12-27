@@ -2378,7 +2378,7 @@ function normalizeStateUpdateField(field: StateUpdateRawField): StateUpdateField
     label: coreField?.name ?? "",
     name: coreField?.name,
     options: field.options ?? [],
-    required: field.required ?? false,
+    required: Boolean(coreField?.required || field.required),
     type: normalizeStateUpdateFieldType(coreField?.type ?? field.type ?? field.fieldType),
   };
 }
