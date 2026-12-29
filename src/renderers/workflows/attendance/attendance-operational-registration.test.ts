@@ -140,7 +140,7 @@ describe("Operational registration is independent of consultation (actual handle
   });
   it("the existing single confirmation displays registration DATE, without manual-date actions", () => {
     const p = attendanceRepeatConfirmationPresentation({ localCount: 0, dateLabel: "22/11/2026", registration: { date: "2026-11-22", timeZone: "America/Santiago" } });
-    expect(p.dateSummary).toContain("22/11/2026"); expect(p.confirmLabel).toBe("Confirmar registro"); expect(p.message).toContain("Sin conexión");
+    expect(p.dateSummary).toContain("22/11/2026"); expect(p.confirmLabel).toBe("Confirmar registro"); expect(p.message).toContain("no acredita el conteo central actual");
     expect(source.text).not.toContain("Registrar con fecha manual"); expect(source.text).toContain('label={calendar?"Fecha de consulta"');
   });
 });

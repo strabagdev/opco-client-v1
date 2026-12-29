@@ -321,3 +321,50 @@ it("keeps exactly one pending presentation for the same creation command without
     expect(other.records.map(r=>r.recordId)).toEqual(["another-record","remote-selected","pending-B"]);
   }
 });
+
+it("a prepared online capture never waits for a person GET, retains an explicit warning and its original context",async()=>{
+ const c=fixture(true); Object.assign(c,{localInteractionReady:true});
+ c.api.getAttendanceWorkflow.mockRejectedValue(Error('Synthetic unavailable Core'));
+ await actual('saveRepeatedStatus',c)({optionId:'a',label:'A'});
+ expect(c.api.getAttendanceWorkflow).not.toHaveBeenCalled();
+ expect(c.repeatWarning).toMatchObject({localCount:1,remoteCount:undefined,entry:{contextValues:{relation:'lot'}}});
+ expect(c.saveEntry).not.toHaveBeenCalled();
+ await actual('confirmRepeatedRecord',c)();
+ expect(c.saveEntry).toHaveBeenCalledWith(expect.objectContaining({repetitionAcknowledged:true,contextValues:{relation:'lot'}}));
+});
+
+it.each(["MULTIPLE", "MULTIPLE_WITH_WARNING"])("B1 prepared %s selection does not query or wait for informational history", async policy => {
+ const c=fixture(true) as unknown as Record<string,any>;
+ c.appView.config.repetitionPolicy=policy;
+ Object.assign(c,{localInteractionReady:true,personReadRef:{current:null},setPersonReadPending:vi.fn(),setPersonRecordDate:vi.fn(),setEditingTarget:vi.fn(),setPersonRecords:vi.fn(),setSelectedItem:vi.fn(),setRefreshError:vi.fn(),setSuccessMessage:vi.fn()});
+ c.definitionCache.getAttendanceDailyRecords.mockImplementation(()=>new Promise(()=>{}));
+ await actual("selectRepeatedPerson",c)(c.selectedItem);
+ expect(c.setSelectedItem).toHaveBeenCalledWith(expect.objectContaining({attendance:null}));
+ expect(c.setPersonReadPending).toHaveBeenLastCalledWith(false);
+ expect(c.definitionCache.getAttendanceDailyRecords).not.toHaveBeenCalled();
+ expect(c.api.getAttendanceWorkflow).not.toHaveBeenCalled();
+});
+it("B1 prepared warning reads current pending records once at evaluation and never needs Core",async()=>{
+ const c=fixture(true) as unknown as Record<string,any>;c.localInteractionReady=true;
+ await actual("saveRepeatedStatus",c)({optionId:"a",label:"A"});
+ expect(c.definitionCache.getAttendanceDailyRecords).toHaveBeenCalledOnce();
+ expect(c.api.getAttendanceWorkflow).not.toHaveBeenCalled();
+ expect(c.repeatWarning).toMatchObject({localCount:1,remoteCount:undefined});
+ expect(c.saveEntry).not.toHaveBeenCalled();
+});
+it("B1 cannot interpret a failed necessary warning read as zero",async()=>{
+ const c=fixture(true) as unknown as Record<string,any>;c.localInteractionReady=true;
+ c.definitionCache.getAttendanceDailyRecords.mockRejectedValue(Error("SQLite unavailable"));
+ await actual("saveRepeatedStatus",c)({optionId:"a",label:"A"});
+ expect(c.repeatWarning).toBeNull();expect(c.saveEntry).not.toHaveBeenCalled();expect(c.setError).toHaveBeenCalledWith("SQLite unavailable");
+});
+
+
+it("C2 prepared online edit reads the same pinned local base without waiting for a GET",async()=>{
+ const {c,original}=editFixture();c.localInteractionReady=true;
+ c.api.getAttendanceWorkflow.mockImplementation(()=>new Promise(()=>{}));
+ c.normalizeStateUpdateRecord=()=>({subject:original.person,expectedUpdatedAt:"pinned-base",updatedAt:"newer-display",stateValues:[],extraValues:{}});
+ c.stateUpdateItemToAttendanceItem=vi.fn(({subject,current})=>({person:subject,attendance:{recordId:current.recordId,updatedAt:current.updatedAt,statusOptionId:"a"}}));
+ await actual("editRepeatedRecord",c)(original);
+ expect(c.api.getAttendanceWorkflow).not.toHaveBeenCalled();expect(c.setEditingTarget).toHaveBeenCalledWith({targetLocalRecordId:"local-snapshot",targetRecordId:"remote-selected"});expect(c.setSelectedItem).toHaveBeenCalledWith(expect.objectContaining({attendance:expect.objectContaining({updatedAt:"pinned-base"})}));
+});

@@ -191,13 +191,20 @@ it.each(['id"quoted', "id%_literal", "id-ñ-😀", "id\\slash"])("window keeps a
   expect(await raw.getFirstAsync("SELECT value FROM app_metadata WHERE key=?",key(id,extended))).not.toBeNull();
 });
 
-it("keeps the bounded window below the SDK's conservative parameter budget and falls back above200 IDs", async () => {
+it("keeps the parameter budget and full compatible reader above200 IDs while retaining only exact requested proofs", async () => {
   await insert("event");
   const read = vi.spyOn(raw,"getAllAsync");
   const window = await readStateUpdateSnapshotWindow(db,scope,["event",...Array.from({length:199},(_,n)=>"missing-"+n)]);
   expect(window.snapshots).toHaveLength(1);
   expect(read.mock.calls[0].length-1).toBeLessThanOrEqual(999);
   const oversized = await readStateUpdateSnapshotWindow(db,scope,Array.from({length:201},(_,n)=>"missing-"+n));
+  expect(read.mock.calls.at(-1)!.length-1).toBeLessThanOrEqual(999);
   expect(oversized.snapshots).toEqual(await stateUpdateSnapshots(db,scope));
-  expect(oversized.values.size).toBe(0);
+  expect(oversized.values.has(key("event"))).toBe(false);
+  expect(oversized.values.has(remoteKey("event"))).toBe(false);
+  expect(oversized.values.get(key("missing-0"))).toBeNull();
+  expect(oversized.values.get(key("missing-0",alias()))).toBeNull();
+  expect(oversized.values.get(remoteKey("missing-0"))).toBeNull();
+  await persistStateUpdateProjection(db,scope,envelope("missing-0").row as never,true,oversized);
+  expect(await raw.getFirstAsync("SELECT value FROM app_metadata WHERE key=?",remoteKey("missing-0"))).not.toBeNull();
 });

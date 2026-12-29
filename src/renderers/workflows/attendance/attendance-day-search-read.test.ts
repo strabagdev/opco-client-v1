@@ -1,3 +1,4 @@
+import { stateUpdateReadFence } from "../../../lib/state-update-read-fence";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -16,6 +17,7 @@ function cacheHarness() {
   const seed = { appView: { id: "view" }, date: "2026-12-01", sourceEntityType: { id: "people" }, latest: Array.from({ length: 10 }, (_, id) => ({ id })), summary: { totalRegistered: 137 }, codeSearchField: { id: "identity", key: "reference", type: "TEXT" } };
   const complete = { ...seed, latest: Array.from({ length: 137 }, (_, id) => ({ id })) };
   const context = {
+    stateUpdateReadFence,
     ownerKey: "owner", selectedContractId: "contract", token: "synthetic", appView: { id: "view", config: {} }, authGeneration: 1, resolutionScope: "scope",
     resolutionMountedRef: { current: true }, resolutionScopeRef: { current: "scope" },
     api: { isAuthSessionCurrent: vi.fn(() => true), getRevisionRead: vi.fn(async () => ({})), getEntityDefinition: vi.fn(async () => ({ entity: { id: "people" } })) },

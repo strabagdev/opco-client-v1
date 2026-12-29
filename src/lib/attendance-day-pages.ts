@@ -1,3 +1,4 @@
+import { bindStateUpdateRead, stateUpdateReadFence } from "./state-update-read-fence";
 import type {AttendanceResponse} from "./opco-api";
 import {assertRevisionRequestBinding, revisionCanonical, validateRevisionDownload, RevisionReceiptError, type RevisionDownload, type RevisionResource} from "./revision-receipts";
 
@@ -71,5 +72,6 @@ export async function completeAttendanceDay(input: {
   // Clone rather than freeze a caller-owned seed/page. Partial pages are never persisted.
   const response=JSON.parse(JSON.stringify({...pages[0].normalized as AttendanceResponse,daySnapshot:undefined,latest:events})) as AttendanceResponse;
   freeze(response);completeDays.set(response,scopeKey(input));
+  bindStateUpdateRead(response,stateUpdateReadFence(seed));
   return {response,pages};
 }

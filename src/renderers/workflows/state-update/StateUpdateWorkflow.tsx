@@ -44,7 +44,7 @@ import {
 
 import { AppIcon } from "@/components/app-icon";
 import { ReadLoadingState } from "@/components/read-loading-indicator";
-import { buildStateUpdateCoverageScope, hasSuccessfulHydration } from "@/lib/app-view-definitions-cache";
+import { buildStateUpdateCoverageScope, hasSuccessfulHydration, hasCompatibleLocalWorkflow } from "@/lib/app-view-definitions-cache";
 import { createClientRequestId } from "@/lib/client-request-id";
 import {
   getRelationTargetEntityTypeId,
@@ -57,6 +57,7 @@ import { manualSearchControlsStyle, manualSearchInputLayout, stableSubmitButtonS
 import {
   EntityDefinition,
   OpcoNetworkError,
+  OpcoApiError,
   StateUpdateBatchResult,
   StateUpdateEntry,
   StateUpdateField,
@@ -224,6 +225,8 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
   const resolutionScopeRef = useRef(resolutionScope);
   useLayoutEffect(() => { resolutionScopeRef.current = resolutionScope; }, [resolutionScope]);
   const resolutionInFlightRef = useRef(false);
+  const saveInFlightRef = useRef<object | null>(null);
+  const revokedLocalScopeRef = useRef<string | null>(null);
   const resolutionMountedRef = useRef(false);
   useLayoutEffect(() => {
     resolutionMountedRef.current = true;
@@ -372,7 +375,12 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       return false;
     }
 
+    const generation = api.getAuthSessionGeneration();
+    const capturedScope = resolutionScope;
+    const current = () => api.isAuthSessionCurrent(generation) && resolutionMountedRef.current && resolutionScopeRef.current === capturedScope && isStateUpdateVisualRequestCurrent(requestSequenceRef.current, query.requestId);
+    if (revokedLocalScopeRef.current === JSON.stringify([capturedScope,generation])) return false;
     const prepared = await definitionCache.getAppViewDefinition(ownerKey, selectedContractId, appView.id);
+    if (!current()) return false;
 
     if (prepared?.definition.kind !== "state-update") {
       setError(query.fallbackReason === "network-load"
@@ -449,7 +457,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         .then((results) => results.filter((item) => item.subject.id === query.subjectRecordId));
     }
 
-    if (!isStateUpdateVisualRequestCurrent(requestSequenceRef.current, query.requestId)) {
+    if (!current()) {
       return false;
     }
 
@@ -505,12 +513,15 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     };
     const visibleLocalConflicts = filterStateUpdateConflictsForQuery(localConflicts, query, nextResponse);
     const nextVisibleResponse = mergeStateUpdateResponseWithLocalConflicts(nextResponse, visibleLocalConflicts);
-    setResponse((current) => query.appendLatest && current
-      ? {
-          ...nextVisibleResponse,
-          latest: mergeStateUpdateLatestUpdates(current.latest ?? [], nextVisibleResponse.latest ?? []),
-        }
-      : nextVisibleResponse);
+    setResponse((current) => {
+      const local = query.appendLatest && current
+        ? {...nextVisibleResponse,latest:mergeStateUpdateLatestUpdates(current.latest ?? [],nextVisibleResponse.latest ?? [])}
+        : nextVisibleResponse;
+      // A local projection is not a new capability negotiation. Retain the last
+      // compatible remote batch hint; Core still verifies its fingerprint.
+      return current?.appView.id === appView.id && current.sourceEntityType.id === local.sourceEntityType.id && current.targetEntityType.id === local.targetEntityType.id
+        ? {...local,currentBatchCapabilities:current.currentBatchCapabilities} : local;
+    });
     setDurableConflicts(query.searchFieldId ? localConflicts : visibleLocalConflicts);
     setItems(nextItems);
     setLatestPage(latestPageToLoad);
@@ -528,7 +539,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     }
 
     return true;
-  }, [identity, contextReady, compositeMode, appView.id, appView.name, appView.slug, date, definitionCache, ownerKey, selectedContractId, setError, setItems, setDurableConflicts, setLatestPage, setOfflineHistoryState, readScope, setVerifiedOfflineAbsences]);
+  }, [api, resolutionScope, identity, contextReady, compositeMode, appView.id, appView.name, appView.slug, date, definitionCache, ownerKey, selectedContractId, setError, setItems, setDurableConflicts, setLatestPage, setOfflineHistoryState, readScope, setVerifiedOfflineAbsences]);
 
   const loadWorkflow = useCallback(async (query: { appendLatest?: boolean; operation?: StateUpdateVisibleErrorOperation; page?: number; search?: string; searchFieldId?: string; subjectRecordId?: string } = {}) => {
     if (!token || !selectedContractId) {
@@ -537,6 +548,9 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       return;
     }
 
+    const generation = api.getAuthSessionGeneration(), capturedScope = resolutionScope;
+    const current = () => api.isAuthSessionCurrent(generation) && resolutionMountedRef.current && resolutionScopeRef.current === capturedScope && isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId);
+    let localPresented = false;
     const activityScope = JSON.stringify([ownerKey, selectedContractId, appView.id, date, ...(compositeMode ? [identityKey] : [])]);
     if (!query.appendLatest) setReadRequests(current => ({ ...current, [activityScope]: (current[activityScope] ?? 0) + 1 }));
     const requestId = ++requestSequenceRef.current;
@@ -566,6 +580,14 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         return;
       }
 
+      const prepared = ownerKey ? await definitionCache.getAppViewDefinition(ownerKey, selectedContractId, appView.id) : null;
+      if (!current()) return;
+      if (ownerKey && hasCompatibleLocalWorkflow({cached:prepared,ownerKey,contractId:selectedContractId,appView})) {
+        localPresented = await loadOfflineWorkflow({...query,requestId});
+        if (!current()) return;
+        if (localPresented) { setIsLoading(false); setIsSearching(false); setIsLoadingMore(false); }
+      }
+
       const queryInput = {
         date: hasDate && date && contextReady ? date : undefined,
         identity: contextReady ? identity : undefined,
@@ -586,10 +608,11 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       }
       const nextResponse = await definitionLoad;
 
-      if (!isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)) {
+      if (!current()) {
         return;
       }
 
+      revokedLocalScopeRef.current = null;
       if (nextResponse.uniqueness === "subject-date-fields" && nextResponse.contextRequired) {
         setResponse(nextResponse);setItems([]);
         if (ownerKey) await definitionCache.upsertAppViewDefinition({ appViewId: appView.id, appViewType: "WORKFLOW", workflowKey: "state-update", ownerKey, contractId: selectedContractId,
@@ -610,13 +633,14 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           })
         : [];
 
-      if (!isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)) {
+      if (!current()) {
         return;
       }
 
       const visibleLocalConflicts = filterStateUpdateConflictsForQuery(localConflicts, query, nextResponse);
       const nextVisibleResponse = mergeStateUpdateResponseWithLocalConflicts(nextResponse, visibleLocalConflicts);
 
+      if (!localPresented) {
       setResponse((current) => query.appendLatest && current
         ? {
             ...nextVisibleResponse,
@@ -629,6 +653,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
       setOfflineHistoryState(null);
       setRefreshError(null);
       clearVisibleError();
+      }
       if (ownerKey) {
         if(nextResponse.workflowWriteContract !== undefined || nextResponse.schedulePolicy || nextResponse.codeSearchField || nextResponse.searchComparison) await definitionCache.upsertAppViewDefinition({appViewId:appView.id,appViewType:"WORKFLOW",workflowKey:"state-update",ownerKey,contractId:selectedContractId,status:"ready",lastPreparedAt:new Date().toISOString(),definition:{appView,kind:"state-update",codeSearchField:nextResponse.codeSearchField,subjectPresentation:nextResponse.subjectPresentation, searchComparison:nextResponse.searchComparison,sourceEntityTypeId:nextResponse.sourceEntityType.id,sourceEntityTypeName:nextResponse.sourceEntityType.name,targetEntityTypeId:nextResponse.targetEntityType.id,targetEntityTypeName:nextResponse.targetEntityType.name,subjectFieldId:nextResponse.subjectFieldId,dateFieldId:nextResponse.dateFieldId,stateFields:nextResponse.stateFields,extraFields:nextResponse.extraFields,identityFields:nextResponse.identityFields,identityDefinition:nextResponse.identityDefinition,historyMode:nextResponse.historyMode,uniqueness:nextResponse.uniqueness,workflowWriteContract:nextResponse.workflowWriteContract,schedulePolicy:nextResponse.schedulePolicy}});
         const pagination = nextResponse.latestPagination ?? {
@@ -675,8 +700,18 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           });
         }
       }
+      if (localPresented && current()) {
+        await loadOfflineWorkflow({...query,requestId});
+        if (current()) setResponse(value => value?.appView.id === appView.id ? {...value,currentBatchCapabilities:nextResponse.currentBatchCapabilities} : value);
+      }
     } catch (nextError) {
-      if (isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)) {
+      if (current()) {
+        if (nextError instanceof OpcoApiError && (nextError.status === 401 || nextError.status === 403)) {
+          revokedLocalScopeRef.current = JSON.stringify([capturedScope,generation]);
+          setSelectedItem(null); setResponse(null); setItems([]);
+          setError(stateUpdateLoadErrorMessage(nextError, connectivityStatus));
+          return;
+        }
         recordVisibleError({
           error: nextError,
           operation,
@@ -688,7 +723,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           try { loadedFromCache = await loadOfflineWorkflow({ ...query, fallbackReason: "network-load", requestId }); }
           catch (cacheError) {
             if (!(cacheError instanceof CodeSearchCacheError)) throw cacheError;
-            if (isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)) { setError(cacheError.message); setRefreshError(null); }
+            if (current()) { setError(cacheError.message); setRefreshError(null); }
             return;
           }
 
@@ -712,13 +747,13 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         else next[activityScope] -= 1;
         return next;
       });
-      if (isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)) {
+      if (current()) {
         setIsLoading(false);
         setIsSearching(false);
         setIsLoadingMore(false);
       }
     }
-  }, [api, appView, identity, identityKey, contextReady, compositeMode, clearVisibleError, connectivityStatus, date, definitionCache, hasDate, isOnline, loadOfflineWorkflow, ownerKey, recordVisibleError, selectedContractId, token, setDurableConflicts, setError, setIsLoading, setIsLoadingMore, setIsSearching, setItems, setLatestPage, setOfflineHistoryState, setReadRequests, setRefreshError, setResponse]);
+  }, [resolutionScope, api, appView, identity, identityKey, contextReady, compositeMode, clearVisibleError, connectivityStatus, date, definitionCache, hasDate, isOnline, loadOfflineWorkflow, ownerKey, recordVisibleError, selectedContractId, token, setDurableConflicts, setError, setIsLoading, setIsLoadingMore, setIsSearching, setItems, setLatestPage, setOfflineHistoryState, setReadRequests, setRefreshError, setResponse]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -791,7 +826,9 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
   }
 
   function unavailableCompositeAbsence(item: StateUpdateItem) {
-    return compositeMode && !isOnline && !item.current && (verifiedOfflineAbsences.scope !== readScope || !verifiedOfflineAbsences.ids.includes(item.subject.id));
+    return compositeMode && !item.current &&
+      !(verifiedOfflineAbsences.scope === readScope && verifiedOfflineAbsences.ids.includes(item.subject.id)) &&
+      !hasVerifiedCompositeAbsence(contextPreparation.coverage?.subjects[item.subject.id]);
   }
   async function selectSubject(item: StateUpdateItem) {
     const selectedScope = resolutionScope;
@@ -877,7 +914,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
   }
 
   async function saveSelected(overwrite = false, expectedUpdatedAt?: string) {
-    if (!response || !selectedItem || !selectedContractId || isSaving || !contextReady) {
+    if (!response || !selectedItem || !selectedContractId || isSaving || saveInFlightRef.current || !contextReady) {
       return;
     }
 
@@ -912,6 +949,13 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     }
 
     const selectedScope = resolutionScope;
+    const savingScope = resolutionScope, savingAuth = api.getAuthSessionGeneration();
+    if (!api.isAuthSessionCurrent(savingAuth) || revokedLocalScopeRef.current === JSON.stringify([savingScope,savingAuth])) return;
+    const action = {};
+    saveInFlightRef.current = action;
+    const current = () => saveInFlightRef.current === action && resolutionMountedRef.current && resolutionScopeRef.current === savingScope && api.isAuthSessionCurrent(savingAuth);
+    setIsSaving(true);
+    try {
     if (compositeMode && selectedItem.current && !overwrite && !rejectedCorrection) {
       const cached = ownerKey ? await definitionCache.getCachedRecord({ ownerKey, contractId: selectedContractId, entityTypeId: response.targetEntityType.id, recordId: selectedItem.current.recordId }) : null;
       if (resolutionScopeRef.current !== selectedScope || !resolutionMountedRef.current) return;
@@ -921,8 +965,6 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         return;
       }
     }
-    const savingScope = resolutionScope;
-    const savingAuth = api.getAuthSessionGeneration();
     let writeMetadata;
     try { writeMetadata = overwrite && conflict ? workflowWriteMetadata(conflict.requested) : captureWorkflowWriteCommand(response.workflowWriteContract,Boolean(appView.config.workflowWritePolicy)||writeContractRequirementRef.current.required); }
     catch(error) { setError(error instanceof Error ? error.message : "Actualiza la experiencia antes de guardar.");return; }
@@ -943,9 +985,12 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
     setSuccessMessage(null);
     setResolutionFeedback(null);
 
-    try {
       const knownFact = isOperationalFact(appView.config) || Boolean(ownerKey && await definitionCache.hasIndependentPolicyFence?.({ownerKey,contractId:selectedContractId,appViewId:appView.id,targetEntityTypeId:response.targetEntityType.id}));
-      if (!isOnline || compositeMode || knownFact || rejectedCorrection) {
+      const prepared = isOnline && !compositeMode && !knownFact && !rejectedCorrection && ownerKey
+        ? await definitionCache.getAppViewDefinition(ownerKey,selectedContractId,appView.id) : null;
+      if (!current()) return;
+      const localCompatible = Boolean(ownerKey && hasCompatibleLocalWorkflow({cached:prepared,ownerKey,contractId:selectedContractId,appView}));
+      if (!isOnline || compositeMode || knownFact || rejectedCorrection || localCompatible) {
         if (!ownerKey) {
           return;
         }
@@ -975,7 +1020,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
           targetEntityTypeId: response.targetEntityType.id,
           uniqueness: response.uniqueness,
         });
-        if (compositeMode && resolutionScopeRef.current !== savingScope) return;
+        if (!current()) return;
         reportWriteFeedback({ appViewId: appView.id, appViewTitle: appView.name, contractId: selectedContractId, kind: "local-saved", ownerKey });
         insertSavedLatestItem({
           ...stateUpdateScheduleMetadata(localRecord),
@@ -986,13 +1031,10 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         });
         clearVisibleError();
         clearEditor();
-        await refreshRecordsSyncSummary();
-        if ((knownFact || rejectedCorrection) && !compositeMode && isOnline) void syncPendingRecords().catch(() => undefined);
-        if (compositeMode && isOnline) {
-          await syncPendingRecords();
-          await loadWorkflow({ operation: "refresh", subjectRecordId: localRecord.subject.id });
-          await refreshRecordsSyncSummary();
-        }
+        // SQLite and outbox have committed. Delivery and indicators do not own
+        // this editor; the shared sync lifecycle publishes its current refresh.
+        void Promise.resolve().then(() => refreshRecordsSyncSummary()).catch(() => undefined);
+        if (isOnline) void syncPendingRecords().catch(() => undefined);
         return;
       }
 
@@ -1005,6 +1047,7 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         date: hasDate ? date : undefined,
         ...entry,
       });
+      if (!current()) return;
       const blockingResult = firstBlockingStateUpdateResult(result.results);
 
       if (blockingResult?.result === "ERROR") {
@@ -1038,13 +1081,17 @@ export function StateUpdateWorkflow({ appView }: AppViewRendererProps<WorkflowAp
         clearEditor();
       }
     } catch (nextError) {
+      if (!current()) return;
       setError(nextError instanceof Error ? nextError.message : "No fue posible guardar el cambio.");
       recordVisibleError({
         error: nextError,
         operation: "save",
       });
     } finally {
-      setIsSaving(false);
+      if (saveInFlightRef.current === action) {
+        saveInFlightRef.current = null;
+        if (resolutionMountedRef.current) setIsSaving(false);
+      }
     }
   }
 

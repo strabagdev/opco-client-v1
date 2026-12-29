@@ -745,3 +745,131 @@ it("correction cannot change composite identity, logical day or ownership",async
  expect(await harness.db.getFirstAsync("SELECT * FROM pending_operations WHERE id=?",operation.id)).toEqual(before);
  expect(await store.getRejectedStateUpdateCandidate!({...attendanceScope,ownerKey:"other-owner",subjectRecordId:subject.id,localRecordId:own.localRecordId})).toBeNull();
 });
+
+it("bounds a person's day read in SQLite while preserving snapshot and pending overlays", async()=>{
+ await fileDatabase(); await seedSubject(); await snapshot(attendanceScope);
+ const template=(await harness.db.getAllAsync("SELECT key,value FROM app_metadata WHERE key LIKE 'state_update_v10_snapshot:%'"))[0];
+ expect(template).toBeTruthy();
+ for(let i=0;i<150;i++){
+  const envelope=JSON.parse(template.value),key=JSON.parse(template.key.slice('state_update_v10_snapshot:'.length));
+  const values=JSON.parse(envelope.row.values_json);
+  values.subjectRecordId='other-'+i;values.date='2026-10-11';values.__opcoStateUpdateRemote={format:1,recordId:'history-'+i};
+  envelope.row={...envelope.row,local_id:'history-local-'+i,server_id:'history-'+i,values_json:JSON.stringify(values)};
+  key[5]='history-'+i;
+  await harness.db.runAsync('INSERT INTO app_metadata(key,value) VALUES (?,?)','state_update_v10_snapshot:'+JSON.stringify(key),JSON.stringify(envelope));
+ }
+ const read=vi.spyOn(harness.db,'getAllAsync');
+ const selected=await store.getAttendanceDailyRecords({...attendanceScope,subjectRecordId:subject.id});
+ expect(selected).toHaveLength(1);
+ const results=await Promise.all(read.mock.results.filter(r=>r.type==='return').map(r=>r.value));
+ expect(Math.max(0,...results.filter(Array.isArray).map(rows=>rows.length))).toBeLessThanOrEqual(2);
+ read.mockRestore();
+});
+
+it('does not resurrect a stale person projection when a newer receipt moved the record to another person',async()=>{
+ await fileDatabase();await seedSubject();await snapshot(attendanceScope);
+ const template=(await harness.db.getAllAsync("SELECT value FROM app_metadata WHERE key LIKE 'state_update_v10_snapshot:%'"))[0];
+ const row=JSON.parse(template.value).row,values=JSON.parse(row.values_json);
+ values.subjectRecordId='other-person';values.subjectDisplayName='Other synthetic person';
+ await harness.db.runAsync(`INSERT INTO entity_records(local_id,server_id,owner_key,contract_id,entity_type_id,display_name,values_json,remote_updated_at,cached_at,sync_status) VALUES (?,?,?,?,?,?,?,?,?,'synced')`,
+  'newer-receipt',event.recordId,scope.ownerKey,scope.contractId,scope.targetEntityTypeId,'Other synthetic person',JSON.stringify(values),'2026-12-28T23:00:00Z','2026-12-28T23:00:00Z');
+ expect(await store.getAttendanceDailyRecords({...attendanceScope,subjectRecordId:subject.id})).toEqual([]);
+});
+
+it('an older full response cannot hide a receipt committed while its GET was in flight',async()=>{
+ const {beginStateUpdateRead}=await import('./state-update-read-fence');
+ await fileDatabase();await seedSubject();
+ const saved=await store.saveStateUpdateLocally({...inputFor(),...attendanceScope,historyMode:'append'});
+ const op=(await store.listPendingStateUpdateOperations(scope.ownerKey))[0];
+ const fence=beginStateUpdateRead(scope.contractId,attendanceScope.appViewId);
+ await store.completeStateUpdateOperation(op,{result:'CREATED',recordId:event.recordId,subjectRecordId:subject.id,updatedAt:event.updatedAt});
+ expect(fence.isCurrent()).toBe(false);
+ const before=await harness.db.getAllAsync('SELECT * FROM entity_records ORDER BY local_id');
+ const stale=await store.upsertStateUpdateSnapshot({...attendanceScope,historyMode:'append',complete:true,expectedRemoteEventCount:0,items:[],latest:[],readFence:fence} as Parameters<typeof store.upsertStateUpdateSnapshot>[0]);
+ expect(stale).toMatchObject({contentVerified:false,staleSyncedRemoved:0});
+ expect(await harness.db.getAllAsync('SELECT * FROM entity_records ORDER BY local_id')).toEqual(before);
+ expect((await store.getAttendanceDailyRecords({...attendanceScope,historyMode:'append',subjectRecordId:subject.id})).some(r=>r.clientRequestId===saved.clientRequestId)).toBe(true);
+ const fresh=beginStateUpdateRead(scope.contractId,attendanceScope.appViewId);
+ expect((await store.upsertStateUpdateSnapshot({...attendanceScope,historyMode:'append',complete:true,expectedRemoteEventCount:0,items:[],latest:[],readFence:fresh} as Parameters<typeof store.upsertStateUpdateSnapshot>[0])).contentVerified).toBe(true);
+ expect(await store.getAttendanceDailyRecords({...attendanceScope,historyMode:'append',subjectRecordId:subject.id})).toEqual([]);
+});
+
+it("reads the selected subject as one atomic SQLite job without changing the returned intent",async()=>{
+ const own=await store.saveStateUpdateLocally(inputFor());
+ const transactions=vi.spyOn(harness.db,"withTransactionAsync");
+ const rows=await store.getAttendanceDailyRecords({...attendanceScope,subjectRecordId:subject.id});
+ expect(rows).toHaveLength(1);expect(rows[0].localRecordId).toBe(own.localRecordId);
+ expect(transactions).toHaveBeenCalledTimes(1);
+ expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toHaveLength(1);
+});
+
+it("reuses only transaction-local snapshot proofs above200 events without redundant remote-marker writes",async()=>{
+ const many=Array.from({length:455},(_,i)=>({...event,recordId:`bulk-${i}`,subject:{id:`bulk-subject-${i}`,displayName:`Synthetic${i}`}}));
+ const input={...attendanceScope,historyMode:"append" as const,items:many.map(current=>({subject:current.subject,current})),latest:many,complete:true};
+ await store.upsertStateUpdateSnapshot(input);
+ harness.db.runAsync.mockClear();
+ await store.upsertStateUpdateSnapshot(input);
+ const writes=harness.db.runAsync.mock.calls.filter(([sql,key])=>sql.includes("DO NOTHING")&&String(key).startsWith("state_update_v10_remote:"));
+ expect(writes).toHaveLength(0);
+ expect((await store.listStateUpdateLatest({...attendanceScope,historyMode:"append",pageSize:1000})).items).toHaveLength(455);
+ expect(await store.listPendingStateUpdateOperations(scope.ownerKey)).toHaveLength(0);
+});
+
+it("does not repeatedly decode the entire historical projection set for every snapshot event",async()=>{
+ const many=Array.from({length:455},(_,i)=>({...event,recordId:`history-${i}`,subject:{id:`history-subject-${i}`,displayName:`Synthetic${i}`}}));
+ const input={...attendanceScope,historyMode:"append" as const,items:many.map(current=>({subject:current.subject,current})),latest:many,complete:true};
+ await store.upsertStateUpdateSnapshot(input);
+ const original=JSON.parse;let decodes=0;
+ const parse=vi.spyOn(JSON,"parse").mockImplementation((text,...rest)=>{if(typeof text==="string"&&text.includes('"subjectRecordId":"history-subject-'))decodes++;return original(text,...rest);});
+ try { await store.upsertStateUpdateSnapshot(input); } finally { parse.mockRestore(); }
+ expect(decodes).toBeLessThan(455*20);
+ expect((await store.listStateUpdateLatest({...attendanceScope,historyMode:"append",pageSize:1000})).items).toHaveLength(455);
+});
+
+it("release audit: selected-subject reads preserve the latest synced physical alias selected by the full reader",async()=>{
+ const values={appViewId:attendanceScope.appViewId,date:scope.date,subjectRecordId:subject.id,subjectDisplayName:subject.displayName,
+  stateValues:[{fieldId:"status",optionId:"present"}],extraValues:{},__opcoStateUpdateRemote:{format:1,recordId:event.recordId}};
+ const insert=(id:string,serverId:string|null,v:unknown,updated:string,cached:string)=>harness.db.runAsync(
+  "INSERT INTO entity_records(local_id,server_id,owner_key,contract_id,entity_type_id,display_name,values_json,remote_updated_at,cached_at,sync_status) VALUES (?,?,?,?,?,?,?,?,?,'synced')",
+  id,serverId,scope.ownerKey,scope.contractId,scope.targetEntityTypeId,subject.displayName,JSON.stringify(v),updated,cached);
+ await insert("current-cache",event.recordId,values,"2026-10-12T14:00:00Z","2026-10-12T14:00:00Z");
+ await insert("immutable-older-receipt",null,{...values,clientRequestId:"original-request",__opcoStateUpdateIntent:1,stateValues:[{fieldId:"status",optionId:"absent"}]},"2026-10-12T13:00:00Z","2026-10-12T13:00:00Z");
+ const {stateUpdateRows}=await import("./state-update-v10-storage");
+ const full=await stateUpdateRows(harness.db as never,attendanceScope);
+ expect(full).toHaveLength(1);expect(full[0].remote_updated_at).toBe("2026-10-12T14:00:00Z");
+ const selected=await stateUpdateRows(harness.db as never,attendanceScope,{subjectRecordId:subject.id});
+ expect(selected).toEqual(full);
+});
+
+it.each([
+  { reverse: false, receiptNewer: false },
+  { reverse: true, receiptNewer: false },
+  { reverse: false, receiptNewer: true },
+  { reverse: true, receiptNewer: true },
+])("A1 resolves physical aliases by remote version, independent of insertion: %j", async ({reverse,receiptNewer}) => {
+ const {stateUpdateRows}=await import("./state-update-v10-storage");
+ const base={appViewId:attendanceScope.appViewId,date:scope.date,subjectRecordId:subject.id,subjectDisplayName:subject.displayName,
+  stateValues:[{fieldId:"status",optionId:"present"}],extraValues:{},__opcoStateUpdateRemote:{format:1,recordId:event.recordId}};
+ const old="2026-10-12T13:00:00Z",recent="2026-10-12T14:00:00Z";
+ const rows=[{id:"canonical",server:event.recordId,version:receiptNewer?old:recent,values:base},
+  {id:"receipt",server:null,version:receiptNewer?recent:old,values:{...base,clientRequestId:"retained-key",__opcoStateUpdateIntent:1}}];
+ if(reverse)rows.reverse();
+ for(const row of rows)await harness.db.runAsync(
+  "INSERT INTO entity_records(local_id,server_id,owner_key,contract_id,entity_type_id,display_name,values_json,remote_updated_at,cached_at,sync_status) VALUES (?,?,?,?,?,?,?,?,?,'synced')",
+  row.id,row.server,scope.ownerKey,scope.contractId,scope.targetEntityTypeId,subject.displayName,JSON.stringify(row.values),row.version,"2026-10-12T15:00:00Z");
+ const selected=await stateUpdateRows(harness.db as never,attendanceScope,{subjectRecordId:subject.id});
+ expect(selected).toHaveLength(1);expect(selected[0].remote_updated_at).toBe(recent);
+ expect(selected).toEqual(await stateUpdateRows(harness.db as never,attendanceScope));
+ expect((await harness.db.getAllAsync("SELECT * FROM entity_records"))).toHaveLength(2);
+ expect(JSON.parse((await harness.db.getFirstAsync("SELECT values_json FROM entity_records WHERE local_id='receipt'")).values_json).clientRequestId).toBe("retained-key");
+});
+
+it("C1 SQLite projection token is stable for reads and changes for every committed write",async()=>{
+ const {getLocalDatabaseProjectionVersion}=await import("./local-db");
+ const first=await getLocalDatabaseProjectionVersion();expect(first).toBeDefined();
+ await store.listStateUpdateLatest(attendanceScope);expect(await getLocalDatabaseProjectionVersion()).toBe(first);
+ await harness.db.runAsync("INSERT INTO app_metadata(key,value) VALUES ('projection-test','one')");
+ const metadata=await getLocalDatabaseProjectionVersion();expect(metadata).not.toBe(first);
+ await harness.db.runAsync("UPDATE app_metadata SET value='two' WHERE key='projection-test'");
+ expect(await getLocalDatabaseProjectionVersion()).not.toBe(metadata);
+});

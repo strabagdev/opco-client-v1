@@ -865,6 +865,8 @@ export type StateUpdateProjectionDefinition = {
 };
 
 export type UpsertStateUpdateSnapshotInput = StateUpdateScope & {
+  /** In-memory ordering proof only; never persisted or accepted from Core. */
+  readFence?: import("./state-update-read-fence").StateUpdateReadFence;
   subjectPresentation?:import("./subject-presentation").SubjectPresentationDefinition;
   schedulePolicy?: import("./state-update-schedule").StateUpdateSchedulePolicy;
   scheduleResolution?: import("./state-update-schedule").StateUpdateScheduleResolution;
@@ -967,7 +969,7 @@ export type StateUpdateOfflineStore = {
   getAttendanceDaySnapshotHydration(input: AttendanceDaySnapshotScope): Promise<AttendanceDaySnapshotHydration | null>;
   getStateUpdateSnapshotCoverage(input: StateUpdateScope): Promise<StateUpdateSnapshotCoverage | null>;
   getAttendanceDailyRecords(input:StateUpdateScope & {subjectRecordId:string}):Promise<(CachedStateUpdateRecord & {serverRecordId?:string})[]>;
-  getStateUpdateSummary(input: StateUpdateScope): Promise<StateUpdateSummary>;
+  getStateUpdateSummary(input: StateUpdateScope & { pendingOnly?: boolean }): Promise<StateUpdateSummary>;
   getStateUpdateOutboxDiagnostics(ownerKey: string): Promise<StateUpdateOutboxDiagnostics>;
   getStateUpdateSyncDiagnosticsTelemetry(ownerKey: string): Promise<StateUpdateSyncDiagnosticsTelemetry | null>;
   listPendingStateUpdateOperations(ownerKey: string): Promise<PendingOperation[]>;
@@ -1140,7 +1142,7 @@ export function stateUpdateRecordToItem(record: CachedStateUpdateRecord): StateU
     current: {
       ...stateUpdateScheduleMetadata(record),
       ...(record.scheduleApplication && record.syncStatus==="failed" && record.syncErrorCode==="SCHEDULE_REVISION_CHANGED" && !record.expectedUpdatedAt ? {localScheduleReviewRequired:true} : {}),
-      ...((Object.keys(stateUpdateScheduleMetadata(record)).length || record.independentOperation) && record.syncStatus !== "synced"
+      ...(record.syncStatus !== "synced"
         ? { localExpectedUpdatedAt: record.expectedUpdatedAt ?? null } : {}),
       extraValues: record.extraValues,
       extraValuesFormat: record.extraValuesFormat,

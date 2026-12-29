@@ -14,19 +14,19 @@ function actual(name: string, context: Record<string, unknown>) {
   return new Function(...Object.keys(context), ts.transpileModule("return " + body.getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(context));
 }
 function deferred<T>() { let resolve!: (v: T) => void, reject!: (e: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return {promise, resolve, reject}; }
-function fixture() {
+function fixture(localReady=false) {
   const remote = deferred<any>();
   const c: Record<string, any> = {
     requestSequenceRef: {current: 0}, searchSequenceRef: {current: 0}, searchingRequestRef: {current: null}, loadingRequestRef: {current: null},
     selectedContractId: "contract-A", ownerKey: "owner-A", authGeneration: 0, date: "2026-12-20", calendar: null, token: "synthetic",
     appView: {id: "attendance-A", config: {sourceEntityTypeId: "people-A", targetEntityTypeId: "events-A", repetitionPolicy: "MULTIPLE", statusFieldId: "status"}},
-    requiredContextMissing: false, isOnline: true, current: true,
+    requiredContextMissing: false, isOnline: true, current: true, localInteractionReady: localReady,
     api: {isAuthSessionCurrent: () => c.current, getAttendanceWorkflow: vi.fn(() => remote.promise)},
     definitionCache: {getAttendanceCatalogState: vi.fn(async () => null), searchStateUpdateSubjects: vi.fn(async () => [{subject: {id: "local-person"}}]), getAppViewDefinition: vi.fn(async () => ({status: "ready", definition: {kind: "state-update", extraFields: []}}))},
     isPresentationReadCurrent: () => c.current,
     attendanceReadScope, attendanceContextFieldsFromPreparedDefinition: () => [], stateUpdateItemToAttendanceItem: (item: unknown) => item,
     cacheAttendanceOnlineResponseInBackground: vi.fn(), applyAttendanceResponse: vi.fn(), applyDayState: vi.fn(async () => {}),
-    setIsSearching: vi.fn(), setIsLoading: vi.fn(), setLocalSearchPreview: vi.fn(), setError: vi.fn(), setRefreshError: vi.fn(), setComparisonMetadataAvailable: vi.fn(), setItems: vi.fn(),
+    setIsSearching: vi.fn(), setIsLoading: vi.fn(), setLocalSearchPreview: vi.fn(), setError: vi.fn(), setRefreshError: vi.fn(), setComparisonMetadataAvailable: vi.fn(), setPresentationDefinition: vi.fn(), setItems: vi.fn(),
     clearVisibleError: vi.fn(), recordVisibleError: vi.fn(), finishSearchingRequest: vi.fn(), OpcoApiError,
   };
   c.beginSearchingRequest = actual("beginSearchingRequest", c);
@@ -84,4 +84,13 @@ describe("continuous person search and independent history", () => {
     const {c, search, remote} = fixture(); const pending = search("90000001"); remote.reject(Error("synthetic outage")); await pending;
     expect(c.setError).toHaveBeenLastCalledWith("synthetic outage"); expect(c.recordVisibleError).toHaveBeenCalledOnce(); expect(c.api.getAttendanceWorkflow).toHaveBeenCalledOnce();
   });
+});
+
+it('uses the compatible prepared local search online without issuing a GET or leaving a preview lock',async()=>{
+ const {c,search}=fixture(true);
+ await search('90000001');
+ expect(c.api.getAttendanceWorkflow).not.toHaveBeenCalled();
+ expect(c.definitionCache.searchStateUpdateSubjects).toHaveBeenCalledOnce();
+ expect(c.setItems).toHaveBeenLastCalledWith([{subject:{id:'local-person'}}]);
+ expect(c.setLocalSearchPreview).toHaveBeenLastCalledWith(false);
 });

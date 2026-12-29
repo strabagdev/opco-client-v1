@@ -17,7 +17,7 @@ export function attendanceRepeatConfirmationPresentation({ localCount, remoteCou
   const message = remoteCount === undefined
     ? `${localCount === 0
       ? `No hay registros de esta persona para ${dateLabel} guardados en este dispositivo.`
-      : `Este dispositivo tiene ${localRecords} de esta persona para ${dateLabel}, incluidos los pendientes o con incidencias.`} Sin conexión no se puede comprobar si existen otros registros en el servidor.`
+      : `Este dispositivo tiene ${localRecords} de esta persona para ${dateLabel}, incluidos los pendientes o con incidencias.`} La copia local no acredita el conteo central actual; pueden existir otros registros aún no sincronizados.`
     : `Opco informa ${remoteCount} ${remoteCount === 1 ? "registro" : "registros"} de esta persona para ${dateLabel}. Hay ${localRecords} localmente; pueden incluir pendientes aún sin confirmar.`;
   return {
     title: additional ? "Confirmar registro adicional" : "Confirmar registro",

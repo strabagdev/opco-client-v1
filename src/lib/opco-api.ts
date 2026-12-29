@@ -1,3 +1,4 @@
+import { beginStateUpdateRead, bindStateUpdateRead } from "./state-update-read-fence";
 import type {OperationIntegrity,IndependentOperation,OperationReceipt,IndependentResolutionCommand,IndependentResolutionReceipt,IndependentIntentRead} from "./operation-integrity";
 import { classifyCreateAcknowledgement, type RecordCreateAcknowledgement } from "./record-create-evidence";
 import type { AttendanceCreationCommand } from "./attendance-command-origin";
@@ -2018,6 +2019,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
       diagnosticSyncRunId?: string | null,
     ) {
       const normalizedQuery = typeof query === "string" ? { date: query } : query;
+      const localReadFence = beginStateUpdateRead(contractId,appViewId,normalizedQuery.date.trim());
       const searchParams = new URLSearchParams({ date: normalizedQuery.date });
 
       if (normalizedQuery.search?.trim()) {
@@ -2040,7 +2042,7 @@ export function createOpcoApi(options: ApiClientOptions = {}) {
           diagnosticOperation: diagnosticOperation ?? attendanceDiagnosticOperation(normalizedQuery),
           diagnosticSyncRunId,
         },
-      ).then(normalizeAttendanceResponse).then(sanitizeSubjectPresentationResponse).then(response => verifyCodeSearchResponse(response, normalizedQuery.searchFieldId)).then(response => verifyWorkflowComparisonResponse(response, normalizedQuery.search, normalizedQuery.searchFieldId, normalizedQuery.personRecordId));
+      ).then(normalizeAttendanceResponse).then(sanitizeSubjectPresentationResponse).then(response => verifyCodeSearchResponse(response, normalizedQuery.searchFieldId)).then(response => verifyWorkflowComparisonResponse(response, normalizedQuery.search, normalizedQuery.searchFieldId, normalizedQuery.personRecordId)).then(response=>bindStateUpdateRead(response,localReadFence));
     },
     getStateUpdateWorkflow(
       token: string,

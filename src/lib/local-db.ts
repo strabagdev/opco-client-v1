@@ -1,4 +1,5 @@
-import {createSQLiteWorkQueue,sqliteWorkPriority} from "./sqlite-work-queue";
+import { invalidateStateUpdateReads } from "./state-update-read-fence";
+import {createSQLiteWorkQueue,sqliteWorkPriority,isIndependentSQLiteCacheRead} from "./sqlite-work-queue";
 
 import {preserveKnownFact,isOperationalFact,independentPolicyFenceKey,independentOriginalMatchesPayload,type OperationIntegrity,type IndependentResolutionCommand,type IndependentResolutionReceipt,type IndependentIntentRead} from "./operation-integrity";
 import type { RecordCreateAcknowledgement } from "./record-create-evidence";
@@ -683,6 +684,20 @@ function setLocalDatabaseStorageState(state: LocalDatabaseGlobalState, storageSt
   notifyLocalDatabaseStorageListeners(state);
 }
 
+const projectionConnections = new WeakMap<object, number>();
+let projectionConnectionSequence = 0;
+/** Same-connection write token, including metadata and rolled-back writes (safe over-invalidation).
+ * No-op requests may reuse a projection; a new connection always starts a new identity.
+ */
+export async function getLocalDatabaseProjectionVersion(): Promise<string | undefined> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ changes: number }>("SELECT total_changes() AS changes");
+  if (!row || !Number.isSafeInteger(row.changes) || row.changes < 0) return undefined;
+  let identity = projectionConnections.get(db);
+  if (identity === undefined) { identity = ++projectionConnectionSequence; projectionConnections.set(db, identity); }
+  return JSON.stringify([identity, row.changes]);
+}
+
 function createCoordinatedDatabase(
   database: SQLite.SQLiteDatabase,
   state: LocalDatabaseGlobalState,
@@ -712,7 +727,7 @@ function createCoordinatedDatabase(
           if (state.closePromise || state.lastUnavailableError?.causeCode === "CLOSE_FAILED" || state.database !== target) {
             return getDatabase().then((db) => Reflect.apply(Reflect.get(db, property), db, args));
           }
-          return enqueueDatabaseOperation(state, sqliteOperationName(property, args[0]),
+          return enqueueDatabaseOperation(state, sqliteOperationName(property, args[0], args.slice(1)),
             () => Promise.resolve(Reflect.apply(value, target, args)));
         };
       }
@@ -800,7 +815,8 @@ function completeSQLiteCoordinatorOperation(
   state.coordinatorRecent = [...state.coordinatorRecent, { ...diagnostic }].slice(-20);
 }
 
-function sqliteOperationName(method: string, sql: unknown): SQLiteCoordinatorOperationName {
+function sqliteOperationName(method: string, sql: unknown, bindings: readonly unknown[] = []): SQLiteCoordinatorOperationName {
+  if (method.startsWith("get") && isIndependentSQLiteCacheRead(sql, bindings)) return "read:cache_projection";
   const verb = method === "execAsync" ? "exec" : method.startsWith("get") ? "read" : "write";
 
   return `${verb}:${sqliteStatementTarget(sql)}`;
@@ -1639,8 +1655,9 @@ async function getAppViewDefinition(
   ownerKey: string,
   contractId: string,
   appViewId: string,
+  transaction?: SQLite.SQLiteDatabase,
 ): Promise<CachedAppViewDefinition | null> {
-  const db = await getDatabase();
+  const db = transaction ?? await getDatabase();
   const row = await db.getFirstAsync<AppViewDefinitionRow>(
     `
       SELECT *
@@ -3378,6 +3395,7 @@ async function saveStateUpdateLocallyWithRecordId(
     if (!record) throw new Error("No fue posible leer el cambio de estado local guardado.");
     if (input.correctRejectedRequestId && !input.assertCorrectionActive?.()) throw Error("El contexto cambió; se conserva la intención original.");
     saved = normalizeStateUpdateRecord(record, clientRequestId);
+    invalidateStateUpdateReads(input.contractId,input.appViewId,normalizeStateUpdateLogicalDate(input.date));
   }, "transaction:state-update-save");
   return saved!;
 }
@@ -3461,9 +3479,10 @@ async function searchStateUpdateSubjects({
 async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput): Promise<StateUpdateSnapshotReconcileResult> {
   const db = await getDatabase();
   const cachedAt = new Date().toISOString();
-  let staleSyncedRemoved = 0, contentVerified = true, reconciledFromSnapshot = false;
+  let staleSyncedRemoved = 0, contentVerified = true, reconciledFromSnapshot = false, superseded = false;
   const ids = new Set<string>(), missingSchedule = new Set<string>();
   await db.withTransactionAsync(async transaction => {
+    if (input.readFence && !input.readFence.isCurrent()) {superseded=true;contentVerified=false;return;}
     const scope = await stateUpdateV10Scope(transaction, input, input.projectionDefinition);
     if (input.schedulePolicy) {
       const resolution=validateScheduleResolution(input.schedulePolicy,input.scheduleResolution,input);
@@ -3479,6 +3498,13 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
     // transaction. Its selected raw values may safely serve that same write once.
     const readWindow = scope.historyMode === "append" ? await readStateUpdateSnapshotWindow(transaction, scope, incomingIds) : undefined;
     const previous = readWindow?.snapshots ?? await stateUpdateSnapshots(transaction, scope, incomingIds);
+    // The compatible reader already resolves one envelope per remote ID. Reuse
+    // its immutable result inside this transaction, keeping first-match semantics.
+    const previousById = new Map<string, typeof previous[number]>();
+    for (const projection of previous) {
+      const id = stateUpdateLogicalRemoteId(projection.row);
+      if (id && !previousById.has(id)) previousById.set(id, projection);
+    }
     const events = new Map<string, { item: StateUpdateItem; eventDate?: string }>();
     for (const event of input.latest ?? []) events.set(event.recordId, {
       item: { subject: event.subject, current: { ...attendanceRepetitionMetadata(event), captureTime:event.captureTime, ...stateUpdateScheduleMetadata(event), recordId: event.recordId, updatedAt: event.updatedAt,
@@ -3488,8 +3514,8 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
     for (const item of input.items) if (item.current) {
       const rawDate = item.current.stateValues.find(v => v.fieldId === input.dateFieldId)?.value;
       const fromLatest = events.get(item.current.recordId);
-      const cached = previous.find(p => stateUpdateLogicalRemoteId(p.row) === item.current!.recordId &&
-        p.verified && p.row.remote_updated_at === item.current!.updatedAt);
+      const candidate = previousById.get(item.current.recordId);
+      const cached = candidate?.verified && candidate.row.remote_updated_at === item.current.updatedAt ? candidate : undefined;
       const inherited = fromLatest?.item.current?.updatedAt === item.current.updatedAt ? fromLatest.item.current :
         cached ? { ...stateUpdateScheduleMetadata(JSON.parse(cached.row.values_json)), stateValues: JSON.parse(cached.row.values_json).stateValues, extraValues: JSON.parse(cached.row.values_json).extraValues, extraValuesFormat: JSON.parse(cached.row.values_json).extraValuesFormat } : null;
       const states = new Map<string, import("./opco-api").StateUpdateCurrentFieldValue>((inherited?.stateValues ?? []).map((v: import("./opco-api").StateUpdateCurrentFieldValue) => [v.fieldId, v]));
@@ -3506,7 +3532,7 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
       if (input.schedulePolicy && (!current.scheduleApplication || (!('kind' in current.scheduleApplication) && current.scheduleApplication.bindingId !== input.schedulePolicy.bindingId))) {
         contentVerified=false;missingSchedule.add(id);ids.add(id);continue;
       }
-      const knownSchedule = previous.find(p => stateUpdateLogicalRemoteId(p.row) === id)?.row ??
+      const knownSchedule = previousById.get(id)?.row ??
         physical.find(r => r.sync_status === "synced" && stateUpdateLogicalRemoteId(r) === id);
       if (knownSchedule && Object.keys(stateUpdateScheduleMetadata(JSON.parse(knownSchedule.values_json))).length &&
           !Object.keys(stateUpdateScheduleMetadata(current)).length) {
@@ -3549,7 +3575,7 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
       }
       const receipt = physical.find(r => r.sync_status === "synced" && stateUpdateLogicalRemoteId(r) === id &&
         JSON.parse(r.values_json).subjectRecordId === item.subject.id);
-      const before = previous.find(p => stateUpdateLogicalRemoteId(p.row) === id);
+      const before = previousById.get(id);
       const localId = receipt?.local_id ?? before?.row.local_id ??
         `state_update_snapshot_${JSON.stringify([input.ownerKey, input.contractId, input.targetEntityTypeId, input.appViewId, scope.configuration, id])}`;
       const inheritedEventTime=knownSchedule ? JSON.parse(knownSchedule.values_json).eventOccurredAt : undefined;
@@ -3586,6 +3612,7 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
     if (input.expectedRemoteEventCount !== undefined && ids.size !== input.expectedRemoteEventCount) contentVerified = false;
     if (input.complete && contentVerified) staleSyncedRemoved = await reconcileStateUpdateProjections(transaction, scope, [...ids]);
   }, "transaction:attendance-snapshot");
+  if (superseded) return {staleSyncedRemoved:0,contentVerified:false,persistedRemoteEventCount:0};
   if (reconciledFromSnapshot) await markStateUpdateSyncDiagnosticsReconciledFromSnapshot({ completedAt: cachedAt, ownerKey: input.ownerKey });
   let presentationWrite:import("./state-update-offline").StateUpdateSnapshotReconcileResult["presentationWrite"];
   const presentationSourceId=input.sourceEntityTypeId??input.projectionDefinition?.sourceEntityTypeId;
@@ -3595,9 +3622,19 @@ async function upsertStateUpdateSnapshot(input: UpsertStateUpdateSnapshotInput):
   return { staleSyncedRemoved, contentVerified, persistedRemoteEventCount: ids.size,...(presentationWrite?{presentationWrite}:{}) };
 }
 
-async function getStateUpdateSummary(input: StateUpdateScope): Promise<import("./state-update-offline").StateUpdateSummary> {
+async function getStateUpdateSummary(input: StateUpdateScope & { pendingOnly?: boolean }): Promise<import("./state-update-offline").StateUpdateSummary> {
   const db = await getDatabase();
   const date = normalizeStateUpdateLogicalDate(input.date);
+  // Operational indicators must not materialize synced visual history. Composite
+  // scopes retain their existing resolver; Attendance uses subject/date scopes.
+  if (input.pendingOnly && !input.identity) {
+    const counts = await db.getAllAsync<{sync_status: string; n: number}>(`SELECT sync_status, count(*) AS n FROM entity_records
+      WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND sync_status<>'synced'
+      AND json_extract(values_json,'$.appViewId')=? AND (? IS NULL OR substr(json_extract(values_json,'$.date'),1,10)=?)
+      GROUP BY sync_status`, input.ownerKey,input.contractId,input.targetEntityTypeId,input.appViewId,date??null,date??null);
+    const count=(status:string)=>counts.find(row=>row.sync_status===status)?.n??0;
+    return {conflictCount:count("conflict"),failedCount:count("failed"),pendingCount:count("pending_create")+count("pending_update"),syncingCount:count("syncing"),totalRegistered:counts.reduce((n,row)=>n+row.n,0)};
+  }
   const rows = (await stateUpdateRows(db, input)).filter(row => !date ||
     normalizeStateUpdateLogicalDate(JSON.parse(row.values_json).date) === date);
   const count = (statuses: RecordSyncStatus[]) => rows.filter(row => statuses.includes(row.sync_status)).length;
@@ -3610,13 +3647,18 @@ async function getAttendanceDailyRecords(input: StateUpdateScope & {
 }) {
     input = { historyMode: "append", uniqueness: "subject-date", ...input };
     const db = await getDatabase();
+    let result: Awaited<ReturnType<StateUpdateOfflineStore["getAttendanceDailyRecords"]>> = [];
+    // One coherent, scoped read: do not rejoin the secondary queue for each SQL.
+    await db.withTransactionAsync(async transaction => {
     const date = normalizeStateUpdateLogicalDate(input.date);
-    const prepared=await getAppViewDefinition(input.ownerKey,input.contractId,input.appViewId),view=prepared?.definition.appView;
-    const rows=(await stateUpdateRows(db, input)).filter(row => { const v = JSON.parse(row.values_json); return v.subjectRecordId === input.subjectRecordId && normalizeStateUpdateLogicalDate(v.date) === date; });
+    const prepared=await getAppViewDefinition(input.ownerKey,input.contractId,input.appViewId,transaction),view=prepared?.definition.appView;
+    const rows=(await stateUpdateRows(transaction, input, { subjectRecordId: input.subjectRecordId })).filter(row => { const v = JSON.parse(row.values_json); return v.subjectRecordId === input.subjectRecordId && normalizeStateUpdateLogicalDate(v.date) === date; });
     if(view?.type==="WORKFLOW" && view.config.workflowKey==="attendance" && view.config.captureTime) rows.sort((a,b)=>{const x=JSON.parse(a.values_json).captureTime?.value??"",y=JSON.parse(b.values_json).captureTime?.value??"";return x<y?1:x>y?-1:a.local_id.localeCompare(b.local_id);});
-    return rows.map(row => ({
+    result = rows.map(row => ({
         ...normalizeStateUpdateRecord(mapStateUpdateStorageRow(row)), serverRecordId: stateUpdateLogicalRemoteId(row) ?? undefined,
     }));
+    }, "transaction:state-update-subject-read");
+    return result;
 }
 
 async function listStateUpdateLatest(input: StateUpdateScope & { page?: number; pageSize?: number; search?: string; searchFieldId?: string }) {
@@ -4265,6 +4307,7 @@ async function persistStateUpdateReceipt(db: SQLite.SQLiteDatabase, operation: P
     conflict_remote_display_name: null, conflict_remote_updated_at: null }, false);
   await invalidateStateUpdateAuthorities(db, scope, payload.subjectRecordId);
   if (payload.date) await db.runAsync("DELETE FROM app_metadata WHERE key=?", attendanceDaySnapshotHydrationKey({ ...scope, date: payload.date }));
+  invalidateStateUpdateReads(operation.contractId,payload.appViewId,normalizeStateUpdateLogicalDate(payload.date));
 }
 
 async function retryPendingOperation(operation: PendingOperation, code: string, message: string) {
@@ -5157,7 +5200,7 @@ async function findStateUpdateRecordForSubject(input: StateUpdateScope & {
 }, transaction?: SQLite.SQLiteDatabase) {
   const db = transaction ?? await getDatabase();
   const date = normalizeStateUpdateLogicalDate(input.date), dated = usesDatedSubjectHistory(input);
-  const rows = (await stateUpdateRows(db, input)).filter(row => JSON.parse(row.values_json).subjectRecordId === input.subjectRecordId);
+  const rows = (await stateUpdateRows(db, input, { subjectRecordId: input.subjectRecordId })).filter(row => JSON.parse(row.values_json).subjectRecordId === input.subjectRecordId);
   const local = rows.filter(row => row.sync_status !== "synced" && (!date || normalizeStateUpdateLogicalDate(JSON.parse(row.values_json).date) === date))
     .sort((a, b) => b.cached_at.localeCompare(a.cached_at))[0];
   if (local) return mapStateUpdateStorageRow(local);

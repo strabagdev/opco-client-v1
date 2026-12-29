@@ -2,13 +2,14 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, it, expect, vi } from "vitest";
+import { hasCompatibleLocalWorkflow } from "../../../lib/app-view-definitions-cache";
 import { OpcoApiError, OpcoNetworkError } from "../../../lib/opco-api";
 import { attendanceContextFieldsFromPreparedDefinition, attendanceContextValidationErrors, isAttendanceRequestCurrent } from "./attendance-workflow-logic";
 import { attendanceStatusesFromStateFields } from "../../../lib/attendance-offline";
 const path = process.env.ATTENDANCE_CONTEXT_SOURCE ?? `${process.cwd()}/src/renderers/workflows/attendance/AttendanceWorkflow.tsx`;
 const source = ts.createSourceFile(path, readFileSync(path,"utf8"),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 function actualLoad(context: Record<string,unknown>) {
- context={calendar:undefined,...context};
+ context={calendar:undefined,hasCompatibleLocalWorkflow,localInteractionBasis:"prepared-scope",setLocalInteractionScope:vi.fn(),clearPersonFlow:vi.fn(),setLocalSearchPreview:vi.fn(),...context};
  let load:ts.FunctionDeclaration|undefined;
  const visit=(node:ts.Node)=>{if(ts.isFunctionDeclaration(node)&&node.name?.text==='load')load=node;ts.forEachChild(node,visit);};visit(source);
  if(!load)throw Error('Missing actual Attendance load effect');
@@ -19,10 +20,11 @@ function fixture(){
  const chronology:string[]=[];
  const definition={kind:'state-update',appView:{id:'view'},extraFields:[relation],stateFields:[{fieldId:'state',label:'Estado',type:'SELECT',required:true,options:[{optionId:'a',label:'A'}]}],captureTime:{version:1,fieldId:'capture',timeZone:'America/Santiago'}};
  const c={chronology,definition,token:'synthetic',ownerKey:'owner',selectedContractId:'contract',status:'offline',connectivityStatus:'online',isContractBootstrapPending:false,isMounted:true,date:'2026-11-18',writePolicyConfigured:false,writeContractRequiredRef:{current:false},requestSequenceRef:{current:0},appView:{id:'view',config:{sourceEntityTypeId:'source',statusFieldId:'state',defaultCheckInOptionId:'a',contextFieldIds:['reference']}},OpcoNetworkError,OpcoApiError,isAttendanceRequestCurrent,hasSuccessfulHydration:()=>true,attendanceContextFieldsFromPreparedDefinition,attendanceStatusesFromStateFields,
-  definitionCache:{getAppViewDefinition:vi.fn(async()=>({status:'ready',definition})),getEntityDefinition:vi.fn(async()=>({definition:{}})),getSyncTelemetry:vi.fn(async()=>({lastFullRefreshCompletedAt:'2026-11-18T00:00:00Z'})),saveStateUpdateLocally:vi.fn()},
+  definitionCache:{getAppViewDefinition:vi.fn(async()=>({ownerKey:"owner",contractId:"contract",appViewId:"view",status:'ready',definition})),getEntityDefinition:vi.fn(async()=>({definition:{}})),getSyncTelemetry:vi.fn(async()=>({lastFullRefreshCompletedAt:'2026-11-18T00:00:00Z'})),saveStateUpdateLocally:vi.fn()},
   beginLoadingRequest:()=>++c.requestSequenceRef.current,finishLoadingRequest:vi.fn(),setError:vi.fn(),setRefreshError:vi.fn(),setSuccessMessage:vi.fn(),setItems:vi.fn(),setIsLoading:vi.fn(),setDaySearchComparison:vi.fn(),setPresentationDefinition:vi.fn(),setWriteContract:vi.fn(),setCaptureContract:vi.fn(),setOperationalContract:vi.fn(),setStatuses:vi.fn(),setContextFields:vi.fn((fields:unknown[])=>{chronology.push('contexts:'+fields.length);}),cacheAttendanceOnlineResponse:vi.fn(),refreshLocalDayState:vi.fn(async()=>{chronology.push('local-records');}),clearVisibleError:vi.fn(),recordVisibleError:vi.fn(),
   api:{getAttendanceWorkflow:vi.fn(async()=>{chronology.push('remote');throw new OpcoNetworkError('Core inaccesible');})},applyAttendanceResponse:vi.fn(),
  };
+ Object.assign(definition.appView,c.appView);
  return c;
 }
 describe('actual Attendance metadata load effect, independent of navigator connectivity',()=>{
@@ -65,7 +67,7 @@ it('reports a read failure in the existing communication notice even when pendin
  const visit=(n:ts.Node)=>{if(ts.isCallExpression(n)&&n.expression.getText(source)==='useExperienceActivityReporter'){
   const report=n.arguments[1];if(report&&ts.isObjectLiteralExpression(report)){const field=report.properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(source)==='notice');if(field&&ts.isPropertyAssignment(field))notice=field.initializer;}
  }ts.forEachChild(n,visit);};visit(source);if(!notice)throw Error('Missing actual communication notice');
- const evaluate=new Function('temporalNotice','visibleError','refreshError','connectivityStatus','daySnapshotHydrated','latest','attendanceOfflineDayNotice',`const personReadPending=false,automaticRegistration=false,contextRelations={dependencyNotice:null};return ${notice.getText(source)};`);
+ const evaluate=new Function('temporalNotice','visibleError','refreshError','connectivityStatus','daySnapshotHydrated','latest','attendanceOfflineDayNotice',`const historyOnDemand=false,historyOpen=true,personReadPending=false,automaticRegistration=false,contextRelations={dependencyNotice:null};return ${notice.getText(source)};`);
  const read=(temporalNotice:string|null,visibleError:string|null)=>evaluate(temporalNotice,visibleError,null,'online',true,[],()=>null);
  expect(read(null,message)).toBe(message);expect(read('Aviso temporal',message)).toContain(message);expect(read(null,null)).toBeNull();
 });
@@ -75,10 +77,21 @@ it('uses the same communication sector for a failed refresh or uncertified offli
  const visit=(n:ts.Node)=>{if(ts.isCallExpression(n)&&n.expression.getText(source)==='useExperienceActivityReporter'){
   const report=n.arguments[1];if(report&&ts.isObjectLiteralExpression(report)){const field=report.properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(source)==='notice');if(field&&ts.isPropertyAssignment(field))notice=field.initializer;}
  }ts.forEachChild(n,visit);};visit(source);if(!notice)throw Error('Missing actual communication notice');
- const read=new Function('temporalNotice','visibleError','refreshError','connectivityStatus','daySnapshotHydrated','latest','attendanceOfflineDayNotice',`const personReadPending=false,automaticRegistration=false,contextRelations={dependencyNotice:null};return ${notice.getText(source)};`);
+ const read=new Function('temporalNotice','visibleError','refreshError','connectivityStatus','daySnapshotHydrated','latest','attendanceOfflineDayNotice',`const historyOnDemand=false,historyOpen=true,personReadPending=false,automaticRegistration=false,contextRelations={dependencyNotice:null};return ${notice.getText(source)};`);
  const coverage=vi.fn(()=> 'Sólo registros disponibles; cobertura no acreditada.');
  expect(read(null,null,'No se pudo actualizar; copia guardada.','offline',true,[],coverage)).toBe('No se pudo actualizar; copia guardada.');
  expect(read(null,null,null,'offline',false,[],coverage)).toBe('Sólo registros disponibles; cobertura no acreditada.');
  expect(read(null,'Motivo preciso','Otro aviso','offline',false,[],coverage)).toBe('Motivo preciso');
  expect(read(null,null,null,'online',false,[],coverage)).toBeNull();
+});
+
+it('releases a compatible prepared interaction before a held background history or GET, without certifying new coverage',async()=>{
+ const c=fixture(),released=vi.fn(),finished=vi.fn();let release!:()=>void;
+ const held=new Promise<void>(yes=>{release=yes;});
+ c.refreshLocalDayState.mockImplementation(()=>held);
+ const loading=actualLoad({...c,setLocalInteractionScope:released,finishLoadingRequest:finished})();
+ await loading;
+ expect(released).toHaveBeenCalledWith('prepared-scope');expect(finished).toHaveBeenCalled();
+ expect(c.definitionCache.saveStateUpdateLocally).not.toHaveBeenCalled();
+ release();
 });

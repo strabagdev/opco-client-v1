@@ -1,3 +1,23 @@
+## R5-RC — preparación local 29-12-2026, sin publicación
+
+R5 obtuvo GO técnico y cierre de Attendance. Los NO-GO de iteraciones anteriores conservados abajo son históricos y están supersedidos dentro del alcance validado. Funcionalidad congelada; versión propuesta2026.12.29.1. [Alcance, actualización, retorno y pauta](R5_RELEASE_20261229.md). La preparación y decisión definitiva se acreditan en su manifiesto/reporte externo; no implican publicación autorizada.
+
+## A1+B1+C1 — cierre parcial / NO-GO integrado — 29-12-2026
+
+A1 corregido y R1 recuperable/verificado. B1 y C1 preservados; falta separar `refreshLocalDayState` de la generación de búsqueda. Prueba RED SQLite nueva y fallo UI offline antes de reconectar: antecedentes no se publican aunque las capturas sean durables. Última suite anterior a esa RED3396/0/100; no presentarla como aprobación final. Primeras pasadas/métricas preservadas, sin ocultar el fallo. No publicar ni continuar optimizando. [Cierre, bloqueo exacto y puntos de recuperación](LOCAL_FIRST_FOUNDATIONS_20261229.md). El reloj saltó04:39→11:32UTC; se detuvo la implementación por límite absoluto. Core/versionado/políticas/producción intactos.
+
+> Revisión final28-12-2026: NO-GO/P1. SQLite real reproduce que el lector acotado devuelve un recibo físico más antiguo mientras LBO/lector completo devuelve la copia sincronizada reciente. Preparación de liberación detenida, sin corrección funcional ni versionado. Prueba RED preservada.
+
+> Ajuste secundario28-12-2026: GO técnico acotado, sin publicación. Consolidación transaccional del snapshot grande,90 capturas comparativas y3378 casos únicos validados tras revalidar la expectativa afectada. Ciclo completo y captura de historial mejoran conjuntamente; estrés600 aún tiene esperas perceptibles. Ambos candidatos anteriores conservados. Ver [cierre](ATTENDANCE_LOCAL_FIRST_SECONDARY_20261228.md).
+
+> Corrección dirigida posterior: NO-GO. Lectura por persona transaccional validada, mejora selección con600 registros y captura con20 pendientes, pero desplaza espera a Registrar en historial600. Candidato original conservado; ver [comparación y bloqueo exacto](ATTENDANCE_LOCAL_FIRST_REGRESSIONS_20261228.md). Sin publicación.
+
+> Cierre local-first 28-12-2026: NO-GO de publicación del candidato aislado por regresión medida de selección con historial600 y espera con pendientes. Sin cambios productivos. Ver [resultados](ATTENDANCE_LOCAL_FIRST_20261228.md).
+
+## Corrección local-first Attendance — 28-12-2026 — candidato local sin publicación
+
+Bases funcionales LBO1.0 verificadas: Client9157839/Coreb94ff9e; main posteriores sólo documentales. Interacción preparada sin GET crítico, lecturas compartidas acotadas con frescura/overlays preservados, prioridades de lecturas revisadas y reutilización de preparación vigente. No se altera Core, protocolo, FACT/STATE, claves o configuración productiva. Validaciones y comparación en [ATTENDANCE_LOCAL_FIRST_20261228.md](ATTENDANCE_LOCAL_FIRST_20261228.md). Los resultados de laboratorio no autorizan publicar.
+
 ## Publicación controlada A01.1 + S07 — 25-12-2026
 
 FACT permanece desactivado. [Alcance, actualización, compatibilidad y rollback](PUBLICATION_A011_S07_20261225.md). Identidad y resultados efectivos se registran en el informe de cierre externo.
@@ -4655,3 +4675,45 @@ El control 6 usa la captura HTTP histórica verificada por SHA-256 y clientReque
 El KPI anterior fue no confirmatorio, usó otro build (8ea6bcf9…) y **no demuestra reducción del tiempo entre retiros ni rendimiento de este build**. No se ejecutó un nuevo KPI. Historial sin poda: cada página del delta vuelve a seleccionar todos los IDs cambiados; no se afirma capacidad ilimitada.
 
 Las bases b9e092f9… /7d457546… son últimas publicaciones archivadas verificadas, no una afirmación de despliegue vigente. El cierre documental no integra ni publica: las ramas destino y el orden compatible Core/migraciones antes del Client se detallan en el [paquete actualizado](../../integration-review-handoff-20261213/REVIEW.md).
+
+## R4 — cierre A1/B1/C1 e historial bajo demanda (2026-12-29)
+
+Candidato local en `fix/attendance-local-first-20261228`, base `b633d7d`.
+A1 conserva resolución versionada de alias; B1 conserva registro local preparado;
+C1 consolida indicadores y elimina reconstrucciones de historial cerrado.
+Sólo AttendanceWorkflow sin calendario cambia a consulta explícita. Calendarios,
+STATE_UPDATE genérico y RECORDS mantienen los recorridos operativos existentes.
+La prueba RED anterior se preservó fuera del candidato y su expectativa visual
+se adaptó expresamente al contrato nuevo: consulta explícita independiente de
+la siguiente búsqueda, con retiro seguro al cerrar/cambiar ámbito o sesión.
+Suite nueva: 3404 aprobadas, 100 opt-in omitidas; typecheck aprobado. Lint sin
+errores y 25 advertencias preexistentes. Build local aprobado, sin instrumentación
+experimental en el artefacto. Resultados integrados y decisión final en el
+respaldo R4; no interpretar las cifras históricas de R3 como validación R4.
+Sin nueva versión, commit, push, publicación ni cambios de Core/producción.
+
+Cierre integrado R4: **GO técnico para retomar preparación de liberación**, sin
+publicación.80 capturas comparativas +30 de disponibilidad +10 originales recuperadas;
+recibos/identidades verificados, cero pendientes finales. Historial cerrado: cero
+lecturas/reconstrucciones exclusivas de su lista; apertura local offline comprobada.
+Incidente original: persona y Registrar habilitado en la misma trama en online,
+offline y GET+2000ms; clic operativo sin esperar Core. Ver tablas, límites y
+fundamentos en `HISTORY_ON_DEMAND_R4_20261229.md`. Las decisiones NO-GO de R3
+permanecen como antecedente histórico preservado, no como estado vigente de R4.
+
+## C2 — R5 aislado — 29-12-2026
+
+Continuación acotada desde R4 verificado, en `fix/local-first-c2-r5-20261229`.
+R4 permanece intacto y candidato independiente. Ver `LOCAL_FIRST_C2_R5_20261229.md`.
+El nuevo guardado usa persistencia local existente cuando es compatible, libera
+sin esperar sync/resumen, y conserva base, errores, conflictos y autorización.
+Sin Core, migraciones, versión nueva, commit o publicación. Resultado de validación
+y recomendación definitivos se documentan al cierre del candidato, no por antigüedad.
+
+Cierre C2/R5: resultado **B**, se recomienda conservar R4 para preparar liberación.
+R5:3417PASS/0FAIL/100opt-in omitidas, typecheck/lint/build/diff-check aprobados;
+STATE_UPDATE simple y compuesto integrados en PostgreSQL/Chromium/OPFS con offline,
+reapertura, ediciones y cero pendientes. Queda completar la validación integrada
+Attendance de edición y control R5; el instrumento falló al localizar Observación
+sobre R4, sin demostrar defecto de R5. No repetir bancos/suites aprobados sin motivo.
+Ver `LOCAL_FIRST_C2_R5_20261229.md` y evidencia externa final. R4 intacto; sin publicación.

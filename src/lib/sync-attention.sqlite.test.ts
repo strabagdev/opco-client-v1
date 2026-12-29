@@ -1,3 +1,5 @@
+import { createHistoryQuery } from "./history-query";
+import { createLocalProjectionRefresh } from "./local-projection-refresh";
 import { PYTHON_SQLITE_SCRIPT_EXECUTOR } from "../test/sqlite-script";
 // @ts-expect-error Node types are intentionally absent from the Expo application config.
 import { spawn } from "node:child_process";
@@ -11,7 +13,7 @@ import { hasSuccessfulAttendanceDayHydration } from "./attendance-snapshot-cache
 import { isAttendanceRequestCurrent, shouldPublishAttendanceDay } from "../renderers/workflows/attendance/attendance-workflow-logic";
 import { recordAttendanceLocalRead } from "../renderers/workflows/attendance/attendance-local-read-trace";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getLocalDatabase, __resetLocalDatabaseForTests } from "./local-db";
+import { getLocalDatabase, __resetLocalDatabaseForTests, getLocalDatabaseProjectionVersion } from "./local-db";
 import { readAttendanceLocalRecord, inspectAttendanceLocalQueries, type AttendanceReadView } from "../renderers/workflows/attendance/attendance-local-read";
 const sqlite = vi.hoisted(() => ({
   openDatabaseAsync: vi.fn()
@@ -163,7 +165,7 @@ function actualDayRefresh(appView: AttendanceReadView, extra: Record<string, unk
  let callback:ts.Expression|undefined;
  const visit=(node:ts.Node)=>{if(ts.isVariableDeclaration(node)&&node.name.getText(source)==="refreshLocalDayState"&&node.initializer&&ts.isCallExpression(node.initializer)) callback=node.initializer.arguments[0];ts.forEachChild(node,visit);};visit(source);
  if(!callback)throw Error("Actual day refresh missing");
- const context={ownerKey:scope.ownerKey,selectedContractId:scope.contractId,appView,date:scope.date,definitionCache:store,
+ const context={historyOnDemand:false,historyQuery:createHistoryQuery("test"),refreshLocalSyncIndicators:vi.fn(async()=>0),api:{isAuthSessionCurrent:()=>true},authGeneration:0,resolutionScope:"test",resolutionScopeRef:{current:"test"},localDayRefresh:createLocalProjectionRefresh(),getLocalDatabaseProjectionVersion,ownerKey:scope.ownerKey,selectedContractId:scope.contractId,appView,date:scope.date,definitionCache:store,
   attendanceReadScope,hasSuccessfulAttendanceDayHydration,shouldPublishAttendanceDay,isAttendanceRequestCurrent,recordAttendanceLocalRead,stateUpdateLatestToAttendanceLatest,
   mergeAttendanceLatestWithLocalOverlay:(remote:unknown[],local:unknown[])=>[...remote,...local],
   requestSequenceRef:{current:1},attendanceDayScopeRef:{current:{...scope}},
@@ -224,4 +226,41 @@ it("publishes available local rows without certifying day completeness, and reje
  stale.context.definitionCache={...store,listStateUpdateLatest:async(q:any)=>{const result=await read(q);stale.context.requestSequenceRef.current++;return result;}};
  // Recreate the function with the controlled late result, retaining its actual scope checks.
  const run=actualDayRefresh(appView,stale.context);await run.run();expect(run.context.setLatest).not.toHaveBeenCalled();
+});
+
+it("B1/C1 local day publication survives a newer search while preserving its scope",async()=>{
+ const {appView,command}=await prepareReadDetail();await store.saveStateUpdateLocally(command);
+ const requestSequenceRef={current:1},read=store.listStateUpdateLatest.bind(store);
+ const historyQuery=createHistoryQuery("test"),ticket=historyQuery.begin();
+ const h=actualDayRefresh(appView,{historyOnDemand:true,historyQuery,requestSequenceRef,definitionCache:{...store,listStateUpdateLatest:async(q:any)=>{const result=await read(q);requestSequenceRef.current++;return result;}}});
+ await h.run(undefined,undefined,()=>true,ticket);expect(h.context.setLatest).toHaveBeenCalledOnce();
+});
+
+it("R4 closed history never queries its visual list even on save/sync/full refresh callbacks",async()=>{
+ const {appView,command}=await prepareReadDetail();await store.saveStateUpdateLocally(command);
+ const list=vi.fn(store.listStateUpdateLatest.bind(store)),indicators=vi.fn(async()=>1);
+ const h=actualDayRefresh(appView,{historyOnDemand:true,definitionCache:{...store,listStateUpdateLatest:list},refreshLocalSyncIndicators:indicators});
+ await h.run();await h.run({latest:[],totalRegistered:0},1);
+ expect(list).not.toHaveBeenCalled();expect(indicators).toHaveBeenCalledOnce();expect(h.context.setLatest).not.toHaveBeenCalled();
+ const q=h.context.historyQuery,ticket=q.begin();await h.run(undefined,undefined,()=>true,ticket);
+ expect(list).toHaveBeenCalledOnce();expect(h.context.setLatest).toHaveBeenCalledOnce();
+});
+it("R4 explicit local consultation cannot publish after close, supersession, session or owner change",async()=>{
+ for(const retire of ['close','new','session','owner']){
+  const {appView}=await prepareReadDetail();const historyQuery=createHistoryQuery('test'),ticket=historyQuery.begin();let allowed=true;
+  const h=actualDayRefresh(appView,{historyOnDemand:true,historyQuery,api:{isAuthSessionCurrent:()=>allowed},definitionCache:{...store,listStateUpdateLatest:async(q:any)=>{
+   const result=await store.listStateUpdateLatest(q);
+   if(retire==='close')historyQuery.close();if(retire==='new')historyQuery.begin();if(retire==='session')allowed=false;
+   if(retire==='owner')h.context.attendanceDayScopeRef.current.ownerKey='another-owner';return result;
+  }}});
+  await h.run(undefined,undefined,()=>true,ticket);expect(h.context.setLatest).not.toHaveBeenCalled();
+ }
+});
+it("R4 operational indicators include pending intents without reading synced history",async()=>{
+ const {appView,command}=await prepareReadDetail();await store.saveStateUpdateLocally(command);
+ const full=await store.getStateUpdateSummary(scope),ops=await store.getStateUpdateSummary({...scope,pendingOnly:true});
+ expect(ops.pendingCount).toBe(1);expect(ops.pendingCount).toBe(full.pendingCount);expect(ops.conflictCount).toBe(full.conflictCount);
+ const historyQuery=createHistoryQuery('test'),ticket=historyQuery.begin();
+ const h=actualDayRefresh(appView,{historyOnDemand:true,historyQuery});await h.run(undefined,undefined,()=>true,ticket);
+ expect(h.context.setLatest.mock.calls.at(-1)![0]).toHaveLength(1);
 });

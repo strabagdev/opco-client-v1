@@ -94,7 +94,10 @@ describe("read loading indicator integration", () => {
     expect(attendance).toContain("loadedDate === date");
     expect(attendance).toContain("isAttendanceRequestCurrent");
     expect(stateUpdate).toContain("normalizeStateUpdateLogicalDate(response.date) === date");
-    expect(stateUpdate).toContain("!isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)");
+    expect(stateUpdate).toContain("isStateUpdateVisualRequestCurrent(requestSequenceRef.current, requestId)");
+    expect(stateUpdate).toContain("if (!current())");
+    expect(stateUpdate).toContain("resolutionScopeRef.current === capturedScope");
+    expect(stateUpdate).toContain("api.isAuthSessionCurrent(generation)");
     expect(panel).toContain("requestSeq.current === seq");
     expect(panel).toContain("api.isAuthSessionCurrent(authGeneration)");
     expect(panel).toContain("readScopeRef.current === readScopeKey");

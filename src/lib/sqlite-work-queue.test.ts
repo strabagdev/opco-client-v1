@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {createSQLiteWorkQueue,sqliteWorkPriority} from "./sqlite-work-queue";
+import {createSQLiteWorkQueue,sqliteWorkPriority,isIndependentSQLiteCacheRead} from "./sqlite-work-queue";
 const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(r=>{resolve=r;});return{promise,resolve};};
 describe("shared SQLite scheduling",()=>{
  it("never preempts active work and promotes an interactive transaction over independent waiting snapshots",async()=>{
@@ -32,4 +32,31 @@ describe("shared SQLite scheduling",()=>{
  it("only explicitly reviewed transactions can be reordered; ordinary SQL remains a fence",()=>{
   expect(sqliteWorkPriority('read:app_metadata')).toBe('barrier');expect(sqliteWorkPriority('transaction:unlabeled')).toBe('barrier');expect(sqliteWorkPriority('transaction:state-update-save')).toBe('interactive');expect(sqliteWorkPriority('transaction:records-create')).toBe('interactive');expect(sqliteWorkPriority('transaction:attendance-snapshot')).toBe('background');
  });
+});
+
+it("allows capture to overtake reviewed waiting cache reads but retains unknown/auth/write fences",()=>{
+ expect(sqliteWorkPriority('read:entity_records')).toBe('read');
+ expect(sqliteWorkPriority('read:app_view_definitions')).toBe('read');
+ expect(sqliteWorkPriority('read:sync_telemetry')).toBe('read');
+ expect(sqliteWorkPriority('read:app_metadata')).toBe('barrier');
+ expect(sqliteWorkPriority('write:entity_records')).toBe('barrier');
+ expect(sqliteWorkPriority('read:unknown')).toBe('barrier');
+});
+
+it("does not classify auth, unknown or mixed-table metadata as independent cache reads",()=>{
+ const query="SELECT key,value FROM app_metadata WHERE key>=? AND key<?";
+ expect(isIndependentSQLiteCacheRead(query,["state_update_v10_snapshot:[", "state_update_v10_snapshot:]"])).toBe(true);
+ expect(isIndependentSQLiteCacheRead(query,["session-owner", "z"])).toBe(false);
+ expect(isIndependentSQLiteCacheRead("DELETE FROM app_metadata WHERE key=?",["state_update_v10_snapshot:["])).toBe(false);
+ expect(isIndependentSQLiteCacheRead("SELECT * FROM app_metadata JOIN pending_operations ON 1=1",["state_update_v10_snapshot:["])).toBe(false);
+ expect(sqliteWorkPriority("read:cache_projection")).toBe("read");
+});
+
+it("cache reads remain reorderable without adding a browser timer for every SQL statement",async()=>{
+ const yieldControl=deferred(),yielded=()=>yieldControl.promise,q=createSQLiteWorkQueue(yielded);
+ expect(await q.schedule(async()=>42,"read").result).toBe(42);
+});
+
+it("prioritizes one scoped interactive subject read using the same bounded fairness as capture",()=>{
+ expect(sqliteWorkPriority("transaction:state-update-subject-read")).toBe("interactive");
 });

@@ -252,3 +252,13 @@ it("does not block an ordinary verified offline capture", async () => {
   await actual("saveEntry", c)(...entry(c));
   expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
 });
+
+it("B1/C1 keeps the committed day projection eligible while the operator starts the next draft",async()=>{
+ const c=sessionFixture();c.isOnline=false;
+ await actual("saveEntry",c)(...entry(c));
+ expect(c.definitionCache.saveStateUpdateLocally).toHaveBeenCalledOnce();
+ const guard=c.refreshLocalDayState.mock.calls[0][2];expect(guard()).toBe(true);
+ c.draftRevisionRef.current++;
+ expect(guard()).toBe(true);
+ c.resolutionScopeRef.current="another-authorized-scope";expect(guard()).toBe(false);
+});

@@ -1,3 +1,4 @@
+import { revisionCanonical } from "./revision-receipts";
 import { isAnalysisExperience } from "./consultation-purpose";
 import {
   AppView,
@@ -426,4 +427,13 @@ export function buildStateUpdateCoverageScope(
     targetEntityTypeId: definition.targetEntityTypeId,
     ...(definition.schedulePolicy ? {scheduleBindingId:definition.schedulePolicy.bindingId} : {}),
   };
+}
+
+/** Compatible prepared content, not evidence of current central freshness. */
+export function hasCompatibleLocalWorkflow(input: { cached: CachedAppViewDefinition | null; ownerKey: string; contractId: string; appView: AppView }) {
+ const {cached,ownerKey,contractId,appView}=input;
+ return Boolean(cached && cached.status==="ready" && cached.ownerKey===ownerKey && cached.contractId===contractId &&
+  cached.appViewId===appView.id && cached.definition.appView.id===appView.id &&
+  (cached.definition.kind==="attendance" || cached.definition.kind==="state-update") &&
+  revisionCanonical(cached.definition.appView.config)===revisionCanonical(appView.config));
 }

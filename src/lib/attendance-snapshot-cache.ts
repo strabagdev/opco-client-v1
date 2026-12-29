@@ -1,3 +1,4 @@
+import { stateUpdateReadFence, type StateUpdateReadFence } from "./state-update-read-fence";
 import {operationalCalendarKey,resolveOperationalDay,type OperationalCalendar} from "./operational-calendar";
 import { validCaptureInstant } from "./capture-time";
 import {attendanceHistoryMode} from "./attendance-repetition";
@@ -16,6 +17,7 @@ export type CacheAttendanceRemoteSnapshotInput = {
   ownerKey: string;
   response: AttendanceResponse;
   snapshotComplete?: boolean;
+  readFence?: StateUpdateReadFence;
   store: Pick<StateUpdateOfflineStore, "markAttendanceDaySnapshotHydrated" | "upsertStateUpdateSnapshot">;
 };
 
@@ -33,7 +35,9 @@ export async function refreshAttendanceDaySnapshot(input: Omit<CacheAttendanceRe
     ...(input.api.getRevisionRead ? {readPage:(resource,expected)=>input.api.getRevisionRead!(input.token,input.contractId,resource,expected,{diagnosticOperation:"DAY_LOAD"})} : {})});
   if (!input.isCurrent()) return null;
   if (response.date !== input.date) throw new Error("Opco devolvio asistencia para una fecha diferente.");
-  let hydration = await cacheAttendanceRemoteSnapshot({ ...input, response });
+  const readFence=stateUpdateReadFence(seed);
+  let hydration = await cacheAttendanceRemoteSnapshot({ ...input, response, ...(readFence?{readFence}:{}) });
+  if (readFence && !readFence.isCurrent()) return {response:seed,hydration};
   const completeDay = isAttendanceRemoteSnapshotComplete(response);
   if (completeDay && !hydration.complete && input.config.observationFieldId) {
     // Older Core latest omits bound Observation. Fetch current via the existing person endpoint, not
@@ -48,7 +52,7 @@ export async function refreshAttendanceDaySnapshot(input: Omit<CacheAttendanceRe
       if (current.date !== input.date) throw new Error("Opco devolvio asistencia para una fecha diferente.");
       items.push(...current.items.filter(item => item.person.id === personId));
     }
-    hydration = await cacheAttendanceRemoteSnapshot({ ...input, response: { ...response, items } });
+    hydration = await cacheAttendanceRemoteSnapshot({ ...input, response: { ...response, items }, ...(readFence?{readFence}:{}) });
   }
   if (completeDay && !hydration.complete) {
     throw new Error("No se pudo verificar el contenido completo de asistencia para este dia.");
@@ -65,6 +69,7 @@ export async function cacheAttendanceRemoteSnapshot({
   response,
   snapshotComplete,
   store,
+  readFence = stateUpdateReadFence(response),
 }: CacheAttendanceRemoteSnapshotInput) {
   assertVerifiedAttendanceDayScope(response,{ownerKey,contractId,appViewId});
   if(config.operationalCalendar && (response.operationalDayContract?.version!==1 || response.operationalDayContract.calendarKey!==operationalCalendarKey(config.operationalCalendar)))throw Error("La respuesta no acredita el calendario operativo. Se conserva la copia compatible.");
@@ -92,6 +97,7 @@ export async function cacheAttendanceRemoteSnapshot({
     subjectsWithCurrentResponse.add(event.subject.id);
   }
   const result = await store.upsertStateUpdateSnapshot({
+    ...(readFence ? {readFence} : {}),
     subjectPresentation:response.subjectPresentation,
     appViewId,
     complete,

@@ -1,3 +1,43 @@
+## R5-RC — preparación local 29-12-2026, sin publicación
+
+R5 obtuvo GO técnico y cierre de Attendance. Los NO-GO de iteraciones anteriores conservados abajo son históricos y están supersedidos dentro del alcance validado. Funcionalidad congelada; versión propuesta2026.12.29.1. [Alcance, actualización, retorno y pauta](R5_RELEASE_20261229.md). La preparación y decisión definitiva se acreditan en su manifiesto/reporte externo; no implican publicación autorizada.
+
+## Advertencia de cierre A1+B1+C1 — NO-GO integrado
+
+A1 está validado. La separación de la guarda del borrador descrita abajo sólo resuelve una de dos dependencias: `refreshLocalDayState` todavía captura la generación de request antes de leer y puede retirar una proyección local válida al escribir otro RUT. Una nueva RED y un fallo UI offline lo acreditan; no se ha implementado esa segunda corrección. Las descripciones de B1/C1 son avance local, no certificación de cierre. [Resultado definitivo y alcance mínimo pendiente](LOCAL_FIRST_FOUNDATIONS_20261229.md).
+
+## A1 + B1 + C1 — fundamentos de captura, candidato local 29-12-2026
+
+A1 resuelve las representaciones físicas sincronizadas del mismo ID remoto por versión remota válida antes de aplicar overlays. Los empates prefieren la copia canónica y una identidad local estable, sin usar el orden de inserción ni el momento de lectura como versión. Los scopes/configuraciones y envelopes conservan sus controles existentes; dos eventos remotos distintos nunca se fusionan. No modifica recibos, pendientes ni bases persistidas.
+
+B1 elimina la lectura anticipada adicional al seleccionar una persona para una alta preparada `MULTIPLE`/`MULTIPLE_WITH_WARNING` sin calendario. La sección informativa reutiliza el historial del día ya disponible y declara cuando aún está cargando; no certifica ausencia remota. `MULTIPLE` no consulta repeticiones. `MULTIPLE_WITH_WARNING` mantiene una lectura acotada vigente al evaluar la acción, incluye pendientes y exige confirmación cuando el conteo central no está acreditado. La búsqueda conserva el estado actual que presenta junto al sujeto; edición, calendarios y recorridos sin preparación mantienen sus guardas.
+
+C1 consolida exclusivamente refrescos de la proyección local. Un token efímero combina la identidad de conexión con `total_changes()` de SQLite; una escritura, reapertura o invalidación obliga a releer. Se incluyen cambios de recibos, conflictos, cobertura y metadatos; incluso una escritura revertida puede provocar una relectura conservadora. No es una prueba de frescura remota, permiso o cobertura, no contiene registros y no persiste otra fuente de datos. Solicitudes equivalentes comparten trabajo; versiones distintas se procesan serialmente; errores y contextos retirados no certifican un resultado reutilizable. Las respuestas remotas explícitas conservan su actualización y no se suprimen GET, escrituras, recibos ni sincronización. Una confirmación que cambia IDs, versiones o estados sigue requiriendo actualizar la proyección existente, aunque sus textos visibles coincidan.
+
+La proyección del día conserva una guarda de sesión/ámbito y no se retira porque el operador comience el borrador siguiente; los mensajes de error y feedback sí conservan la guarda del borrador correspondiente. Una prueba RED/GREEN cubre esa distinción, para no dejar antecedentes pendientes invisibles durante capturas offline continuas. La continuidad sigue exigiendo commit durable de registro/outbox antes de limpiar y devolver el foco. El ACK, el historial secundario y la reconciliación no se convierten en requisitos de la siguiente alta preparada. No se altera el scheduler, su equidad, la atomicidad, el protocolo, el esquema, FACT/STATE ni Core. La homogeneización de otros recorridos online permanece fuera del alcance. Resultados y limitaciones se registran en el cierre específico del candidato.
+
+## Consolidación del snapshot grande — ajuste local28-12-2026
+
+La ventana de pruebas del escritor append precarga marcadores exactos también para más de200 IDs, conservando la lectura completa de envelopes compatibles y el orden de selección. Usa un parámetro JSON para el conjunto de claves; ninguna ausencia se infiere sin la lectura de esa misma transacción. Las pruebas se consumen una vez. El escritor indexa en memoria el resultado inmutable por ID remoto, sin caché entre transacciones ni cambios del contenido persistido. Esto reduce trabajo secundario redundante, manteniendo atomicidad, autoridades, reconciliación, fronteras y scheduler. [Validación dirigida](ATTENDANCE_LOCAL_FIRST_SECONDARY_20261228.md).
+
+## Lectura interactiva por persona — corrección dirigida local 28-12-2026
+
+`getAttendanceDailyRecords` agrupa definición, descubrimiento de IDs, resolución de frescura, overlays y manifiesto en una sola transacción de lectura, usando el mismo handle transaccional. Ese trabajo tiene prioridad interactiva con el límite existente de tres adelantamientos; no atraviesa barreras causales ni interrumpe una transacción activa. El resultado no se comparte entre transacciones ni se persiste como autoridad. No cambia reglas, outbox, recibos, reconciliación o formatos. Ver [validación dirigida](ATTENDANCE_LOCAL_FIRST_REGRESSIONS_20261228.md).
+
+## Corrección local-first de captura Attendance — candidato local 28-12-2026
+
+Sobre LBO1.0 (Client9157839/Coreb94ff9e), sin publicación. La interacción preparada y compatible se liga a sesión, propietario, contrato, experiencia, fecha y configuración. Reutiliza definición/catálogo/contextos autorizados ya persistidos; no necesita GET para buscar, seleccionar ni guardar una captura normal. Un historial/resumen pendiente no bloquea la interacción. Ausencia de preparación mantiene el recorrido de comprobación anterior; 401/403 explícitos o fallo real de lectura local retiran la habilitación. Una red caída no prueba denegación ni protocolo antiguo.
+
+Los lectores compartidos seleccionan primero los candidatos del sujeto en SQLite y después comparan todas las representaciones compatibles y recibos de esos IDs, antes del filtro lógico de persona/fecha. No filtran fecha antes de resolver frescura: eso podría resucitar una representación antigua. Conservan overlays, colisiones, configuración, manifiestos y semántica original; más de200IDs usa el fallback original. No cambian formatos, índices, esquema, namespace, reconciliación ni recibos.
+
+Una prueba OPFS de reconexión reprodujo además una carrera tanto en LBO como en el candidato inicial: un GET completo anterior a un ACK podía retirar su proyección, aunque fila durable y recibo seguían intactos. El cliente liga cada respuesta Attendance a una barrera transitoria (contrato/experiencia/día) mediante WeakMap; creación local y recibo avanzan la barrera dentro de la transacción. La comprobación al ejecutar el snapshot rechaza esa respuesta obsoleta sin reconciliar, sin certificar cobertura y sin actualizar hidratación. La evidencia se propaga por la verificación paginada. Un snapshot fresco conserva la reconciliación normal. No se persiste esta barrera ni se envía a Core; otros días no se invalidan.
+
+El coordinador admite lecturas de caché revisadas como secundarias sin agregar un temporizador por SQL. Sólo capturas interactivas pueden adelantarlas, con el límite existente de tres adelantamientos; una transacción activa, escrituras ordinarias y lecturas desconocidas/de autorización siguen siendo barreras. Los prefijos revisados de snapshots/current/manifest se distinguen de metadata de control/sesión. A01.1 mantiene su señal de idle y barrera de cierre. La revalidación de sesión/asignaciones reutiliza pruebas de preparación completa cuando siguen siendo válidas; invalidación explícita, cambio de definición, permisos, credenciales, período o cobertura conservan la preparación necesaria.
+
+MULTIPLE_WITH_WARNING conserva su confirmación explícita. Al usar información local no se fabrica un conteo remoto: incluso cero local no prueba cero central. Se muestra el aviso existente de conteo no acreditado y la confirmación antes de persistir una posible entrega adicional. Esta confirmación puede aparecer online sin un conteo central actual; es una protección conservadora, no una nueva política. No se descarta ni se cambia la clave de una intención para saltar conflictos. El guardado/outbox siguen siendo atómicos y el foco vuelve sólo después del commit durable; el ACK y el refresco quedan separados.
+
+Core y su API quedan intactos: el nuevo recorrido preparado no emite la consulta de persona que antes también recalculaba resumen/últimos del día. Los recorridos no preparados y de revisión remota conservan el contrato anterior. Las mejoras compartidas son lector/coordinador/preparación; el adaptador Attendance usa esas capacidades, sin otra cola o motor. [Validación, métricas y límites del candidato](ATTENDANCE_LOCAL_FIRST_20261228.md).
+
 ## Validación y corrección de rechazos — candidato local 27-12-2026
 
 La definición de Core combina la obligación base de entidad con la restricción adicional del flujo. Client conserva esa metadata en caché y muestra errores por campo antes del guardado online u offline. Los valores existentes (incluidos cero y false) satisfacen una edición parcial; un default SELECT sólo se usa al iniciar un registro nuevo, nunca para rellenar una intención recuperada ni sustituir una selección explícitamente vacía.
@@ -4318,3 +4358,41 @@ La ventana de lectura pertenece a la vista de transacción y al scope/configurac
 Se reutiliza el prior raw (no el flag verified derivado del selector), y se omiten sólo INSERT ON CONFLICT DO NOTHING de marcador cuya existencia fue leída y DELETE de alias cuya ausencia fue leída. Marcadores nuevos y alias existentes conservan sus escrituras. Snapshot efectivo, autoridades/checkpoints, verificación SELECT posterior, frontera COMMIT, outbox/recibos y eventos de caché permanecen. No hay lote transaccional R2 ni índice/migración nuevos. Regresiones SQLite reales cubren igualdad de datos, prior no verificable, frescura tras doble uso, rechazo de otra vista y rollback RAISE(ABORT) con outbox intacta.
 
 Cierre dirigido local: 174 pruebas Client aprobadas; SQLite real en disco con reapertura, sucesora/recibo, sesión retirada, respuesta perdida, ámbito y progreso independiente. Typecheck, lint dirigido (sin errores; advertencias de importaciones previas) y exportación web/service worker aprobados. No se ejecutó navegador/OPFS sobre el bundle corregido.
+
+### R4 — historial complementario bajo demanda (2026-12-29, candidato local)
+
+En AttendanceWorkflow sin calendario operativo, el historial comienza cerrado.
+«Ver historial» y «Actualizar historial» consultan exclusivamente SQLite, incluyendo
+intenciones pendientes. La consulta es una fotografía local; capturas, ACK y sync
+no la reconstruyen. El aviso de fotografía evita presentar vigencia continua.
+Cerrar invalida resultados visuales tardíos y desmonta la lista, sin cancelar
+transacciones, alterar el borrador ni borrar datos. Cada consulta explícita tiene
+su propia generación; escribir otra búsqueda no la invalida, pero cerrar,
+reconsultar, cambiar ámbito o retirar la sesión sí impide publicar el resultado.
+
+Las reglas de negocio conservan su lector operativo local independiente del
+historial visual. MULTIPLE_WITH_WARNING vuelve a consultar al registrar, incluye
+pendientes y requiere confirmación; no se consulta una fotografía visual para
+autorizar. Contadores de pendientes/conflictos y sincronización siguen activos.
+El resumen operativo pendingOnly agrega exclusivamente filas no sincronizadas;
+el resumen completo y la materialización del historial sólo se solicitan al abrir.
+
+La selección se basa en la capacidad existente de calendario, no en nombres de
+experiencias. Calendarios operativos mantienen su lista inmediata y recorrido de
+edición. STATE_UPDATE genérico y RECORDS conservan sus listados indispensables.
+Filtros, detalle y edición del historial siguen en el mismo componente al abrir;
+la edición conserva las comprobaciones actuales de autorización y base vigente.
+No hay nuevo esquema, protocolo, configuración persistida ni cambios en Core.
+
+## C2 — candidato R5 — 29-12-2026
+
+El guardado ordinario STATE_UPDATE libera tras persistencia durable/actualización
+local, separando resumen y sync por el lifecycle existente. La ruta simple con
+definición compatible reutiliza SQLite/outbox online y offline; no combina POST
+directo y outbox. Mantiene base de edición y restricciones de comandos enviados.
+Consulta preparada publica SQLite primero y mantiene actualización remota de fondo,
+con guardas de ámbito/sesión, overlays y retiro de interacción ante401/403 explícito.
+Attendance preparado sin calendario edita la copia local exacta y conserva su base;
+calendarios y fallbacks por datos ausentes mantienen la revisión anterior.
+No se cambian esquema, protocolo, Core, sincronizador ni políticas.
+[Alcance, excepciones y preservación](LOCAL_FIRST_C2_R5_20261229.md).

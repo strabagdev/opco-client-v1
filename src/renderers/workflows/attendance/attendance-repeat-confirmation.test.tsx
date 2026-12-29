@@ -58,7 +58,7 @@ describe("existing Attendance confirmation dialog", () => {
     expect(html).not.toContain("adicional");
     expect(html).toContain("No hay registros de esta persona");
     expect(html).toContain("guardados en este dispositivo");
-    expect(html.split("Sin conexión no se puede comprobar si existen otros registros en el servidor.")).toHaveLength(2);
+    expect(html.split("La copia local no acredita el conteo central actual; pueden existir otros registros aún no sincronizados.")).toHaveLength(2);
     expect(confirm).not.toHaveBeenCalled();
     expect(cancel).not.toHaveBeenCalled();
   });
@@ -67,7 +67,7 @@ describe("existing Attendance confirmation dialog", () => {
     const { html } = renderWarning(count);
     expect(html).toContain(count === 1 ? "1 registro disponible" : "3 registros disponibles");
     expect(html).toContain("Confirmar uno adicional");
-    expect(html).toContain("Sin conexión no se puede comprobar si existen otros registros en el servidor.");
+    expect(html).toContain("La copia local no acredita el conteo central actual; pueden existir otros registros aún no sincronizados.");
   });
 
   it("keeps a verified remote count distinct from zero local records", () => {

@@ -106,10 +106,11 @@ export async function readStateUpdateSnapshotWindow(db: SQLite.SQLiteDatabase, s
   window.snapshots = await selectStateUpdateSnapshots(db, scope, recordIds, window);
   return window;
 }
-export async function stateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds?: readonly string[]): Promise<Envelope[]> {
-  return selectStateUpdateSnapshots(db, scope, recordIds);
+type SubjectSelection = { subjectRecordId: string };
+export async function stateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds?: readonly string[], subject?: SubjectSelection): Promise<Envelope[]> {
+  return selectStateUpdateSnapshots(db, scope, recordIds, undefined, subject);
 }
-async function selectStateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds?: readonly string[], window?: StateUpdateSnapshotReadWindow): Promise<Envelope[]> {
+async function selectStateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10StateScope, recordIds?: readonly string[], window?: StateUpdateSnapshotReadWindow, subject?: SubjectSelection): Promise<Envelope[]> {
   const prefix = SNAPSHOT + JSON.stringify(parts(scope).slice(0, 4)).slice(0, -1) + ",";
   const ids = recordIds ? [...new Set(recordIds)] : undefined;
   if (ids?.length === 0) return [];
@@ -121,8 +122,11 @@ async function selectStateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10S
   // existing duplicate/configuration/freshness selection below. Full readers and
   // destructive reconciliation still use the unbounded, unchanged path.
   const bounded = ids && ids.length <= 200;
-  const remoteKeys = bounded && window ? ids.map(id => REMOTE + JSON.stringify([scope.ownerKey, scope.contractId, scope.targetEntityTypeId, id])) : [];
-  if (bounded && window) {
+  // Large atomic refreshes retain the same full compatible-envelope reader, but
+  // collect exact marker/absence proofs in one statement instead of per event.
+  // json_each uses one bound JSON value, avoiding SQLite variable-count limits.
+  const remoteKeys = ids && window ? ids.map(id => REMOTE + JSON.stringify([scope.ownerKey, scope.contractId, scope.targetEntityTypeId, id])) : [];
+  if (ids && window) {
     const legacy = JSON.parse(scope.configuration);
     legacy[3] = null;
     for (const id of ids) {
@@ -142,7 +146,18 @@ async function selectStateUpdateSnapshots(db: SQLite.SQLiteDatabase, scope: V10S
            UNION ALL SELECT rowid AS position,key,value FROM app_metadata WHERE key IN (${remoteKeys.map(() => "?").join(",")})) ORDER BY position`
         : `SELECT key,value FROM app_metadata WHERE ${selection} ORDER BY rowid`,
       ...bindings, ...remoteKeys)
-    : await db.getAllAsync<{ key: string; value: string }>("SELECT key,value FROM app_metadata WHERE substr(key,1,length(?))=?", prefix, prefix);
+    : window && ids
+      ? await db.getAllAsync<{ key: string; value: string }>(`SELECT key,value FROM (
+          SELECT rowid AS position,key,value FROM app_metadata WHERE substr(key,1,length(?))=?
+          UNION ALL SELECT rowid AS position,key,value FROM app_metadata WHERE key IN (SELECT value FROM json_each(?))) ORDER BY position`,
+          prefix, prefix, JSON.stringify(remoteKeys))
+      : subject
+      ? await db.getAllAsync<{ key: string; value: string }>(`SELECT key,value FROM app_metadata WHERE key>=? AND key<?
+          AND CASE WHEN json_valid(value) THEN CASE WHEN json_valid(json_extract(value,'$.row.values_json')) THEN
+          json_extract(json_extract(value,'$.row.values_json'),'$.subjectRecordId')=?
+          ELSE 0 END ELSE 0 END ORDER BY rowid`,
+          prefix, prefix.slice(0,-1)+"-", subject.subjectRecordId)
+      : await db.getAllAsync<{ key: string; value: string }>("SELECT key,value FROM app_metadata WHERE substr(key,1,length(?))=?", prefix, prefix);
   const found = new Map<string, Envelope>();
   for (const r of rows) {
     if (window?.values.has(r.key)) window.values.set(r.key, r.value);
@@ -272,26 +287,73 @@ export async function stateUpdateAuthority(db: SQLite.SQLiteDatabase, scope: V10
   }
   return null;
 }
-export async function stateUpdateRows(db: SQLite.SQLiteDatabase, input: StateUpdateScope): Promise<EntityRecordRow[]> {
+/** Compare representations of one remote identity only; pending overlays are separate.
+ * A receipt's later physical insertion/cache touch cannot advance its remote version.
+ * On equal/unknown versions prefer the canonical cache, then a stable local identity.
+ */
+function preferSyncedRepresentation(candidate: EntityRecordRow, previous: EntityRecordRow) {
+  const candidateVersion = Date.parse(candidate.remote_updated_at ?? "");
+  const previousVersion = Date.parse(previous.remote_updated_at ?? "");
+  if (Number.isFinite(candidateVersion) || Number.isFinite(previousVersion)) {
+    if (!Number.isFinite(candidateVersion)) return false;
+    if (!Number.isFinite(previousVersion)) return true;
+    if (candidateVersion !== previousVersion) return candidateVersion > previousVersion;
+  }
+  const canonical = (row: EntityRecordRow) => row.server_id === stateUpdateLogicalRemoteId(row);
+  if (canonical(candidate) !== canonical(previous)) return canonical(candidate);
+  return candidate.local_id < previous.local_id;
+}
+export async function stateUpdateRows(db: SQLite.SQLiteDatabase, input: StateUpdateScope, selected?: SubjectSelection): Promise<EntityRecordRow[]> {
   const scope = await stateUpdateV10Scope(db, input);
-  const all = await db.getAllAsync<EntityRecordRow>(`SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?`,
-    scope.ownerKey, scope.contractId, scope.targetEntityTypeId);
+  let all = await db.getAllAsync<EntityRecordRow>(`SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=?
+    ${selected ? "AND CASE WHEN json_valid(values_json) THEN json_extract(values_json,'$.appViewId')=? AND json_extract(values_json,'$.subjectRecordId')=?" + " ELSE 0 END" : ""}`,
+    scope.ownerKey, scope.contractId, scope.targetEntityTypeId,
+    ...(selected ? [scope.appViewId, selected.subjectRecordId] : []));
+  // Resolve freshness/overlays across this subject before the caller filters its day.
+  // Filtering dates first could resurrect an older envelope after an event moved day.
+  let snapshots = await stateUpdateSnapshots(db, scope, undefined, selected);
+  if (selected) {
+    // Subject filtering discovers candidate IDs, not their winning representation.
+    // Fetch every compatible envelope/receipt of those IDs before applying the
+    // final subject/date filter, so a newer moved record cannot resurrect an old copy.
+    const ids=[...new Set([...all.map(stateUpdateLogicalRemoteId),...snapshots.map(p=>stateUpdateLogicalRemoteId(p.row))].filter((id):id is string=>!!id))];
+    if(ids.length>200) return stateUpdateRows(db,input);
+    if(ids.length) {
+      snapshots=await stateUpdateSnapshots(db,scope,ids);
+      const marks=ids.map(()=>"?").join(",");
+      all=await db.getAllAsync<EntityRecordRow>(`SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND (
+        CASE WHEN json_valid(values_json) THEN json_extract(values_json,'$.appViewId')=? AND json_extract(values_json,'$.subjectRecordId')=? ELSE 0 END
+        OR server_id IN (${marks}) OR CASE WHEN json_valid(values_json) THEN json_extract(values_json,'$.__opcoStateUpdateRemote.recordId') IN (${marks}) ELSE 0 END) ORDER BY rowid`,
+        scope.ownerKey,scope.contractId,scope.targetEntityTypeId,scope.appViewId,selected.subjectRecordId,...ids,...ids);
+    }
+  }
   const legacy = all.filter(row => {
     const values = JSON.parse(row.values_json);
     return values.appViewId === scope.appViewId && (scope.uniqueness !== "subject-date-fields" || (!!scope.identity && compositeIdentityKey(values.identity) === compositeIdentityKey(scope.identity)));
   });
-  const snapshots = await stateUpdateSnapshots(db, scope);
+  // Preserve collision handling against foreign/other-day occupants without
+  // materializing every historical row in this entity.
+  const occupants = new Map(all.map(row => [row.local_id, row]));
+  const missing = selected ? [...new Set(snapshots.map(p => p.row.local_id).filter(id => !occupants.has(id)))] : [];
+  for (let offset=0; offset<missing.length; offset+=100) {
+    const ids=missing.slice(offset,offset+100);
+    const rows=await db.getAllAsync<EntityRecordRow>(`SELECT * FROM entity_records WHERE owner_key=? AND contract_id=? AND entity_type_id=? AND local_id IN (${ids.map(()=>"?").join(",")})`, scope.ownerKey,scope.contractId,scope.targetEntityTypeId,...ids);
+    for(const row of rows) occupants.set(row.local_id,row);
+  }
   const manifest = await read<{ ids: string[] }>(db, manifestKey(scope));
   const remote = new Map<string, EntityRecordRow>();
   for (const row of legacy.filter(r => r.sync_status === "synced")) {
     const id = stateUpdateLogicalRemoteId(row);
     if (id && (!manifest || manifest.ids.includes(id) ||
-      (!usesDatedSubjectHistory(scope) && normalizeStateUpdateLogicalDate(JSON.parse(row.values_json).date) !== normalizeStateUpdateLogicalDate(scope.date)))) remote.set(id, row);
+      (!usesDatedSubjectHistory(scope) && normalizeStateUpdateLogicalDate(JSON.parse(row.values_json).date) !== normalizeStateUpdateLogicalDate(scope.date)))) {
+      const previous = remote.get(id);
+      if (!previous || preferSyncedRepresentation(row, previous)) remote.set(id, row);
+    }
   }
   for (const projection of snapshots) {
     let row = projection.row;
     const id = stateUpdateLogicalRemoteId(row)!;
-    const occupant = all.find(r => r.local_id === row.local_id);
+    const occupant = occupants.get(row.local_id);
     if (occupant && (JSON.parse(occupant.values_json).appViewId !== scope.appViewId ||
         (occupant.sync_status !== "synced" && stateUpdateLogicalRemoteId(occupant) !== id))) {
       const identity = projection.key ? JSON.parse(projection.key.slice(SNAPSHOT.length)) : [...parts(scope), id];

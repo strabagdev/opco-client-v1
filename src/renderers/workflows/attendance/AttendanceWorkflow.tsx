@@ -1,3 +1,6 @@
+import { createHistoryQuery } from "../../../lib/history-query";
+import { createLocalProjectionRefresh } from "../../../lib/local-projection-refresh";
+import { stateUpdateReadFence } from "../../../lib/state-update-read-fence";
 import { useIndependentIntentionRecovery } from "../../../lib/use-independent-intention-recovery";
 import { IndependentConflictDisclosure, IndependentOperationConflict } from "../../../components/independent-operation-conflict";
 import { operationPolicyKey, isOperationalFact, type IndependentResolutionCommand } from "../../../lib/operation-integrity";
@@ -5,7 +8,7 @@ import { useCaptureSearchFocus } from "./use-capture-search-focus";
 import { revisionCanonical } from "../../../lib/revision-receipts";
 import { attendanceCreationMatchesPending } from "../../../lib/attendance-command-origin";
 import { awaitAttendanceDelivery } from "./attendance-delivery";
-import { subscribeLocalDatabaseCacheChanges } from "../../../lib/local-db";
+import { getLocalDatabaseProjectionVersion, subscribeLocalDatabaseCacheChanges } from "../../../lib/local-db";
 import { completeAttendanceDay } from "../../../lib/attendance-day-pages";
 import type { WorkflowSearchComparison } from "../../../lib/search-comparison";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
@@ -60,7 +63,7 @@ import {
 import { AppIcon } from "@/components/app-icon";
 import { ReadLoadingState } from "@/components/read-loading-indicator";
 import { cacheAttendanceRemoteSnapshot, hasSuccessfulAttendanceDayHydration, refreshAttendanceDaySnapshot } from "@/lib/attendance-snapshot-cache";
-import { hasSuccessfulHydration } from "@/lib/app-view-definitions-cache";
+import { hasSuccessfulHydration, hasCompatibleLocalWorkflow } from "@/lib/app-view-definitions-cache";
 import {
   attendancePreparedDefinition,
   attendanceStateFields,
@@ -195,6 +198,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const [searchReadId, setSearchReadId] = useState(0);
   const [items, setItems] = useState<AttendanceItem[]>([]);
   const [localSearchPreview, setLocalSearchPreview] = useState(false);
+  const [localInteractionScope, setLocalInteractionScope] = useState<string | null>(null);
   const [editingTarget,setEditingTarget]=useState<{targetRecordId?:string;targetLocalRecordId?:string;eventOccurredAt?:string;repetitionAcknowledged?:true}|null>(null);
   const [personRecords,setPersonRecords]=useState<AttendanceItem[]>([]);
   const [personRecordDate,setPersonRecordDate]=useState<string|null>(null);
@@ -261,6 +265,14 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const [isSaving, setIsSaving] = useState(false);
   const [resolutionFeedback, setResolutionFeedback] = useState<(ReturnType<typeof stateUpdateResolutionFeedback> & { scope: string }) | null>(null);
   const resolutionScope = JSON.stringify([ownerKey, selectedContractId, appView.id, appView.config.targetEntityTypeId, date, attendanceConfigurationKey(appView.config)]);
+  const historyOnDemand = !calendar;
+  const historyScope = `${authGeneration}:${resolutionScope}`;
+  const historyQuery = useMemo(() => createHistoryQuery(historyScope), [historyScope]);
+  const [historyState, setHistoryState] = useState({scope: historyScope, open: false, loading: false, error: null as string | null});
+  const historyOpen = !historyOnDemand || (historyState.scope === historyScope && historyState.open);
+  useEffect(() => () => historyQuery.close(), [historyQuery]);
+  const localInteractionBasis = `${authGeneration}:${resolutionScope}:${JSON.stringify(appView.config)}`;
+  const localInteractionReady = localInteractionScope === localInteractionBasis;
   const captureSearchInputRef = useRef<TextInput>(null);
   const captureFocus = useCaptureSearchFocus(`${authGeneration}:${resolutionScope}`, Boolean(conflict || repeatWarning), !searchText && !selectedItem, captureSearchInputRef);
   const confirmationBasis = attendanceAttemptKey(resolutionScope, {
@@ -407,7 +419,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const personPresentationDiagnostic=subjectPresentationDiagnostic(selectedItem?[selectedItem.person]:items.map(item=>item.person),appView.config.subjectPresentation,presentationDefinition);
   useExperienceActivityReporter(appView, {
     readDiagnostic: [presentationDiagnostic?.key===presentationDiagnosticKey?presentationDiagnostic.value:null,personPresentationDiagnostic].filter(Boolean).join(" ")||null,
-    notice: [personReadPending ? "Comprobando los registros de la persona. Puedes completar el formulario; espera para confirmar." : temporalNotice ?? (automaticRegistration && selectedItem && !isLoading ? registrationBand.error : null), visibleError ?? refreshError ?? contextRelations.dependencyNotice ?? (connectivityStatus !== "online" && !daySnapshotHydrated
+    notice: [personReadPending ? "Comprobando los registros de la persona. Puedes completar el formulario; espera para confirmar." : temporalNotice ?? (automaticRegistration && selectedItem && !isLoading ? registrationBand.error : null), visibleError ?? refreshError ?? contextRelations.dependencyNotice ?? ((!historyOnDemand || historyOpen) && connectivityStatus !== "online" && !daySnapshotHydrated
       ? attendanceOfflineDayNotice(daySnapshotHydrated, latest.length) : null)].filter(Boolean).join(" ") || null,
     activeCount: Number(personReadPending) + Number(repeatChecking) + Number(isLoading) + Number(isSearching) + Number(isSaving) + recoveryReadCount + contextRelationReadCount,
     // A compatible local day remains usable while its remote refresh runs.
@@ -438,12 +450,12 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     setContextFields(response.contextFields ?? []);
     setDaySearchComparison(response.searchComparison);
 
-    if (options.updateLatest !== false) {
+    if (options.updateLatest !== false && !historyOnDemand) {
       setLatest(response.latest);
     }
 
-    if (options.updateSummary !== false) setTotalRegistered(response.summary.totalRegistered);
-  }, []);
+    if (options.updateSummary !== false && !historyOnDemand) setTotalRegistered(response.summary.totalRegistered);
+  }, [historyOnDemand]);
 
   useEffect(() => {
     // Remembered defaults are for a new check-in, never for replacing the selected record's fields.
@@ -516,14 +528,57 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     }
   }, []);
 
-  const refreshLocalDayState = useCallback(async (remoteSnapshot?: {
-    latest: AttendanceLatestItem[];
-    totalRegistered: number;
-  }, requestId?: number, mayPublish: () => boolean = () => true) => {
+  const refreshLocalSyncIndicators = useCallback(async () => {
     if (!ownerKey || !selectedContractId) {
       return;
     }
 
+    const current = () => api.isAuthSessionCurrent(authGeneration) && resolutionScopeRef.current === resolutionScope;
+    if (!current()) return;
+    const [summary, conflicts] = await Promise.all([
+      definitionCache.getStateUpdateSummary({
+        ...(historyOnDemand ? {pendingOnly:true} : {}),
+          ...(appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? attendanceReadScope({repetitionPolicy:appView.config.repetitionPolicy}) : {}),
+        appViewId: appView.id,
+        contractId: selectedContractId,
+        date,
+        ownerKey,
+        targetEntityTypeId: appView.config.targetEntityTypeId,
+      }),
+      definitionCache.listStateUpdateConflicts({
+        appViewId: appView.id,
+        contractId: selectedContractId,
+        date,
+        ownerKey,
+        targetEntityTypeId: appView.config.targetEntityTypeId,
+      }),
+    ]);
+
+    if (!current()) return;
+    const unresolvedCount = summary.pendingCount + summary.failedCount + summary.conflictCount + summary.syncingCount;
+
+    setPendingCount(unresolvedCount);
+    setLocalConflicts(conflicts.map((record) => stateUpdateConflictToAttendanceRecord(record, appView.config.statusFieldId, appView.config.observationFieldId)));
+    return unresolvedCount;
+  }, [api, authGeneration, resolutionScope, historyOnDemand, appView.config.repetitionPolicy, appView.config.observationFieldId, appView.config.statusFieldId, appView.config.targetEntityTypeId, appView.id, date, definitionCache, ownerKey, selectedContractId]);
+
+  const localDayRefresh = useMemo(() => createLocalProjectionRefresh(JSON.stringify([resolutionScope, authGeneration])), [resolutionScope, authGeneration]);
+
+  const refreshLocalDayState = useCallback(async (remoteSnapshot?: {
+    latest: AttendanceLatestItem[];
+    totalRegistered: number;
+  }, requestId?: number, mayPublish: () => boolean = () => true, historyTicket?: ReturnType<typeof historyQuery.begin>) => {
+    if (!ownerKey || !selectedContractId) {
+      return;
+    }
+
+    if (historyOnDemand && (!mayPublish() || !api.isAuthSessionCurrent(authGeneration) || resolutionScopeRef.current !== resolutionScope)) return;
+    if (historyOnDemand && !historyTicket) {
+      const version = await getLocalDatabaseProjectionVersion();
+      return localDayRefresh.run(version, refreshLocalSyncIndicators, () => mayPublish() && api.isAuthSessionCurrent(authGeneration) && resolutionScopeRef.current === resolutionScope);
+    }
+    const presentationCurrent = () => mayPublish() && (!historyTicket || (historyQuery.isCurrent(historyTicket) && api.isAuthSessionCurrent(authGeneration) && resolutionScopeRef.current === resolutionScope));
+    const read = async () => {
     const requestedScope = {
       appViewId: appView.id,
       contractId: selectedContractId,
@@ -569,14 +624,14 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       }),
     ]);
 
-    if (!mayPublish()) return;
+    if (!presentationCurrent()) return;
 
     const snapshotHydrated = hasSuccessfulAttendanceDayHydration(dayHydration);
     // Local visibility is independent from remote completeness. This never marks
     // hydration or grants write permission when definition/context data is missing.
     const readResult = remoteSnapshot ? "remote" : snapshotHydrated || localLatest.items.length > 0 ? "prepared-local" : "absent";
     const publishDay = shouldPublishAttendanceDay({
-      currentRequestId: requestSequenceRef.current,
+      currentRequestId: historyTicket ? effectiveRequestId : requestSequenceRef.current,
       currentScope: attendanceDayScopeRef.current,
       readResult,
       requestId: effectiveRequestId,
@@ -585,7 +640,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     recordAttendanceLocalRead(requestedScope, "local-day/available-read", localLatest.items.map(item => item.recordId), publishDay);
 
     if (!publishDay && (
-      !isAttendanceRequestCurrent(requestSequenceRef.current, effectiveRequestId) ||
+      (!historyTicket && !isAttendanceRequestCurrent(requestSequenceRef.current, effectiveRequestId)) ||
       attendanceDayScopeRef.current?.ownerKey !== requestedScope.ownerKey ||
       attendanceDayScopeRef.current.contractId !== requestedScope.contractId ||
       attendanceDayScopeRef.current.appViewId !== requestedScope.appViewId ||
@@ -607,43 +662,36 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     setDaySnapshotHydrated(snapshotHydrated);
     setLoadedDate((current) => publishDay ? requestedScope.date : current === requestedScope.date ? null : current);
     return summary.pendingCount + summary.failedCount + summary.conflictCount + summary.syncingCount;
-  }, [appView.config.repetitionPolicy, appView.config.observationFieldId, appView.config.statusFieldId, appView.config.targetEntityTypeId, appView.id, date, definitionCache, ownerKey, selectedContractId]);
-
-  const refreshLocalSyncIndicators = useCallback(async () => {
-    if (!ownerKey || !selectedContractId) {
-      return;
+    };
+    if (historyTicket || remoteSnapshot || requestId !== undefined) {
+      localDayRefresh.invalidate();
+      return read();
     }
+    if (!mayPublish()) return;
+    const version = await getLocalDatabaseProjectionVersion();
+    return localDayRefresh.run(version, read, mayPublish);
+  }, [api, authGeneration, resolutionScope, historyOnDemand, historyQuery, refreshLocalSyncIndicators, appView.config.repetitionPolicy, appView.config.observationFieldId, appView.config.statusFieldId, appView.config.targetEntityTypeId, appView.id, date, definitionCache, ownerKey, selectedContractId, localDayRefresh]);
 
-    const [summary, conflicts] = await Promise.all([
-      definitionCache.getStateUpdateSummary({
-          ...(appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? attendanceReadScope({repetitionPolicy:appView.config.repetitionPolicy}) : {}),
-        appViewId: appView.id,
-        contractId: selectedContractId,
-        date,
-        ownerKey,
-        targetEntityTypeId: appView.config.targetEntityTypeId,
-      }),
-      definitionCache.listStateUpdateConflicts({
-        appViewId: appView.id,
-        contractId: selectedContractId,
-        date,
-        ownerKey,
-        targetEntityTypeId: appView.config.targetEntityTypeId,
-      }),
-    ]);
-
-    const unresolvedCount = summary.pendingCount + summary.failedCount + summary.conflictCount + summary.syncingCount;
-
-    setPendingCount(unresolvedCount);
-    setLocalConflicts(conflicts.map((record) => stateUpdateConflictToAttendanceRecord(record, appView.config.statusFieldId, appView.config.observationFieldId)));
-    return unresolvedCount;
-  }, [appView.config.repetitionPolicy, appView.config.observationFieldId, appView.config.statusFieldId, appView.config.targetEntityTypeId, appView.id, date, definitionCache, ownerKey, selectedContractId]);
+  function closeHistory() {
+    historyQuery.close();
+    setHistoryState({scope:historyScope,open:false,loading:false,error:null});
+    setLatest([]); setLoadedDate(null);
+  }
+  async function queryHistory() {
+    const ticket = historyQuery.begin();
+    setHistoryState({scope:historyScope,open:true,loading:true,error:null});
+    try { await refreshLocalDayState(undefined, undefined, () => historyQuery.isCurrent(ticket), ticket); }
+    catch (error) { if(historyQuery.isCurrent(ticket))setHistoryState({scope:historyScope,open:true,loading:false,error:error instanceof Error?error.message:"No se pudo consultar el historial local."});return; }
+    if(historyQuery.isCurrent(ticket))setHistoryState({scope:historyScope,open:true,loading:false,error:null});
+  }
 
   const cacheAttendanceOnlineResponse = useCallback(async (response: AttendanceResponse, options: { complete?: boolean; completeDay?: boolean; refreshCatalog?: boolean } = {}) => {
     if (!ownerKey || !selectedContractId) {
       return;
     }
 
+    const readFence=stateUpdateReadFence(response);
+    if(readFence && !readFence.isCurrent()) return;
     // Full-day consultation reuses the same versioned page verifier as preparation.
     // Search/person responses remain partial and never start a day download.
     const dayResponse = options.completeDay ? (await completeAttendanceDay({
@@ -673,6 +721,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       contractId: selectedContractId,
       ownerKey,
       response: dayResponse,
+      ...(readFence?{readFence}:{}),
       snapshotComplete: options.complete,
       store: definitionCache,
     });
@@ -943,7 +992,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     const currentSearch = () => requestId === searchSequenceRef.current && isPresentationReadCurrent();
 
     try {
-      if (!isOnline) {
+      if (!isOnline || localInteractionReady) {
         const localItems = await definitionCache.searchStateUpdateSubjects({
           ...(appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? attendanceReadScope({repetitionPolicy:appView.config.repetitionPolicy}) : {}),
           appViewId: appView.id,
@@ -966,7 +1015,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         setPresentationDefinition(prepared && "subjectPresentation" in prepared.definition ? prepared.definition.subjectPresentation : undefined);
         const preparedContextFields = prepared && "extraFields" in prepared.definition ? attendanceContextFieldsFromPreparedDefinition(prepared.definition.extraFields, appView.config.contextFieldIds ?? []) : [];
         setItems(localItems.map((item) => stateUpdateItemToAttendanceItem(item, appView.config.statusFieldId, appView.config.observationFieldId, preparedContextFields)));
-        await refreshLocalDayState();
+        setLocalSearchPreview(false);
         return;
       }
 
@@ -1040,10 +1089,10 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     date,
     definitionCache,
     finishSearchingRequest,
+    localInteractionReady,
     isOnline,
     ownerKey,
     recordVisibleError,
-    refreshLocalDayState,
     appView.config.contextFieldIds,
     requiredContextMissing,
     selectedContractId,
@@ -1107,17 +1156,34 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
             ? attendanceContextFieldsFromPreparedDefinition(prepared.definition.extraFields, appView.config.contextFieldIds ?? []) : [];
           setContextFields(restoredContexts);
           const contextsComplete = (appView.config.contextFieldIds ?? []).every(id => restoredContexts.some(field => field.id === id));
-          localReady = Boolean(prepared && prepared.status === "ready" && sourceDefinition && sourceHydrated && contextsComplete);
+          localReady = Boolean(hasCompatibleLocalWorkflow({cached:prepared,ownerKey,contractId:selectedContractId,appView}) && sourceDefinition && sourceHydrated && contextsComplete);
           if (!contextsComplete) localReason = "La definición guardada no incluye todos los campos de contexto. Conéctate para prepararlos; los registros y pendientes se conservan.";
         }
       } catch (localError) {
         localReady = false;
         localReason = localError instanceof Error ? localError.message : "No fue posible leer la definición local. Los pendientes se conservan.";
       }
-      // Missing metadata must not hide an existing intent. Keep the ordinary
-      // read scoped and independent; metadata still controls search/confirmation.
+      if (isMounted && isAttendanceRequestCurrent(requestSequenceRef.current, requestId) && localReady) {
+        setLocalInteractionScope(localInteractionBasis);
+        finishLoadingRequest(requestId);
+      }
+      // Summary/history are secondary projections. A compatible prepared view
+      // need not wait for them before searching or saving its own durable command.
+      // Missing metadata still preserves the existing guarded load path.
       try {
-        if (ownerKey) await refreshLocalDayState(undefined, requestId);
+        if (ownerKey) {
+          const localDay = refreshLocalDayState(undefined, requestId);
+          if (localReady) void localDay.catch(localError => {
+            if (isMounted && isAttendanceRequestCurrent(requestSequenceRef.current, requestId)) {
+              localReady = false;
+              localReason = localError instanceof Error ? localError.message : "No se pudo leer el historial local; los pendientes se conservan.";
+              setLocalInteractionScope(null);
+              setLocalSearchPreview(true);
+              setError(localReason);
+            }
+          });
+          else await localDay;
+        }
       } catch (localError) {
         localReady = false;
         localReason = localError instanceof Error ? localError.message : "No fue posible leer el día guardado. Los pendientes se conservan.";
@@ -1126,6 +1192,9 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         if (isMounted) finishLoadingRequest(requestId);
         return;
       }
+      setLocalInteractionScope(localReady ? localInteractionBasis : null);
+      // A prepared local view becomes interactive before any network refresh.
+      if (localReady) finishLoadingRequest(requestId);
       if (connectivityStatus !== "online") {
         setError(localReady ? null : localReason);
         finishLoadingRequest(requestId);
@@ -1160,6 +1229,9 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
             if (localReady) setRefreshError("No se pudo conectar con Opco. Se usan los datos guardados en este dispositivo; su vigencia no está verificada.");
           } else {
             if (nextError instanceof OpcoApiError && (nextError.status === 401 || nextError.status === 403)) {
+              setLocalInteractionScope(null);
+              clearPersonFlow();
+              setLocalSearchPreview(true);
               // An explicit authorization rejection is not an offline permission grant.
               setContextFields([]);
               setWriteContract(undefined);
@@ -1190,6 +1262,10 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     calendar,
     writePolicyConfigured,
     api,
+    appView,
+    authGeneration,
+    clearPersonFlow,
+    localInteractionBasis,
     appView.config.defaultCheckInOptionId,
     appView.config.contextFieldIds,
     appView.config.sourceEntityTypeId,
@@ -1307,6 +1383,15 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
       // Observation/context edits do not retire an identity read. Another person,
       // edit, scope or session does; never let its finally clear a newer read.
       const current = () => resolutionMountedRef.current && api.isAuthSessionCurrent(authGeneration) && resolutionScopeRef.current === scope && personReadRef.current === reading;
+      // New append captures use the already displayed local day for information.
+      // Only evaluation of WITH_WARNING needs a fresh scoped read at registration;
+      // MULTIPLE has no repetition check. Calendar/edit identity reads stay guarded.
+      if (localInteractionReady && !calendar && appView.config.repetitionPolicy && appView.config.repetitionPolicy !== "ONE_PER_DAY") {
+          personReadRef.current = null;
+          setPersonReadPending(false);
+          setLocalSearchPreview(false);
+          return;
+      }
       try {
           if (!ownerKey || !selectedContractId)
               return;
@@ -1316,7 +1401,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           if (!current())
               return;
           let records: AttendanceItem[] = local.map(r => stateUpdateItemToAttendanceItem({ subject: item.person, current: { ...(r.captureTime ? {captureTime:r.captureTime as import("../../../lib/capture-time").CaptureTimeRead}:{}), ...(r.eventOccurredAt ? { eventOccurredAt: r.eventOccurredAt } : {}), recordId: r.serverRecordId ?? r.localRecordId, updatedAt: r.updatedAt ?? "", stateValues: r.stateValues, extraValues: r.extraValues } }, appView.config.statusFieldId, appView.config.observationFieldId, contextFields));
-          if (isOnline && token) {
+          if (isOnline && token && !localInteractionReady) {
               const response = await api.getAttendanceWorkflow(token, selectedContractId, appView.id, { date: selectedDate, personRecordId: item.person.id });
               if (!current())
                   return;
@@ -1338,7 +1423,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           recordAttendanceLocalRead({ ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, date: selectedDate, subjectRecordId: item.person.id },
               "person/returned", records.flatMap(row => row.attendance ? [row.attendance.recordId] : []), current());
           if (current()) {
-              if (!isOnline) setLocalSearchPreview(false);
+              if (!isOnline || localInteractionReady) setLocalSearchPreview(false);
               if (calendar) {
                   if (resolveOperationalDay(new Date(), calendar).date !== selectedDate) {
                       clearPersonFlow();
@@ -1385,7 +1470,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           let cached = await definitionCache.getCachedRecord({ ownerKey, contractId: selectedContractId, appViewId: appView.id, date: recordDate, entityTypeId: appView.config.targetEntityTypeId, recordId: item.attendance!.recordId });
           if (!current())
               return;
-          if (isOnline && token && (!cached || cached.syncStatus === "synced")) {
+          if (isOnline && token && (!cached || (cached.syncStatus === "synced" && (!localInteractionReady || Boolean(calendar))))) {
               const response = await api.getAttendanceWorkflow(token, selectedContractId, appView.id, { date: recordDate, personRecordId: item.person.id });
               if (!current())
                   return;
@@ -1417,7 +1502,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
               return;
           if (!cached)
               throw Error(isOnline ? "No se pudo preparar la copia local del registro seleccionado. Vuelve a abrir la experiencia antes de editarlo." : "Este registro no está disponible para editar sin conexión.");
-          if (cached && (!isOnline || cached.syncStatus !== "synced")) {
+          if (cached && ((localInteractionReady && !calendar) || !isOnline || cached.syncStatus !== "synced")) {
               const selected = normalizeStateUpdateRecord(cached);
               item = stateUpdateItemToAttendanceItem({ subject: selected.subject, current: { ...(selected.captureTime ? {captureTime:selected.captureTime as import("../../../lib/capture-time").CaptureTimeRead}:{}), ...(selected.eventOccurredAt ? { eventOccurredAt: selected.eventOccurredAt } : {}), recordId: cached.serverId ?? cached.localId, updatedAt: selected.expectedUpdatedAt ?? selected.updatedAt ?? item.attendance!.updatedAt, stateValues: selected.stateValues, extraValues: selected.extraValues } }, appView.config.statusFieldId, appView.config.observationFieldId, contextFields);
           }
@@ -1519,7 +1604,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           if (!current())
               return;
           let remoteCount: number | undefined;
-          if (isOnline) {
+          if (isOnline && !localInteractionReady) {
               if (!token)
                   throw Error("La sesión todavía no permite comprobar los registros.");
               const response = await api.getAttendanceWorkflow(token, selectedContractId, appView.id, { date: registrationDate, personRecordId: entry.personRecordId });
@@ -1537,7 +1622,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
               return;
           }
           const count = attendanceDailyCount(local, remoteCount);
-          if (!isOnline || count > 0 || local.length > 0) {
+          if (remoteCount === undefined || count > 0 || local.length > 0) {
               const band = calendar?.bands.length ? attendanceRegistrationBand(calendar, new Date().toISOString(), statuses) : null;
               setRepeatWarning({ entry: band ? { ...entry, statusOptionId: band.optionId } : entry, localCount: local.length, remoteCount, scope, revision, generation, ...(calendar ? { registrationDate } : {}), ...(band ? { registrationBandOptionId: band.optionId } : {}) });
               return;
@@ -1618,7 +1703,8 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
     setRefreshError(null);
     setSuccessMessage(null);
 
-    if (!isOnline) {
+    if (!isOnline || localInteractionReady) {
+      setLocalSearchPreview(false);
       return;
     }
 
@@ -1872,7 +1958,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
 
     let directAttempt: { clientRequestId: string; uncertain: boolean } | undefined;
     try {
-      if (isOnline && (!entry.repetitionPolicy || entry.repetitionPolicy === "ONE_PER_DAY") && !entry.overwrite) {
+      if (isOnline && !localInteractionReady && (!entry.repetitionPolicy || entry.repetitionPolicy === "ONE_PER_DAY") && !entry.overwrite) {
         const local = await definitionCache.getAttendanceDailyRecords({ ownerKey, contractId: selectedContractId, appViewId: appView.id,
           targetEntityTypeId: appView.config.targetEntityTypeId, date: writeDate, subjectRecordId: entry.personRecordId });
         if (!isCurrent()) return;
@@ -1880,7 +1966,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
           throw Error("Esta persona ya tiene una intención pendiente para ese día. Espera su resultado o resuelve su incidencia antes de cambiarla.");
         }
       }
-      if ((!selectedItem.attendance && !entry.targetRecordId && !onlineAttemptsRef.current.get(commandKey)?.uncertain) || isOperationalFact(appView.config) || entry.operationalDay || entry.captureTime || !isOnline || (entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY") || (entry.targetLocalRecordId && !entry.targetRecordId)) {
+      if ((localInteractionReady && !calendar && !onlineAttemptsRef.current.get(commandKey)?.uncertain) || (!selectedItem.attendance && !entry.targetRecordId && !onlineAttemptsRef.current.get(commandKey)?.uncertain) || isOperationalFact(appView.config) || entry.operationalDay || entry.captureTime || !isOnline || (entry.repetitionPolicy && entry.repetitionPolicy!=="ONE_PER_DAY") || (entry.targetLocalRecordId && !entry.targetRecordId)) {
         const extraValues = attendanceEntryExtraValues(entry, appView.config, contextFields);
         let selectedLocalIntentId:string|undefined;
         let expectedUpdatedAt = entry.targetLocalRecordId && !entry.targetRecordId ? null : entry.expectedUpdatedAt ?? selectedItem.attendance?.updatedAt ?? null;
@@ -1934,7 +2020,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         // The command is durable. Delivery owns neither this form nor its next draft.
         observeAttendanceIntentDelivery(localIntent, writeDate, committedRevision, confirmationNotice);
         const refreshCurrent = () => currentScope() && draftRevisionRef.current === committedRevision;
-        void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, refreshCurrent)).catch(() => {
+        void Promise.resolve().then(() => refreshLocalDayState(undefined, undefined, currentScope)).catch(() => {
           if (refreshCurrent()) setRefreshError("No se pudo actualizar la lista. El retiro guardado se conserva.");
         });
         void Promise.resolve().then(() => refreshRecordsSyncSummary()).catch(() => undefined);
@@ -2211,6 +2297,11 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
   const repeatConfirmation = repeatWarning
     ? attendanceRepeatConfirmationPresentation({ ...repeatWarning, dateLabel: formatDisplayDate(repeatWarning.registrationDate ?? date), ...(calendar ? { registration: { date: repeatWarning.registrationDate ?? today, timeZone: calendar.timeZone, ...(repeatWarning.registrationBandOptionId ? { bandLabel: statuses.find(status => status.optionId === repeatWarning.registrationBandOptionId)?.label } : {}) } } : {}) }) : null;
 
+  const visiblePersonRecords: AttendanceItem[] = historyOpen && localInteractionReady && !calendar && !editingTarget && selectedItem
+    ? (hasCompatibleDay ? latest.filter(record => record.person.id === selectedItem.person.id)
+      .map(record => ({ person: record.person, attendance: { ...record, recordId: record.attendanceRecordId, observation: record.observation ?? null } })) : [])
+    : personRecords;
+
   return (
     <ScrollView onTouchStart={captureFocus.onTouchStart} testID={isDesktop ? "desktop-attendance" : "compact-attendance"} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets?.bottom ?? 0) }]} style={styles.screen}>
       <ExperienceHeading><View style={styles.header}>
@@ -2306,7 +2397,7 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
         {searchFieldId && normalizedSearch ? <Text>Búsqueda del lector en el campo configurado. Edita el texto para volver a la búsqueda manual global.</Text> : null}
 
 
-      {isOnline && localSearchPreview ? <Text>Copia local; comprobación en Opco pendiente.</Text> : null}
+      {localInteractionReady ? <Text>Datos guardados en este dispositivo; pueden existir cambios aún no sincronizados en Opco.</Text> : isOnline && localSearchPreview ? <Text>Copia local; comprobación en Opco pendiente.</Text> : null}
       {!isOnline && normalizedSearch && comparisonMetadataAvailable===false ? <Text>La copia usa la comparación anterior; las reglas actuales necesitan verificarse con conexión.</Text> : null}
       {isSearching && !(hasCompatibleDay && (!normalizedSearch || items.length > 0)) ? <ReadLoadingState mode="initial" /> : null}
       {!selectedItem && normalizedSearch ? (
@@ -2422,24 +2513,24 @@ export function AttendanceWorkflow({ appView }: AppViewRendererProps<WorkflowApp
 
       </View>
 
-      {selectedItem && appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? <View style={styles.latestBlock}>
+      {selectedItem && (historyOpen || editingTarget) && appView.config.repetitionPolicy && appView.config.repetitionPolicy!=="ONE_PER_DAY" ? <View style={styles.latestBlock}>
         <Text style={styles.sectionTitle}>{editingTarget ? "Editando el registro seleccionado" : "Registros de esta persona"}</Text>
         {editingTarget ? <Pressable accessibilityRole="button" onPress={()=>void selectRepeatedPerson(selectedItem)} style={styles.modalSecondaryButton}><Text style={styles.modalSecondaryText}>Registrar uno nuevo</Text></Pressable> : null}
-        <AttendanceRecordList records={[
-          ...personRecords.flatMap(item => item.attendance ? [{ ...item.attendance, person: item.person }] : []),
-          ...(editingTarget && selectedItem.attendance && !personRecords.some(item => item.attendance?.recordId === selectedItem.attendance?.recordId)
+        {localInteractionReady && !calendar && !editingTarget && !hasCompatibleDay ? <Text>Los antecedentes locales todavía se están actualizando. Las advertencias se comprobarán antes de guardar.</Text> : <AttendanceRecordList records={[
+          ...visiblePersonRecords.flatMap(item => item.attendance ? [{ ...item.attendance, person: item.person }] : []),
+          ...(editingTarget && selectedItem.attendance && !visiblePersonRecords.some(item => item.attendance?.recordId === selectedItem.attendance?.recordId)
             ? [{ ...selectedItem.attendance, person: selectedItem.person }] : []),
         ]}
           compact fields={contextFields} statuses={statuses} store={definitionCache}
           onReadError={setError} isCurrent={isPresentationReadCurrent}
           scope={ownerKey && selectedContractId ? { ownerKey, contractId: selectedContractId, appViewId: appView.id, targetEntityTypeId: appView.config.targetEntityTypeId, sourceEntityTypeId: appView.config.sourceEntityTypeId, date: calendar ? personRecordDate ?? today : date } : null}
           selectedRecordId={editingTarget ? selectedItem.attendance?.recordId : undefined}
-          onEdit={record => { const original = personRecords.find(item => item.attendance?.recordId === record.recordId)
-            ?? (selectedItem.attendance?.recordId === record.recordId ? selectedItem : undefined); if (original) void editRepeatedRecord(original, calendar ? editingTarget ? editingDateRef.current ?? date : registrationReadDateRef.current ?? today : date); }} />
+          onEdit={record => { const original = visiblePersonRecords.find(item => item.attendance?.recordId === record.recordId)
+            ?? (selectedItem.attendance?.recordId === record.recordId ? selectedItem : undefined); if (original) void editRepeatedRecord(original, calendar ? editingTarget ? editingDateRef.current ?? date : registrationReadDateRef.current ?? today : date); }} />}
       </View> : null}
       </View>
       <View testID="attendance-records-column" style={[styles.recordsColumn, parallel && styles.recordsColumnParallel]}>
-      <AttendanceDaySection compact={compactRecords} count={hasCompatibleDay ? daySnapshotHydrated ? totalRegistered : latest.length : null} complete={daySnapshotHydrated && hasCompatibleDay}>
+      <AttendanceDaySection onDemand={historyOnDemand} open={historyOpen} onToggle={() => historyOpen ? closeHistory() : void queryHistory()} onRefresh={() => void queryHistory()} loading={historyState.scope===historyScope && historyState.loading} error={historyState.scope===historyScope?historyState.error:null} compact={compactRecords} count={hasCompatibleDay ? daySnapshotHydrated ? totalRegistered : latest.length : null} complete={daySnapshotHydrated && hasCompatibleDay}>
       <View style={styles.dateSummary}>
       <View><Text style={styles.meta}>Consulta · {formatDisplayDate(date)}{calendar ? ` · ${calendar.timeZone}` : ""}</Text>
         {calendar && !automaticDate ? <Pressable style={styles.dateButton} accessibilityRole="button" onPress={()=>{clearPersonFlow();setDateSelection({routeDate:targetDate,value:today,mode:"AUTO"});}}><Text style={styles.dateButtonText}>Ver día operativo actual</Text></Pressable>:null}</View>
